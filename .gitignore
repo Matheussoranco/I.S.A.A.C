@@ -63,3 +63,7 @@ fizzbuzz.py
 # Scratch output and editor backups
 work/
 *.bak
+
+# Local scratch: security scan dumps and draft patches
+bandit*.json
+patches/
