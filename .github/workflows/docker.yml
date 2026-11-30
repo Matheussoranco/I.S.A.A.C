@@ -15,8 +15,16 @@ permissions:
 
 jobs:
   test-image:
-    name: Build and smoke-test the image
-    runs-on: ubuntu-latest
+    name: Build and smoke-test the image (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-24.04
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
@@ -28,12 +36,15 @@ jobs:
         uses: docker/build-push-action@v5
         with:
           context: .
+          platforms: ${{ matrix.platform }}
           load: true
           tags: isaac-smoke:local
           cache-from: type=gha
 
       - name: Test image runs
-        run: docker run --rm isaac-smoke:local --help
+        run: |
+          docker run --rm isaac-smoke:local --help
+          docker run --rm --entrypoint python isaac-smoke:local -c 'from lxml import etree; print(etree.LXML_VERSION)'
 
   build-and-push:
     if: github.event_name == 'push'
