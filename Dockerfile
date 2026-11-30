@@ -16,7 +16,9 @@ WORKDIR /app
 
 # Install Python dependencies (layer cached)
 COPY requirements.txt /app/requirements.txt
-RUN pip install --no-cache-dir -r /app/requirements.txt
+# Select an lxml wheel even when its newest release only has a source archive
+# for this platform. The slim image has no XML development toolchain.
+RUN pip install --no-cache-dir --only-binary=lxml -r /app/requirements.txt
 
 # Copy source code
 COPY pyproject.toml README.md LICENSE NOTICE /app/
