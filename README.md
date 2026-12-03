@@ -3,7 +3,7 @@
 **Intelligent System for Autonomous Action and Cognition**
 
 [![CI](https://github.com/Matheussoranco/I.S.A.A.C/actions/workflows/ci.yml/badge.svg)](https://github.com/Matheussoranco/I.S.A.A.C/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-1.6.2-blue)](https://github.com/Matheussoranco/I.S.A.A.C/releases)
+[![Version](https://img.shields.io/badge/version-1.6.3-blue)](https://github.com/Matheussoranco/I.S.A.A.C/releases)
 [![License: AGPL-3.0-only](https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.12%2B-blue)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)]()
@@ -200,7 +200,7 @@ I.S.A.A.C. is architected as a **LangGraph state machine** where every cognitive
 │                  │     │                  │     │   LAYER          │
 │  ┌────────────┐  │     │  ┌────────────┐  │     │  ┌────────────┐  │
 │  │ Desktop    │  │     │  │ Cognitive  │  │     │  │ Sandbox    │  │
-│  │ App (Tauri)│◄─┼────►│  │ Graph      │  │     │  │ (Docker)   │  │
+│  │ (PyWebView)│◄─┼────►│  │ Graph      │  │     │  │ (Docker)   │  │
 │  │ Web UI     │  │     │  │ (LangGraph)│  │     │  │ Computer   │  │
 │  │ CLI/REPL   │  │     │  └─────┬──────┘  │     │  │ Use (Xvfb) │  │
 │  │ Voice/Vision│  │     │       │         │     │  └─────┬──────┘  │
@@ -596,10 +596,10 @@ Verification: `isaac audit --verify` recomputes the chain and flags tampering.
 
 ### Capability Tokens
 
-Short-lived, scoped tokens for connector access:
+Short-lived, scoped tokens for tool access:
 
 ```bash
-isaac token create --scope "github:read,fs:write:/home/user/projects" --ttl 3600
+isaac tokens issue --tool github --ttl 24
 ```
 
 ### Prompt Injection Guard
@@ -661,7 +661,7 @@ isaac models use good          # prints the .env block to paste
 | Command | Description |
 |---|---|
 | `isaac doctor` | Preflight — verify Python, settings, Ollama, Docker, optional extras |
-| `isaac desktop` | Native Windows app (Tauri) |
+| `isaac desktop` | Native desktop window (PyWebView) |
 | `isaac ui` | Browser-based UI |
 | `isaac agent "task"` | Autonomous tool-use agent |
 | `isaac team "goal"` | Specialist team (manager + specialists) |
@@ -711,12 +711,13 @@ I.S.A.A.C/
 │       ├── security/        # Audit, tokens, injection guard
 │       ├── skills/          # Skill library + built-in skills
 │       └── soul/            # Persona system
-├── tests/                   # pytest suite (1278 tests)
+├── tests/                   # pytest suite (1300+ tests)
 ├── .env.example             # Template configuration
 ├── LIMITATIONS.md           # Honest capability positioning
 ├── SETUP.md                 # Detailed setup guide
-├── ROADMAP-1.0.md           # 1.0 release roadmap
-└── MODELS.md                # Model presets + VRAM thresholds
+└── docs/
+    ├── ROADMAP-1.0.md       # 1.0 release roadmap
+    └── MODELS.md            # Model presets + VRAM thresholds
 ```
 
 ---
@@ -762,4 +763,4 @@ Previously published versions retain their original terms. The previous [license
 - [Playwright](https://playwright.dev/) — browser automation
 - [NetworkX](https://networkx.org/) — knowledge graphs
 - [ChromaDB](https://www.trychroma.com/) — vector storage
-- [Tauri](https://tauri.app/) — desktop app framework
+- [PyWebView](https://pywebview.flowrl.com/) — desktop window host
