@@ -11,6 +11,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The sandbox image works when built from a Windows clone. If an existing
+  checkout has CRLF endings in the sandbox entrypoints, rebuild the image from a
+  fresh checkout of this revision.
 - Fresh installs got `opentelemetry-api` 1.46.0, which made the web UI, desktop app and API proxy
   fail on every request. Earlier versions are used until that is fixed.
 
