@@ -54,7 +54,7 @@ The tool layer, approvals, memory and sandbox isolation mostly work. Two things 
 | Capability | Status | Evidence |
 |---|---|---|
 | Files and shell | RUN | `live_checks.py`; `tests/test_host_tools.py` |
-| Web search | BROKEN | `live_checks.py`: results for 4 of 10 queries (#110) |
+| Web search | BROKEN | `live_checks.py`: results for 6 of 10 queries. Two earlier runs of the same queries: 4 of 10 each (#110) |
 | Browser | RUN | `live_checks.py`; `tests/test_tools/test_browser.py` |
 | Email, CalDAV | MOCKS | `tests/test_tools/test_email.py`, `tests/test_tools/test_calendar.py` |
 | Desktop control | MOCKS | `tests/test_tools/test_desktop.py`, `tests/test_agents/test_computer_agent.py` |
@@ -99,7 +99,7 @@ The tool layer, approvals, memory and sandbox isolation mostly work. Two things 
 | Sandbox built on Windows | BROKEN | `tests/test_sandbox/test_live_isolation.py` fails on the README image (#94) |
 | Sandbox isolation, once it starts | RUN | `tests/test_sandbox/test_live_isolation.py` passes with LF line endings |
 | Approval of high-risk tools in the agent loop | MOCKS | `tests/test_agents/test_agent_loop.py`. Other execution paths belong to T06 (#79) |
-| File access limits | RUN | `live_checks.py`; `tests/test_tools/test_file.py`, `tests/test_host_tools.py` |
+| File access limits | RUN | `live_checks.py` is refused existing files outside the allowed folders and a key file inside them; `tests/test_tools/test_file.py`, `tests/test_host_tools.py` |
 | Blocking destructive shell commands | MOCKS | `tests/test_host_tools.py`, `tests/test_security/test_constitution.py` |
 | Prompt-injection guard | MOCKS | `tests/test_nodes/test_guard.py`. Real attack success rate belongs to T07 (#80) |
 | Audit log | BROKEN | `isaac audit --verify` detects an edited entry. One gap reported privately |
@@ -142,7 +142,7 @@ Approvals were not turned off, because the spec forbids weakening controls for a
 | The four tests skipped for missing packages, with extras installed | `cb01d5e` | All passed | PASS |
 | Test suite leaves user data alone and runs offline | `cb01d5e` | Writes to `ISAAC_HOME` and downloads models (#101) | FAIL |
 
-The commits after `4d0dae4` on this branch change only this document.
+The commits after `4d0dae4` on this branch change only `docs/evidence/T00`.
 
 ## NOT_RUN
 
