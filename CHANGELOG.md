@@ -9,6 +9,11 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Fresh installs got `opentelemetry-api` 1.46.0, which made the web UI, desktop app and API proxy
+  fail on every request. Earlier versions are used until that is fixed.
+
 ## [1.6.4] — 2026-12-04
 
 ### Changed
