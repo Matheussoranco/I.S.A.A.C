@@ -2717,7 +2717,13 @@ def main() -> int:
             )
             return 1
     if app is not None:
-        app()
+        from isaac.llm.providers.ollama import OllamaUnavailableError
+
+        try:
+            app()
+        except OllamaUnavailableError as exc:
+            print(exc, file=sys.stderr)
+            return 1
         return 0
     else:
         # Fallback for environments without Typer — use Rich REPL

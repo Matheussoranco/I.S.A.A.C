@@ -17,6 +17,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - Request a 32768-token context from Ollama instead of inheriting its setting. Change it with
   `ISAAC_OLLAMA_NUM_CTX`; `0` leaves the choice to Ollama.
 
+### Fixed
+
+- Docker Compose uses the provider and model set in `.env`. To use another Ollama server there, set
+  `ISAAC_DOCKER_OLLAMA_URL`.
+- With no Ollama models installed, show the `ollama pull` command instead of a 404 and a traceback.
+
 ## [1.6.4] — 2026-12-04
 
 ### Changed

@@ -126,9 +126,7 @@ def preflight(
         raise OllamaUnavailableError(daemon_unreachable_message(base_url, model))
 
     installed = list_models(base_url, timeout=timeout)
-    # An empty list means the tags endpoint answered but told us nothing
-    # useful; do not block on a check we cannot actually perform.
-    if installed and not is_model_installed(model, installed):
+    if not is_model_installed(model, installed):
         raise OllamaUnavailableError(model_missing_message(model, base_url, installed))
 
 
