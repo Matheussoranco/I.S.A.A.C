@@ -33,6 +33,8 @@ from rich.table import Table
 from rich.text import Text
 from rich.theme import Theme
 
+from isaac import __version__
+
 # ---------------------------------------------------------------------------
 # Theme
 # ---------------------------------------------------------------------------
@@ -137,7 +139,7 @@ class TerminalUI:
             "Intelligent System for Autonomous Action and Cognition",
             style="italic bright_white",
         )
-        version_text = Text("v1.6.2", style="dim cyan")
+        version_text = Text(f"v{__version__}", style="dim cyan")
         combined = Text.assemble(subtitle, "  ", version_text)
 
         banner_group = Group(logo, combined)

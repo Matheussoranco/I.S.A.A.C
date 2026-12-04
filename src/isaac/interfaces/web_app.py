@@ -25,6 +25,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from isaac import __version__
 from isaac.agents.agent_loop import AgentLoop, build_default_agent
 from isaac.agents.computer_agent import ComputerAgentRunner
 from isaac.agents.trace import TraceStore
@@ -39,7 +40,7 @@ from isaac.security.workspace import resolve_allowed
 
 _ASSETS = Path(__file__).with_name("web_assets")
 _APP_TITLE = "I.S.A.A.C."
-_APP_VERSION = "1.6.2"
+_APP_VERSION = __version__
 _APPROVAL_TIMEOUT_SECONDS = 120.0
 _MAX_HISTORY_CHARS = 40_000
 MAX_WEBSOCKET_BYTES = 12 * 1024 * 1024
