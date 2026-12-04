@@ -344,6 +344,7 @@ def test_active_env_isolates_isaac_home_from_user_goals(
     user_home = tmp_path / "real_user_home"
     user_home.mkdir()
     monkeypatch.setenv("ISAAC_HOME", str(user_home))
+    monkeypatch.delenv("ISAAC_PROFILE", raising=False)
     clear_settings_cache()
 
     add_goal("SECRET_USER_GOAL_DO_NOT_LEAK", isaac_home=user_home)
