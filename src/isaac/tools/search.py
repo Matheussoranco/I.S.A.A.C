@@ -1,24 +1,59 @@
-"""Search Tool — Web search via DuckDuckGo (no API key required).
+"""Search Tool: web search with no API key.
 
-Falls back to a user-provided Searx instance if configured.
+The ``ddgs`` package sends each query to several public search engines. A Searx
+instance is used when that fails, if one is configured.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from typing import Any
 
+from isaac.config.settings import get_settings
 from isaac.tools.base import IsaacTool, ToolResult
 
 logger = logging.getLogger(__name__)
 
 
+_WEB_ENGINES = "duckduckgo,brave,mojeek,startpage,yahoo"
+
+
+def search_web(query: str, max_results: int) -> list[dict[str, str]]:
+    """Return search results, or raise if there are none after three attempts.
+
+    Search engines often answer an automated query with an empty page, so an empty
+    answer does not mean that nothing exists. The last attempt also asks encyclopedias,
+    which ``ddgs`` ranks above better web pages.
+    """
+    from ddgs import DDGS
+
+    error: Exception = RuntimeError("No results found.")
+    for delay, engines in ((0, _WEB_ENGINES), (1, _WEB_ENGINES), (2, "auto")):
+        time.sleep(delay)
+        try:
+            found = DDGS().text(query, max_results=max_results, backend=engines)
+        except Exception as exc:
+            error = exc
+            continue
+        if found:
+            return [
+                {
+                    "title": r.get("title", ""),
+                    "url": r.get("href", ""),
+                    "snippet": r.get("body", ""),
+                }
+                for r in found
+            ]
+    raise error
+
+
 class WebSearchTool(IsaacTool):
-    """Search the web using DuckDuckGo (or Searx fallback)."""
+    """Search the web, with Searx as a fallback."""
 
     name = "web_search"
-    description = "Search the web using DuckDuckGo. No API key required."
+    description = "Search the web. The query is sent to DuckDuckGo and other public search engines."
     risk_level = 2
     requires_approval = False
     sandbox_required = False
@@ -53,58 +88,24 @@ class WebSearchTool(IsaacTool):
             return ToolResult(success=False, error="'max_results' must be an integer.")
         max_results = max(1, min(max_results, 20))
 
-        result = await asyncio.to_thread(self._ddg_search, query, max_results)
-        if result.success:
+        result = await asyncio.to_thread(self._engine_search, query, max_results)
+        if result.success or not get_settings().searx_url:
             return result
 
-        logger.warning("DuckDuckGo search failed, trying Searx fallback.")
+        logger.warning("Web search failed, trying Searx.")
         return await asyncio.to_thread(self._searx_search, query, max_results)
 
-    # ------------------------------------------------------------------
-    # DuckDuckGo backend
-    # ------------------------------------------------------------------
-
-    def _ddg_search(self, query: str, max_results: int) -> ToolResult:
-        """Search via the ``ddgs`` (formerly ``duckduckgo-search``) package."""
+    def _engine_search(self, query: str, max_results: int) -> ToolResult:
         try:
-            try:
-                from ddgs import DDGS  # type: ignore[import-untyped]  # new name
-            except ImportError:
-                from duckduckgo_search import (
-                    DDGS,  # type: ignore[import-untyped,assignment]  # old name
-                )
-        except ImportError:
-            return ToolResult(
-                success=False,
-                error="ddgs package is not installed. Run: pip install ddgs",
-            )
-
-        try:
-            results: list[dict[str, str]] = []
-            with DDGS() as ddgs:
-                for r in ddgs.text(query, max_results=max_results):
-                    results.append(
-                        {
-                            "title": r.get("title", ""),
-                            "url": r.get("href", r.get("link", "")),
-                            "snippet": r.get("body", ""),
-                        }
-                    )
-
-            if not results:
-                return ToolResult(success=True, output="No results found.")
-
-            lines: list[str] = []
-            for i, r in enumerate(results, 1):
-                lines.append(f"{i}. {r['title']}")
-                lines.append(f"   {r['url']}")
-                lines.append(f"   {r['snippet']}")
-                lines.append("")
-
-            return ToolResult(success=True, output="\n".join(lines))
+            results = search_web(query, max_results)
         except Exception as exc:
-            logger.error("DuckDuckGo search error: %s", exc)
-            return ToolResult(success=False, error=str(exc))
+            logger.warning("Web search failed: %s", exc)
+            return ToolResult(success=False, error=f"Web search failed: {exc}")
+        lines = [
+            f"{i}. {r['title']}\n   {r['url']}\n   {r['snippet']}\n"
+            for i, r in enumerate(results, 1)
+        ]
+        return ToolResult(success=True, output="\n".join(lines))
 
     # ------------------------------------------------------------------
     # Searx fallback
@@ -112,18 +113,7 @@ class WebSearchTool(IsaacTool):
 
     def _searx_search(self, query: str, max_results: int) -> ToolResult:
         """Search via a self-hosted Searx instance."""
-        from isaac.config.settings import get_settings
-
         searx_url = get_settings().searx_url
-        if not searx_url:
-            return ToolResult(
-                success=False,
-                error=(
-                    "DuckDuckGo and Searx both unavailable. "
-                    "Install duckduckgo-search or set ISAAC_SEARX_URL."
-                ),
-            )
-
         try:
             import json
             import urllib.parse
@@ -137,7 +127,7 @@ class WebSearchTool(IsaacTool):
 
             results = data.get("results", [])[:max_results]
             if not results:
-                return ToolResult(success=True, output="No results found.")
+                return ToolResult(success=False, error="No results found.")
 
             lines: list[str] = []
             for i, r in enumerate(results, 1):

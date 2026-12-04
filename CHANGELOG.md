@@ -9,8 +9,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Web search sends each query to DuckDuckGo and other public search engines, not only DuckDuckGo.
+
 ### Fixed
 
+- Web search retries when it gets no results, and no longer reports an empty answer as a success.
 - The sandbox image works when built from a Windows clone. If an existing
   checkout has CRLF endings in the sandbox entrypoints, rebuild the image from a
   fresh checkout of this revision.
