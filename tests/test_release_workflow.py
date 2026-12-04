@@ -209,7 +209,10 @@ def test_release_workflow_pins_all_actions_to_full_commit_shas_and_gates_publish
                 f"Direct github.event interpolation in shell run block of {job_name!r}"
             )
 
-    publish_steps = jobs["publish-pypi"]["steps"]
+    publish = jobs["publish-pypi"]
+    assert "vars.PYPI_PUBLISH_ENABLED == 'true'" in publish["if"]
+    assert publish["environment"] == "release"
+    publish_steps = publish["steps"]
     gate_idx = next(
         i for i, s in enumerate(publish_steps) if "Pre-publish gate" in s.get("run", "")
     )

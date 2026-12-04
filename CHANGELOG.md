@@ -7,7 +7,27 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [Unreleased] — 2026-11-20
+## [Unreleased]
+
+## [1.6.4] — 2026-12-04
+
+### Changed
+
+- Align package metadata, the terminal banner, the web interface, and the README
+  with the published version.
+- Publish original project code under AGPL-3.0-only with the bundled license
+  and notices. Earlier versions retain their published terms.
+
+### Fixed
+
+- Validate the release tag against the package and wheel metadata. Smoke-test
+  the installed wheel on Linux, macOS, and Windows before publishing.
+- Validate multi-architecture Docker builds, including ARM64, on CI.
+- Correct installation and runtime guidance in the README.
+- Fix the Edge TTS requirement shared by the audio, voice, multimodal, and full
+  installation extras.
+- Make PyPI publishing opt-in. GitHub releases carry the verified wheel while
+  the PyPI distribution name `isaac` belongs to a separate project.
 
 ## [1.6.3] — 2026-11-20 — Code quality fixes & documentation
 

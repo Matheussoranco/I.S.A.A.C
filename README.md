@@ -3,7 +3,7 @@
 **Intelligent System for Autonomous Action and Cognition**
 
 [![CI](https://github.com/Matheussoranco/I.S.A.A.C/actions/workflows/ci.yml/badge.svg)](https://github.com/Matheussoranco/I.S.A.A.C/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-1.6.3-blue)](https://github.com/Matheussoranco/I.S.A.A.C/releases)
+[![Version](https://img.shields.io/badge/version-1.6.4-blue)](https://github.com/Matheussoranco/I.S.A.A.C/releases)
 [![License: AGPL-3.0-only](https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.12%2B-blue)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)]()
@@ -74,6 +74,10 @@ OpenAI's native computer tool only for the OpenAI profile; every actionable
 batch stays behind an approval card.
 
 ### Setup
+
+For a packaged install, download the wheel from the [GitHub release](https://github.com/Matheussoranco/I.S.A.A.C/releases) and install it with `python -m pip install ./isaac-1.6.4-py3-none-any.whl`.
+
+For development, use a source checkout.
 
 ```bash
 git clone https://github.com/Matheussoranco/I.S.A.A.C.git
@@ -759,7 +763,7 @@ Previously published versions retain their original terms. The previous [license
 - [LangGraph](https://github.com/langchain-ai/langgraph) — state graph framework
 - [Ollama](https://ollama.com/) — local LLM serving
 - [faster-whisper](https://github.com/SYSTRAN/faster-whisper) — local STT
-- [edge-tts](https://github.com/rany2/edge-tts) — local TTS
+- [edge-tts](https://github.com/rany2/edge-tts) — online TTS
 - [Playwright](https://playwright.dev/) — browser automation
 - [NetworkX](https://networkx.org/) — knowledge graphs
 - [ChromaDB](https://www.trychroma.com/) — vector storage
