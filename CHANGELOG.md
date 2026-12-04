@@ -9,6 +9,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Baseline audit of every advertised capability (`docs/evidence/T00/EVIDENCE.md`).
+- A sandbox test that runs code in the real Docker image. It skips when Docker or the
+  image is missing.
+
 ## [1.6.4] — 2026-12-04
 
 ### Changed
