@@ -25,6 +25,7 @@ from isaac.kanban import (
     get_columns,
     get_tasks,
     reclaim_stale_claims,
+    release_claim,
 )
 
 logger = logging.getLogger(__name__)
@@ -307,26 +308,32 @@ class Dispatcher:
         # Deliver via gateway
         success = self.gateway.deliver(task, worker, claim)
         if not success:
-            # Release claim on delivery failure
-            from isaac.kanban import release_task_claims
-
-            release_task_claims(db_path, task.id)
+            release_claim(db_path, claim.id)
             self.worker_registry.decrement_task_count(worker.worker_id)
             return False
 
         logger.info("Assigned task %s to worker %s (%s)", task.id, worker.worker_id, worker.profile)
         return True
 
-    def complete_task(self, worker_id: str, task_id: str, success: bool = True) -> None:
-        """Called by worker when task is complete."""
-        self.worker_registry.decrement_task_count(worker_id)
-        # Release the claim
-        from isaac.config.settings import get_settings
-        from isaac.kanban import release_task_claims
+    def complete_task(
+        self, worker_id: str, task_id: str, claim_id: str, success: bool = True
+    ) -> bool:
+        """Called by a worker when its task is complete.
 
+        ``claim_id`` comes with the task delivery. A worker whose claim expired may
+        finish late, and must not release the claim of the worker that replaced it.
+        Returns whether the claim was still active.
+        """
+        from isaac.config.settings import get_settings
+
+        self.worker_registry.decrement_task_count(worker_id)
         db_path = self.config.db_path or get_settings().isaac_home / "kanban.db"
-        release_task_claims(db_path, task_id)
+        claim = get_active_claim(db_path, task_id)
+        if claim is None or (claim.id, claim.worker_id) != (claim_id, worker_id):
+            logger.warning("Ignored late completion of %s by worker %s", task_id, worker_id)
+            return False
         logger.info("Task %s completed by worker %s (success=%s)", task_id, worker_id, success)
+        return release_claim(db_path, claim_id)
 
 
 # Convenience functions for global dispatcher
@@ -417,9 +424,7 @@ def run_dispatcher_once(config: DispatchConfig | None = None) -> int:
         registry.increment_task_count(worker.worker_id)
         success = gateway.deliver(task, worker, claim)
         if not success:
-            from isaac.kanban import release_task_claims
-
-            release_task_claims(db_path, task.id)
+            release_claim(db_path, claim.id)
             registry.decrement_task_count(worker.worker_id)
             continue
 
