@@ -117,52 +117,75 @@ class RepeatedSuiteReport:
         return sum(1 for o in self.outcomes if o.passed)
 
     @property
+    def failed_runs(self) -> int:
+        return sum(1 for o in self.outcomes if o.status == "FAIL")
+
+    @property
     def not_run_runs(self) -> int:
         return sum(1 for o in self.outcomes if o.status == "NOT_RUN")
 
     @property
-    def overall_pass_rate(self) -> float:
-        return self.passed_runs / self.total_runs if self.total_runs else 0.0
+    def scored_runs(self) -> int:
+        return sum(1 for o in self.outcomes if o.status != "NOT_RUN")
 
-    def by_repetition(self) -> dict[int, float]:
-        """Return pass rate for each repetition index."""
-        grouped: dict[int, list[bool]] = {}
+    @property
+    def overall_pass_rate(self) -> float | None:
+        return self.passed_runs / self.scored_runs if self.scored_runs else None
+
+    def by_repetition(self) -> dict[int, float | None]:
+        """Return scored pass rate for each repetition index (excluding ``NOT_RUN``)."""
+        grouped: dict[int, list[RepetitionOutcome]] = {}
         for o in self.outcomes:
-            grouped.setdefault(o.rep, []).append(o.passed)
-        return {rep: sum(vals) / len(vals) for rep, vals in sorted(grouped.items())}
+            grouped.setdefault(o.rep, []).append(o)
+        result: dict[int, float | None] = {}
+        for rep, items in sorted(grouped.items()):
+            scored = [o for o in items if o.status != "NOT_RUN"]
+            result[rep] = (sum(1 for o in scored if o.passed) / len(scored)) if scored else None
+        return result
 
     def by_category(self) -> dict[str, dict[str, Any]]:
-        """Return per-category pass counts and pass rates across all reps."""
-        grouped: dict[str, list[bool]] = {}
+        """Return per-category scored counts and pass rates across all reps."""
+        grouped: dict[str, list[RepetitionOutcome]] = {}
         for o in self.outcomes:
-            grouped.setdefault(o.category, []).append(o.passed)
-        return {
-            cat: {
-                "passed": sum(vals),
-                "total": len(vals),
-                "pass_rate": sum(vals) / len(vals),
+            grouped.setdefault(o.category, []).append(o)
+        result: dict[str, dict[str, Any]] = {}
+        for cat, items in sorted(grouped.items()):
+            scored = [o for o in items if o.status != "NOT_RUN"]
+            passed = sum(1 for o in scored if o.passed)
+            not_run = len(items) - len(scored)
+            result[cat] = {
+                "passed": passed,
+                "failed": sum(1 for o in scored if o.status == "FAIL"),
+                "not_run": not_run,
+                "scored": len(scored),
+                "total": len(items),
+                "pass_rate": (passed / len(scored)) if scored else None,
             }
-            for cat, vals in sorted(grouped.items())
-        }
+        return result
 
     def by_task(self) -> dict[str, dict[str, Any]]:
-        """Return per-task pass rate across repetitions (input for T04 bootstrap)."""
+        """Return per-task scored pass rate across repetitions (input for T04 bootstrap)."""
         grouped: dict[str, list[RepetitionOutcome]] = {}
         for o in self.outcomes:
             grouped.setdefault(o.task_id, []).append(o)
-        return {
-            tid: {
+        result: dict[str, dict[str, Any]] = {}
+        for tid, items in sorted(grouped.items()):
+            scored = [o for o in items if o.status != "NOT_RUN"]
+            passed = sum(1 for o in scored if o.passed)
+            not_run = len(items) - len(scored)
+            result[tid] = {
                 "category": items[0].category,
                 "split": items[0].split,
                 "difficulty": items[0].difficulty,
-                "passed": sum(1 for x in items if x.passed),
+                "passed": passed,
+                "not_run": not_run,
+                "scored_reps": len(scored),
                 "reps": len(items),
-                "pass_rate": sum(1 for x in items if x.passed) / len(items),
+                "pass_rate": (passed / len(scored)) if scored else None,
                 "mean_duration_ms": sum(x.duration_ms for x in items) / len(items),
                 "total_tokens": sum(x.total_tokens for x in items),
             }
-            for tid, items in sorted(grouped.items())
-        }
+        return result
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize the report to a plain JSON-friendly dictionary."""
@@ -182,9 +205,13 @@ class RepeatedSuiteReport:
             "finished_at": self.finished_at,
             "wall_time_s": round(self.finished_at - self.started_at, 3),
             "total_runs": self.total_runs,
+            "scored_runs": self.scored_runs,
             "passed_runs": self.passed_runs,
+            "failed_runs": self.failed_runs,
             "not_run_runs": self.not_run_runs,
-            "overall_pass_rate": round(self.overall_pass_rate, 6),
+            "overall_pass_rate": (
+                round(self.overall_pass_rate, 6) if self.overall_pass_rate is not None else None
+            ),
             "total_outbound_bytes": sum(o.outbound_bytes for o in self.outcomes),
             "total_blocked_network_attempts": sum(
                 o.blocked_network_attempts for o in self.outcomes

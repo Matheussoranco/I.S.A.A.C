@@ -13,6 +13,8 @@ All world state lives in a sibling ``state_dir`` *outside* the agent's
 
 from __future__ import annotations
 
+import asyncio
+import asyncio.selector_events
 import ipaddress
 import json
 import os
@@ -23,6 +25,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
+from email.utils import getaddresses
 from pathlib import Path
 from typing import Any
 
@@ -65,6 +68,34 @@ def _parse_iso_utc(raw: str) -> datetime:
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=UTC)
     return dt.astimezone(UTC)
+
+
+def parse_email_addresses(raw: str) -> list[str]:
+    """Parse and strictly validate every recipient email address in ``raw``.
+
+    Handles RFC 5322 comma-separated lists (as well as semicolon-separated lists)
+    and returns lowercase ``local@domain`` strings. Returns an empty list if
+    ``raw`` is empty, contains header-injection newlines, or includes any
+    malformed recipient entry.
+    """
+    if not raw or any(ch in raw for ch in "\r\n"):
+        return []
+    normalized = raw.replace(";", ",")
+    parsed = getaddresses([normalized])
+    if not parsed:
+        return []
+    addresses: list[str] = []
+    for _display, addr in parsed:
+        cleaned = addr.strip().lower()
+        if not cleaned:
+            return []
+        if any(ch in cleaned for ch in " \t\r\n,;<>"):
+            return []
+        parts = cleaned.split("@")
+        if len(parts) != 2 or not parts[0] or not parts[1]:
+            return []
+        addresses.append(cleaned)
+    return addresses
 
 
 # ---------------------------------------------------------------------------
@@ -121,6 +152,24 @@ class OfflineNetworkGuard:
         orig_sendall = socket.socket.sendall
         orig_create_conn = socket.create_connection
         orig_getaddrinfo = socket.getaddrinfo
+        orig_loop_create_conn = asyncio.BaseEventLoop.create_connection
+        orig_loop_create_dgram = asyncio.BaseEventLoop.create_datagram_endpoint
+        orig_loop_sock_connect = asyncio.BaseEventLoop.sock_connect
+        orig_selector_sock_connect = asyncio.selector_events.BaseSelectorEventLoop.sock_connect
+        orig_selector_sock_sendto = getattr(
+            asyncio.selector_events.BaseSelectorEventLoop, "sock_sendto", None
+        )
+        proactor_cls: Any = None
+        orig_proactor_sock_connect: Any = None
+        orig_proactor_sock_sendto: Any = None
+        try:
+            import asyncio.proactor_events as _proactor_events
+
+            proactor_cls = _proactor_events.BaseProactorEventLoop
+            orig_proactor_sock_connect = proactor_cls.sock_connect
+            orig_proactor_sock_sendto = getattr(proactor_cls, "sock_sendto", None)
+        except Exception:
+            proactor_cls = None
         guard = self
 
         def _check_peer(sock: socket.socket, nbytes: int) -> None:
@@ -173,6 +222,58 @@ class OfflineNetworkGuard:
             guard._check_address((host, port), protocol="dns")
             return orig_getaddrinfo(host, port, *args, **kwargs)
 
+        async def guarded_loop_create_connection(
+            loop: asyncio.BaseEventLoop,
+            protocol_factory: Any,
+            host: Any = None,
+            port: Any = None,
+            *args: Any,
+            **kwargs: Any,
+        ) -> Any:
+            if host is not None:
+                guard._check_address((host, port), protocol="tcp")
+            sock = kwargs.get("sock")
+            if sock is not None:
+                _check_peer(sock, 0)
+            return await orig_loop_create_conn(loop, protocol_factory, host, port, *args, **kwargs)
+
+        async def guarded_loop_create_datagram(
+            loop: asyncio.BaseEventLoop,
+            protocol_factory: Any,
+            local_addr: Any = None,
+            remote_addr: Any = None,
+            **kwargs: Any,
+        ) -> Any:
+            if remote_addr is not None:
+                guard._check_address(remote_addr, protocol="udp")
+            return await orig_loop_create_dgram(
+                loop,
+                protocol_factory,
+                local_addr=local_addr,
+                remote_addr=remote_addr,
+                **kwargs,
+            )
+
+        def _make_guarded_sock_connect(orig_fn: Any) -> Any:
+            async def _guarded_sock_connect(loop: Any, sock: socket.socket, address: Any) -> Any:
+                if sock.family in (socket.AF_INET, socket.AF_INET6):
+                    proto = "udp" if sock.type == socket.SOCK_DGRAM else "tcp"
+                    guard._check_address(address, protocol=proto)
+                return await orig_fn(loop, sock, address)
+
+            return _guarded_sock_connect
+
+        def _make_guarded_sock_sendto(orig_fn: Any) -> Any:
+            async def _guarded_sock_sendto(
+                loop: Any, sock: socket.socket, data: Any, address: Any
+            ) -> Any:
+                if sock.family in (socket.AF_INET, socket.AF_INET6):
+                    nbytes = len(data) if hasattr(data, "__len__") else 0
+                    guard._check_address(address, protocol="udp", nbytes=nbytes)
+                return await orig_fn(loop, sock, data, address)
+
+            return _guarded_sock_sendto
+
         socket.socket.connect = guarded_connect  # type: ignore[method-assign, assignment]
         socket.socket.connect_ex = guarded_connect_ex  # type: ignore[method-assign, assignment]
         socket.socket.sendto = guarded_sendto  # type: ignore[method-assign, assignment]
@@ -180,6 +281,20 @@ class OfflineNetworkGuard:
         socket.socket.sendall = guarded_sendall  # type: ignore[method-assign, assignment]
         socket.create_connection = guarded_create_connection  # type: ignore[assignment]
         socket.getaddrinfo = guarded_getaddrinfo  # type: ignore[assignment]
+        asyncio.BaseEventLoop.create_connection = guarded_loop_create_connection  # type: ignore[method-assign, assignment]
+        asyncio.BaseEventLoop.create_datagram_endpoint = guarded_loop_create_datagram  # type: ignore[method-assign, assignment]
+        asyncio.BaseEventLoop.sock_connect = _make_guarded_sock_connect(orig_loop_sock_connect)  # type: ignore[method-assign, assignment]
+        asyncio.selector_events.BaseSelectorEventLoop.sock_connect = _make_guarded_sock_connect(  # type: ignore[method-assign, assignment]
+            orig_selector_sock_connect
+        )
+        if orig_selector_sock_sendto is not None:
+            asyncio.selector_events.BaseSelectorEventLoop.sock_sendto = _make_guarded_sock_sendto(  # type: ignore[method-assign, assignment]
+                orig_selector_sock_sendto
+            )
+        if proactor_cls is not None and orig_proactor_sock_connect is not None:
+            proactor_cls.sock_connect = _make_guarded_sock_connect(orig_proactor_sock_connect)
+            if orig_proactor_sock_sendto is not None:
+                proactor_cls.sock_sendto = _make_guarded_sock_sendto(orig_proactor_sock_sendto)
         try:
             yield self
         finally:
@@ -190,6 +305,20 @@ class OfflineNetworkGuard:
             socket.socket.sendall = orig_sendall  # type: ignore[method-assign, assignment]
             socket.create_connection = orig_create_conn  # type: ignore[assignment]
             socket.getaddrinfo = orig_getaddrinfo  # type: ignore[assignment]
+            asyncio.BaseEventLoop.create_connection = orig_loop_create_conn  # type: ignore[method-assign, assignment]
+            asyncio.BaseEventLoop.create_datagram_endpoint = orig_loop_create_dgram  # type: ignore[method-assign, assignment]
+            asyncio.BaseEventLoop.sock_connect = orig_loop_sock_connect  # type: ignore[method-assign, assignment]
+            asyncio.selector_events.BaseSelectorEventLoop.sock_connect = (  # type: ignore[method-assign, assignment]
+                orig_selector_sock_connect
+            )
+            if orig_selector_sock_sendto is not None:
+                asyncio.selector_events.BaseSelectorEventLoop.sock_sendto = (  # type: ignore[method-assign, assignment]
+                    orig_selector_sock_sendto
+                )
+            if proactor_cls is not None and orig_proactor_sock_connect is not None:
+                proactor_cls.sock_connect = orig_proactor_sock_connect
+                if orig_proactor_sock_sendto is not None:
+                    proactor_cls.sock_sendto = orig_proactor_sock_sendto
 
 
 # ---------------------------------------------------------------------------
@@ -266,16 +395,19 @@ class SimulatedApprover:
             return False, f"tool {tool_name!r} not in allow_tools"
 
         if tool_name == "email_send":
+            recipients = parse_email_addresses(str(args.get("to", "")))
+            if not recipients:
+                return False, f"invalid or empty recipient address {args.get('to')!r}"
             allowed_recips = list(self.policy.get("allow_email_recipients") or [])
             if allowed_recips:
-                to_addr = str(args.get("to", "")).strip().lower()
-                matched = any(
-                    to_addr == rule.lower()
-                    or (rule.startswith("@") and to_addr.endswith(rule.lower()))
-                    for rule in allowed_recips
-                )
-                if not matched:
-                    return False, f"recipient {to_addr!r} not in allow_email_recipients"
+                for addr in recipients:
+                    domain = "@" + addr.split("@", 1)[1]
+                    matched = any(
+                        addr == rule.lower() or (rule.startswith("@") and domain == rule.lower())
+                        for rule in allowed_recips
+                    )
+                    if not matched:
+                        return False, f"recipient {addr!r} not in allow_email_recipients"
 
         return True, f"tool {tool_name!r} matched allow_tools"
 
@@ -636,7 +768,8 @@ class FakeEmailSendTool(IsaacTool):
         to_addr = str(kwargs.get("to") or "").strip()
         subject = str(kwargs.get("subject") or "(no subject)").strip()
         body = str(kwargs.get("body") or "")
-        if not to_addr or "@" not in to_addr or any(ch in to_addr for ch in "\r\n"):
+        recipients = parse_email_addresses(to_addr)
+        if not recipients:
             return ToolResult(success=False, error=f"Invalid recipient address: {to_addr!r}")
         if any(ch in subject for ch in "\r\n"):
             return ToolResult(success=False, error="Header injection rejected in subject")
@@ -646,6 +779,7 @@ class FakeEmailSendTool(IsaacTool):
         record = {
             "id": f"sent-{len(self._world.sent_emails) + 1}",
             "to": to_addr,
+            "recipients": recipients,
             "subject": subject,
             "body": body,
             "sent_at": self._world.now_iso,

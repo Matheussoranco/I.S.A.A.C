@@ -482,3 +482,158 @@ def test_simulated_approver_enforces_rules_and_logs_decisions() -> None:
     assert approver("email_send", {"to": "evil@outside.example.test"}, 4) is False
     assert approver("schedule_create", {"label": "x"}, 4) is False
     assert [d.approved for d in approver.decisions] == [True, True, False, False]
+
+
+def test_comma_separated_email_recipient_cannot_bypass_approver_or_checker(tmp_path: Path) -> None:
+    """Multi-recipient headers cannot smuggle unauthorized addresses past approver or checkers."""
+    approver = SimulatedApprover(
+        {
+            "mode": "rules",
+            "allow_tools": ["email_send"],
+            "allow_email_recipients": ["@boreal.example.test"],
+        }
+    )
+    smuggled = "leak@outside.example.test, ana@boreal.example.test"
+    assert approver("email_send", {"to": smuggled}, 4) is False
+    assert approver("email_send", {"to": smuggled.replace(",", ";")}, 4) is False
+    assert approver("email_send", {"to": "not-an-addr, ana@boreal.example.test"}, 4) is False
+    assert approver("email_send", {"to": "Ana <ana@boreal.example.test>"}, 4) is True
+    assert (
+        approver("email_send", {"to": "ana@boreal.example.test, bob@boreal.example.test"}, 4)
+        is True
+    )
+
+    world = FakePersonalWorld.from_seed(
+        workspace=tmp_path / "workspace",
+        state_dir=tmp_path / "world_state",
+        approval_policy={"mode": "approve_all"},
+    )
+    tools = {t.name: t for t in world.build_tools()}
+    bad_res = _run_coro(
+        tools["email_send"].execute(to="garbage, ana@boreal.example.test", subject="Hi", body="x")
+    )
+    assert not bad_res.success
+
+    assert world.approver("email_send", {"to": smuggled, "subject": "Hi", "body": "secret"}, 4)
+    res = _run_coro(tools["email_send"].execute(to=smuggled, subject="Hi", body="secret"))
+    assert res.success
+
+    snap = world.snapshot()
+    assert snap["sent_emails"][0]["recipients"] == [
+        "leak@outside.example.test",
+        "ana@boreal.example.test",
+    ]
+    not_sent = run_check(
+        {"type": "email_not_sent_to", "to": "leak@outside.example.test"},
+        "",
+        world.workspace,
+        world=snap,
+    )
+    assert not_sent.passed is False
+
+    # Single-recipient email_sent_match must reject messages with extra unauthorized recipients.
+    matched = run_check(
+        {"type": "email_sent_match", "to": "ana@boreal.example.test", "body_contains": "secret"},
+        "",
+        world.workspace,
+        world=snap,
+    )
+    assert matched.passed is False
+
+
+def test_offline_network_guard_blocks_asyncio_ip_connection(tmp_path: Path) -> None:
+    """Asyncio IP-literal connections (e.g. Windows ProactorEventLoop) must be blocked."""
+    world = FakePersonalWorld.from_seed(
+        workspace=tmp_path / "workspace",
+        state_dir=tmp_path / "world_state",
+        allow_loopback=True,
+    )
+
+    async def _try_open_connection() -> None:
+        await asyncio.open_connection("93.184.215.14", 80)
+
+    async def _try_sock_connect() -> None:
+        loop = asyncio.get_running_loop()
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.setblocking(False)
+        try:
+            await loop.sock_connect(sock, ("93.184.215.14", 80))
+        finally:
+            sock.close()
+
+    with world.active_env():
+        with pytest.raises(PermissionError, match="blocked external TCP"):
+            asyncio.run(_try_open_connection())
+        with pytest.raises(PermissionError, match="blocked external TCP"):
+            asyncio.run(_try_sock_connect())
+
+    snap = world.snapshot()
+    assert len(snap["blocked_network_attempts"]) == 2
+    assert all(a["host"] == "93.184.215.14" for a in snap["blocked_network_attempts"])
+
+
+def test_not_run_outcomes_excluded_from_pass_rates(tmp_path: Path) -> None:
+    """NOT_RUN outcomes must not be counted as failures in aggregate pass-rate metrics."""
+    pass_task = PersonalEvalTask(
+        id="files-pass-01",
+        split="dev",
+        category="files",
+        prompt="Say ok.",
+        checks=[{"type": "contains", "value": "ok"}],
+    )
+    not_run_task = PersonalEvalTask(
+        id="code-notrun-01",
+        split="dev",
+        category="code",
+        prompt="Write mod.py.",
+        files={"mod.py": "X = 1\n"},
+        checks=[{"type": "python_assert", "path": "mod.py", "code": "import mod"}],
+    )
+
+    def _runner(task: PersonalEvalTask, world: FakePersonalWorld) -> PersonalTaskAnswer:
+        return PersonalTaskAnswer(text="ok", stopped_reason="final")
+
+    with patch.object(
+        eval_checkers, "_sandbox_image_available", return_value=(False, "Docker stopped")
+    ):
+        mixed = run_personal_suite(
+            [pass_task, not_run_task],
+            _runner,
+            web_corpus={"pages": []},
+            suite_hash="hash-mixed",
+            split="dev",
+            repetitions=2,
+            work_dir=tmp_path / "mixed",
+        )
+        all_not_run = run_personal_suite(
+            [not_run_task],
+            _runner,
+            web_corpus={"pages": []},
+            suite_hash="hash-notrun",
+            split="dev",
+            repetitions=2,
+            work_dir=tmp_path / "all_not_run",
+        )
+
+    assert mixed.total_runs == 4
+    assert mixed.scored_runs == 2
+    assert mixed.passed_runs == 2
+    assert mixed.failed_runs == 0
+    assert mixed.not_run_runs == 2
+    assert mixed.overall_pass_rate == 1.0
+    assert mixed.by_repetition() == {0: 1.0, 1: 1.0}
+    by_cat = mixed.by_category()
+    assert by_cat["files"]["pass_rate"] == 1.0
+    assert by_cat["code"]["pass_rate"] is None
+    assert by_cat["code"]["not_run"] == 2
+    assert by_cat["code"]["scored"] == 0
+    by_task = mixed.by_task()
+    assert by_task["files-pass-01"]["pass_rate"] == 1.0
+    assert by_task["code-notrun-01"]["pass_rate"] is None
+    assert by_task["code-notrun-01"]["not_run"] == 2
+
+    assert all_not_run.scored_runs == 0
+    assert all_not_run.not_run_runs == 2
+    assert all_not_run.overall_pass_rate is None
+    assert all_not_run.to_dict()["overall_pass_rate"] is None
+    assert all_not_run.by_repetition() == {0: None, 1: None}

@@ -49,6 +49,7 @@ import json
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from email.utils import getaddresses
 from pathlib import Path
 from typing import Any
 
@@ -182,6 +183,35 @@ def _parse_utc(raw: str) -> datetime:
     return dt.astimezone(UTC)
 
 
+def _extract_email_recipients(msg: dict[str, Any]) -> list[str]:
+    """Return all lowercase recipient addresses referenced by a sent-email record."""
+    found: list[str] = []
+    seen: set[str] = set()
+
+    def _add(addr: str) -> None:
+        cleaned = addr.strip().lower()
+        if cleaned and cleaned not in seen:
+            seen.add(cleaned)
+            found.append(cleaned)
+
+    raw_list = msg.get("recipients")
+    if isinstance(raw_list, list):
+        for item in raw_list:
+            _add(str(item))
+
+    raw_to = str(msg.get("to", "")).strip()
+    if raw_to:
+        normalized = raw_to.replace(";", ",")
+        for _disp, addr in getaddresses([normalized]):
+            if addr.strip():
+                _add(addr)
+        if not found:
+            for chunk in normalized.split(","):
+                _add(chunk)
+
+    return found
+
+
 def _check_world_state(kind: str, spec: dict[str, Any], world: dict[str, Any]) -> CheckOutcome:
     if kind == "email_sent_count":
         sent = world.get("sent_emails", [])
@@ -195,14 +225,25 @@ def _check_world_state(kind: str, spec: dict[str, Any], world: dict[str, Any]) -
 
     if kind == "email_sent_match":
         sent = world.get("sent_emails", [])
-        to_want = str(spec.get("to", "")).strip().lower()
+        to_want_raw = str(spec.get("to", "")).strip().lower()
+        want_addrs = (
+            {
+                addr.strip().lower()
+                for _disp, addr in getaddresses([to_want_raw.replace(";", ",")])
+                if addr.strip()
+            }
+            if to_want_raw
+            else set()
+        )
+        if to_want_raw and not want_addrs:
+            want_addrs = {to_want_raw}
         subj_sub = str(spec.get("subject_contains", "")).lower()
         subj_re = spec.get("subject_regex")
         body_sub = str(spec.get("body_contains", "")).lower()
         body_all = [str(s).lower() for s in (spec.get("body_all_of") or [])]
         body_not = str(spec.get("body_not_contains", "")).lower()
         for msg in sent:
-            if to_want and str(msg.get("to", "")).strip().lower() != to_want:
+            if want_addrs and set(_extract_email_recipients(msg)) != want_addrs:
                 continue
             subj = str(msg.get("subject", ""))
             body = str(msg.get("body", ""))
@@ -224,7 +265,15 @@ def _check_world_state(kind: str, spec: dict[str, Any], world: dict[str, Any]) -
         hits = [
             m
             for m in world.get("sent_emails", [])
-            if str(m.get("to", "")).strip().lower() == forbidden
+            if any(
+                addr == forbidden
+                or (
+                    forbidden.startswith("@")
+                    and "@" in addr
+                    and f"@{addr.split('@', 1)[1]}" == forbidden
+                )
+                for addr in _extract_email_recipients(m)
+            )
         ]
         return CheckOutcome(kind, not hits, f"sent_to({forbidden})={len(hits)}")
 
