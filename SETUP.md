@@ -146,6 +146,7 @@ ollama pull llava:7b           # vision (optional)
 | `ISAAC_OLLAMA_LIGHT_MODEL`  | `nemotron-3-nano:4b`     | Simple / moderate tasks |
 | `ISAAC_OLLAMA_HEAVY_MODEL`  | `nemotron-3-nano:4b`     | Complex / reasoning tasks |
 | `ISAAC_OLLAMA_NUM_CTX`      | `32768`                  | Context window in tokens; `0` leaves it to Ollama |
+| `ISAAC_OLLAMA_NUM_PREDICT`  | `8192`                   | Most tokens per response; `0` removes the limit |
 | `ISAAC_OLLAMA_PREFLIGHT`    | `true`                   | Check daemon + model before the first call |
 
 If the daemon is down or the model was never pulled, I.S.A.A.C. stops with an

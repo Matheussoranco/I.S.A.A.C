@@ -357,6 +357,29 @@ class _RunBoundary:
 _active_boundary: ContextVar[_RunBoundary | None] = ContextVar("isaac_run_boundary", default=None)
 
 
+def invoke_model(llm: Any, messages: list[Any]) -> Any:
+    """Call the model, and abort the request if the active run stops.
+
+    Streaming clients such as ChatOllama report every token. Raising there closes
+    the connection, which is what makes a local server stop generating.
+    """
+    from langchain_core.callbacks import BaseCallbackHandler
+    from langchain_core.runnables import Runnable
+
+    boundary = _active_boundary.get()
+    if boundary is None or not isinstance(llm, Runnable):
+        return llm.invoke(messages)
+    check = boundary.check
+
+    class StopWithRun(BaseCallbackHandler):
+        raise_error = True
+
+        def on_llm_new_token(self, *args: Any, **kwargs: Any) -> None:
+            check()
+
+    return llm.invoke(messages, config={"callbacks": [StopWithRun()]})
+
+
 class _BackgroundCall:
     def __init__(
         self, boundary: _RunBoundary, fn: Callable[[], Any], *, asynchronous: bool = False
@@ -762,7 +785,7 @@ class AgentLoop:
         for attempt in range(self.llm_retries + 1):
             boundary.check()
             try:
-                return await boundary.acall(lambda: llm.invoke(list(messages)))
+                return await boundary.acall(lambda: invoke_model(llm, list(messages)))
             except _RunStopped:
                 raise
             except Exception as exc:
@@ -974,6 +997,17 @@ class AgentLoop:
                     total_completion_tokens += int(usage.get("output_tokens") or 0)
                 tool_calls = list(getattr(ai, "tool_calls", None) or [])
                 text = _content_text(ai)
+
+                metadata = getattr(ai, "response_metadata", None)
+                if (
+                    not tool_calls
+                    and isinstance(metadata, dict)
+                    and metadata.get("done_reason") == "length"
+                ):
+                    reason = "output_limit"
+                    final_text = f"{text}\n\nStopped: the model reached its output limit.".strip()
+                    self._emit("error", message="model output limit reached")
+                    break
 
                 # Whether these calls came through the provider's own channel.
                 # Salvaged and envelope calls did not, so the assistant message

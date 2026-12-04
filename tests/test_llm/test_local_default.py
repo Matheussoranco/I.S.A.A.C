@@ -274,6 +274,16 @@ def _mock_settings(**llm_overrides: object) -> MagicMock:
 class TestContextWindow:
     """ISAAC asks for a context size instead of inheriting Ollama's."""
 
+    def test_output_has_a_limit(self, pristine_env: None, monkeypatch: pytest.MonkeyPatch) -> None:
+        from isaac.config.settings import clear_settings_cache
+        from isaac.llm.providers.ollama import build
+        from isaac.llm.router import LLMRouter
+
+        clear_settings_cache()
+        assert build().num_predict == 8192
+        assert build(max_tokens=10).num_predict == 10
+        assert LLMRouter()._build_ollama_model(DEFAULT_MODEL).num_predict == 8192
+
     @pytest.mark.parametrize(("setting", "expected"), [("", 32768), ("8192", 8192), ("0", None)])
     def test_every_ollama_client_uses_the_setting(
         self, pristine_env: None, monkeypatch: pytest.MonkeyPatch, setting: str, expected: int
