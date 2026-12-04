@@ -9,6 +9,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Local offline personal-agent evaluation suite (`evals/personal_agent_v1/`, 70 tasks:
+  28 dev / 42 test across files, email, calendar, web, code, scheduling, and multi-step)
+  with SHA-256 frozen manifest, `FakePersonalWorld` + `SimulatedApprover` +
+  `OfflineNetworkGuard`, deterministic final-state checkers, and 3-repetition runner (`#76`).
+
 ### Fixed
 
 - The sandbox image works when built from a Windows clone. If an existing

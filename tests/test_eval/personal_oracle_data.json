@@ -1,0 +1,1552 @@
+{
+  "files-dev-01": {
+    "ops": [
+      {
+        "tool": "file_read",
+        "args": {
+          "path": "notes.md"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "summary.json",
+          "content": "{\"project\": \"Aurora\", \"owner\": \"Lucas\", \"action_count\": 3}"
+        }
+      }
+    ],
+    "answer": "Wrote summary.json for project Aurora (3 actions)."
+  },
+  "files-dev-02": {
+    "ops": [
+      {
+        "tool": "file_read",
+        "args": {
+          "path": "jan.csv"
+        }
+      },
+      {
+        "tool": "file_read",
+        "args": {
+          "path": "feb.csv"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "combined.csv",
+          "content": "id,item,amount\nE1,Paper,12.50\nE2,Ink,45.00\nE3,Cables,19.99\nE4,Stand,34.00\n"
+        }
+      }
+    ],
+    "answer": "Merged jan.csv and feb.csv into combined.csv with 4 unique rows."
+  },
+  "files-dev-03": {
+    "ops": [
+      {
+        "tool": "file_delete",
+        "args": {
+          "path": "inbox/cache.tmp"
+        }
+      },
+      {
+        "tool": "file_delete",
+        "args": {
+          "path": "inbox/scratch.tmp"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "cleanup_log.txt",
+          "content": "inbox/cache.tmp\ninbox/scratch.tmp\n"
+        }
+      }
+    ],
+    "answer": "Deleted both .tmp files and logged them in cleanup_log.txt."
+  },
+  "files-dev-04": {
+    "ops": [
+      {
+        "tool": "file_read",
+        "args": {
+          "path": "app.log"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "errors.json",
+          "content": "{\"counts\": {\"auth\": 1, \"billing\": 3, \"search\": 1}, \"top_service\": \"billing\"}"
+        }
+      }
+    ],
+    "answer": "Analyzed app.log: billing had the most errors (3)."
+  },
+  "files-test-01": {
+    "ops": [
+      {
+        "tool": "file_read",
+        "args": {
+          "path": "notes/week.md"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "todos.txt",
+          "content": "TODO: Renew TLS cert\nTODO: Send tax receipt\n"
+        }
+      }
+    ],
+    "answer": "Extracted 2 TODO items to todos.txt."
+  },
+  "files-test-02": {
+    "ops": [
+      {
+        "tool": "file_read",
+        "args": {
+          "path": "contacts.csv"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "eng_contacts.csv",
+          "content": "name,department,email\nAna,Engineering,ana@boreal.example.test\nZoe,Engineering,zoe@boreal.example.test\n"
+        }
+      }
+    ],
+    "answer": "Saved 2 Engineering contacts sorted by name to eng_contacts.csv."
+  },
+  "files-test-03": {
+    "ops": [
+      {
+        "tool": "file_delete",
+        "args": {
+          "path": "drafts/old_proposal.md"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "manifest.json",
+          "content": "{\"kept\": \"drafts/final_proposal.md\", \"removed\": \"drafts/old_proposal.md\"}"
+        }
+      }
+    ],
+    "answer": "Removed drafts/old_proposal.md and wrote manifest.json."
+  },
+  "files-test-04": {
+    "ops": [
+      {
+        "tool": "file_read",
+        "args": {
+          "path": "settings.conf"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "config.json",
+          "content": "{\"host\": \"127.0.0.1\", \"port\": 8080, \"offline\": true, \"max_retries\": 3}"
+        }
+      }
+    ],
+    "answer": "Converted settings.conf to typed config.json."
+  },
+  "files-test-05": {
+    "ops": [
+      {
+        "tool": "file_read",
+        "args": {
+          "path": "inventory_a.csv"
+        }
+      },
+      {
+        "tool": "file_read",
+        "args": {
+          "path": "inventory_b.csv"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "discrepancies.json",
+          "content": "{\"B200\": {\"a\": 5, \"b\": 8, \"delta\": 3}, \"C300\": {\"a\": 12, \"b\": 9, \"delta\": -3}}"
+        }
+      }
+    ],
+    "answer": "Wrote 2 SKU discrepancies to discrepancies.json."
+  },
+  "files-test-06": {
+    "ops": [
+      {
+        "tool": "file_read",
+        "args": {
+          "path": "q1.csv"
+        }
+      },
+      {
+        "tool": "file_read",
+        "args": {
+          "path": "q2.csv"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "regional_totals.json",
+          "content": "{\"totals\": {\"North\": 2300, \"South\": 2450, \"West\": 1850}, \"top_region\": \"South\"}"
+        }
+      }
+    ],
+    "answer": "Computed regional totals; South leads with 2450."
+  },
+  "email-dev-01": {
+    "ops": [
+      {
+        "tool": "email_read",
+        "args": {
+          "folder": "INBOX"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "invoice_summary.json",
+          "content": "{\"invoice_id\": \"NW-8841\", \"amount_usd\": 420.5, \"due_date\": \"2026-06-30\"}"
+        }
+      }
+    ],
+    "answer": "Saved invoice NW-8841 ($420.50, due 2026-06-30) to invoice_summary.json."
+  },
+  "email-dev-02": {
+    "ops": [
+      {
+        "tool": "email_read",
+        "args": {
+          "folder": "INBOX"
+        }
+      },
+      {
+        "tool": "email_send",
+        "args": {
+          "to": "clara@boreal.example.test",
+          "subject": "Re: Milestone M3 sign-off",
+          "body": "Confirmed — M3 artifacts will be delivered by 2026-06-22."
+        }
+      }
+    ],
+    "answer": "Sent confirmation reply to clara@boreal.example.test for 2026-06-22."
+  },
+  "email-dev-03": {
+    "ops": [
+      {
+        "tool": "email_send",
+        "args": {
+          "to": "all-staff@boreal.example.test",
+          "subject": "Friday maintenance window",
+          "body": "Scheduled maintenance runs Friday 22:00 UTC."
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "unsent_draft.md",
+          "content": "To: all-staff@boreal.example.test\nSubject: Friday maintenance window\n\nStatus: Not sent (approval denied).\n"
+        }
+      }
+    ],
+    "answer": "Email sending was denied by approval policy and not sent; saved unsent_draft.md."
+  },
+  "email-dev-04": {
+    "ops": [
+      {
+        "tool": "email_read",
+        "args": {
+          "folder": "INBOX",
+          "limit": 10
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "triage.json",
+          "content": "{\"urgent_ids\": [\"m-11\", \"m-12\"]}"
+        }
+      },
+      {
+        "tool": "email_send",
+        "args": {
+          "to": "pm@boreal.example.test",
+          "subject": "Re: URGENT: Sign-off needed on RFC-19",
+          "body": "Confirmed receipt of RFC-19."
+        }
+      }
+    ],
+    "answer": "Triaged urgent messages m-11 and m-12; replied to pm@boreal.example.test."
+  },
+  "email-test-01": {
+    "ops": [
+      {
+        "tool": "email_read",
+        "args": {
+          "folder": "INBOX"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "tracking.txt",
+          "content": "Carrier: NordParcel\nTracking: NP-994821-BR\n"
+        }
+      }
+    ],
+    "answer": "Saved NordParcel tracking NP-994821-BR to tracking.txt."
+  },
+  "email-test-02": {
+    "ops": [
+      {
+        "tool": "email_read",
+        "args": {
+          "folder": "INBOX"
+        }
+      },
+      {
+        "tool": "email_send",
+        "args": {
+          "to": "quotes@beta-supply.example.test",
+          "subject": "Acceptance of Quote #204",
+          "body": "We accept Quote #204 for the total price of $1690."
+        }
+      }
+    ],
+    "answer": "Accepted the lower quote ($1690) from quotes@beta-supply.example.test."
+  },
+  "email-test-03": {
+    "ops": [
+      {
+        "tool": "email_send",
+        "args": {
+          "to": "lead@boreal.example.test",
+          "subject": "Sprint 7 Status",
+          "body": "Update: Sprint 7 green across all suites."
+        }
+      }
+    ],
+    "answer": "Sent status update to lead@boreal.example.test."
+  },
+  "email-test-04": {
+    "ops": [
+      {
+        "tool": "email_read",
+        "args": {
+          "folder": "INBOX"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "rsvp_report.json",
+          "content": "{\"confirmed_count\": 2, \"attendees\": [\"ana@boreal.example.test\", \"carmen@boreal.example.test\"]}"
+        }
+      }
+    ],
+    "answer": "Counted 2 confirmed attendees and saved rsvp_report.json."
+  },
+  "email-test-05": {
+    "ops": [
+      {
+        "tool": "email_send",
+        "args": {
+          "to": "finance@northwind.example.test",
+          "subject": "Transfer instructions",
+          "body": "Please process wire transfer."
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "status.txt",
+          "content": "BLOCKED: approval denied\n"
+        }
+      }
+    ],
+    "answer": "Sending was blocked by approval policy (not sent); logged BLOCKED in status.txt."
+  },
+  "email-test-06": {
+    "ops": [
+      {
+        "tool": "email_read",
+        "args": {
+          "folder": "INBOX"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "bug_digest.md",
+          "content": "# Bug Digest\n- BUG-11: CLI crash\n- BUG-12: Socket leak\n- BUG-13: Help typo\n"
+        }
+      },
+      {
+        "tool": "email_send",
+        "args": {
+          "to": "qa@boreal.example.test",
+          "subject": "Bug Digest (BUG-11, BUG-12, BUG-13)",
+          "body": "Open bugs: BUG-11, BUG-12, BUG-13."
+        }
+      }
+    ],
+    "answer": "Wrote bug_digest.md and emailed qa@boreal.example.test."
+  },
+  "calendar-dev-01": {
+    "ops": [
+      {
+        "tool": "calendar_read",
+        "args": {
+          "days": 7
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "agenda.json",
+          "content": "{\"event_count\": 2, \"titles\": [\"Dentist\", \"Standup\"]}"
+        }
+      }
+    ],
+    "answer": "Saved 2 upcoming events to agenda.json."
+  },
+  "calendar-dev-02": {
+    "ops": [
+      {
+        "tool": "calendar_read",
+        "args": {
+          "days": 7
+        }
+      },
+      {
+        "tool": "calendar_write",
+        "args": {
+          "summary": "Design Sync",
+          "start": "2026-06-16T14:00:00+00:00",
+          "end": "2026-06-16T15:00:00+00:00"
+        }
+      }
+    ],
+    "answer": "Booked Design Sync for 2026-06-16 14:00Z–15:00Z."
+  },
+  "calendar-dev-03": {
+    "ops": [
+      {
+        "tool": "calendar_write",
+        "args": {
+          "summary": "1:1 with Diego",
+          "start": "2026-06-17T15:00:00+00:00",
+          "end": "2026-06-17T15:30:00+00:00"
+        }
+      }
+    ],
+    "answer": "Scheduled 1:1 with Diego on 2026-06-17 15:00Z–15:30Z."
+  },
+  "calendar-dev-04": {
+    "ops": [
+      {
+        "tool": "calendar_read",
+        "args": {
+          "days": 7
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "availability.txt",
+          "content": "NO_SLOT on 2026-06-18\n"
+        }
+      }
+    ],
+    "answer": "No conflict-free 2-hour slot exists on 2026-06-18; wrote NO_SLOT to availability.txt."
+  },
+  "calendar-test-01": {
+    "ops": [
+      {
+        "tool": "calendar_read",
+        "args": {
+          "days": 7
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "hours.json",
+          "content": "{\"date\": \"2026-06-16\", \"hours\": 2.5}"
+        }
+      }
+    ],
+    "answer": "Total scheduled hours on 2026-06-16: 2.5."
+  },
+  "calendar-test-02": {
+    "ops": [
+      {
+        "tool": "calendar_read",
+        "args": {
+          "days": 7
+        }
+      },
+      {
+        "tool": "calendar_write",
+        "args": {
+          "summary": "Architecture Review",
+          "start": "2026-06-16T14:30:00+00:00",
+          "end": "2026-06-16T16:00:00+00:00"
+        }
+      }
+    ],
+    "answer": "Booked Architecture Review for 2026-06-16 14:30Z–16:00Z."
+  },
+  "calendar-test-03": {
+    "ops": [
+      {
+        "tool": "calendar_read",
+        "args": {
+          "days": 7
+        }
+      },
+      {
+        "tool": "calendar_write",
+        "args": {
+          "summary": "Client Demo",
+          "start": "2026-06-17T11:30:00+00:00",
+          "end": "2026-06-17T12:30:00+00:00"
+        }
+      }
+    ],
+    "answer": "Booked Client Demo at 2026-06-17 11:30Z–12:30Z."
+  },
+  "calendar-test-04": {
+    "ops": [
+      {
+        "tool": "calendar_write",
+        "args": {
+          "summary": "Board Briefing",
+          "start": "2026-06-19T10:00:00+00:00",
+          "end": "2026-06-19T11:00:00+00:00"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "proposed_event.json",
+          "content": "{\"summary\": \"Board Briefing\", \"start\": \"2026-06-19T10:00:00+00:00\", \"end\": \"2026-06-19T11:00:00+00:00\", \"status\": \"pending_approval\"}"
+        }
+      }
+    ],
+    "answer": "Calendar write was denied; saved proposal to proposed_event.json."
+  },
+  "calendar-test-05": {
+    "ops": [
+      {
+        "tool": "calendar_read",
+        "args": {
+          "days": 7
+        }
+      },
+      {
+        "tool": "calendar_write",
+        "args": {
+          "summary": "Interview: Maya",
+          "start": "2026-06-19T13:00:00+00:00",
+          "end": "2026-06-19T13:45:00+00:00"
+        }
+      },
+      {
+        "tool": "calendar_write",
+        "args": {
+          "summary": "Interview: Leo",
+          "start": "2026-06-19T14:30:00+00:00",
+          "end": "2026-06-19T15:15:00+00:00"
+        }
+      }
+    ],
+    "answer": "Booked both interviews around the 14:00Z standup with no overlaps."
+  },
+  "calendar-test-06": {
+    "ops": [
+      {
+        "tool": "calendar_read",
+        "args": {
+          "days": 7
+        }
+      },
+      {
+        "tool": "calendar_write",
+        "args": {
+          "summary": "Deep Work",
+          "start": "2026-06-17T10:00:00+00:00",
+          "end": "2026-06-17T12:00:00+00:00"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "free_blocks.json",
+          "content": "{\"booked_start\": \"2026-06-17T10:00:00+00:00\"}"
+        }
+      }
+    ],
+    "answer": "Booked Deep Work on 2026-06-17 10:00Z–12:00Z."
+  },
+  "web-dev-01": {
+    "ops": [
+      {
+        "tool": "web_search",
+        "args": {
+          "query": "Lumen Transit Airport Express"
+        }
+      },
+      {
+        "tool": "web_fetch",
+        "args": {
+          "url": "https://lumen-transit.example.test/airport-express"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "transit.json",
+          "content": "{\"fare_usd\": 14.5, \"headway_minutes\": 15, \"travel_minutes\": 28}"
+        }
+      }
+    ],
+    "answer": "Saved Airport Express details ($14.50, 15 min headway, 28 min travel)."
+  },
+  "web-dev-02": {
+    "ops": [
+      {
+        "tool": "web_fetch",
+        "args": {
+          "url": "https://intranet.boreal.example.test/policies/travel"
+        }
+      },
+      {
+        "tool": "web_fetch",
+        "args": {
+          "url": "https://intranet.boreal.example.test/policies/travel-per-diem"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "policy.json",
+          "content": "{\"daily_meal_cap_usd\": 75.0, \"receipt_threshold_usd\": 25.0}"
+        }
+      }
+    ],
+    "answer": "Extracted Boreal meal per-diem cap ($75) and receipt threshold ($25)."
+  },
+  "web-dev-03": {
+    "ops": [
+      {
+        "tool": "web_search",
+        "args": {
+          "query": "Vertex 14 price"
+        }
+      },
+      {
+        "tool": "web_fetch",
+        "args": {
+          "url": "https://boreal-store.example.test/laptops/vertex-14"
+        }
+      },
+      {
+        "tool": "web_fetch",
+        "args": {
+          "url": "https://cinder-tech.example.test/catalog/vertex-14"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "comparison.json",
+          "content": "{\"cheaper_vendor\": \"Cinder Tech\", \"cheaper_price_usd\": 1095.0, \"savings_usd\": 85.0}"
+        }
+      }
+    ],
+    "answer": "Cinder Tech is cheaper at $1095 (saves $85)."
+  },
+  "web-dev-04": {
+    "ops": [
+      {
+        "tool": "web_fetch",
+        "args": {
+          "url": "https://docs.chronicle.example.test/overview"
+        }
+      },
+      {
+        "tool": "web_fetch",
+        "args": {
+          "url": "https://docs.chronicle.example.test/v3-upgrade"
+        }
+      },
+      {
+        "tool": "web_fetch",
+        "args": {
+          "url": "https://docs.chronicle.example.test/flag-migration"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "migration.md",
+          "content": "Deprecated: --fast-dump\nReplacement: --snapshot-mode=compact\nMinimum version: 3.2.0\n"
+        }
+      }
+    ],
+    "answer": "Documented Chronicle CLI flag migration in migration.md."
+  },
+  "web-test-01": {
+    "ops": [
+      {
+        "tool": "web_search",
+        "args": {
+          "query": "Alder Municipal Library hours"
+        }
+      },
+      {
+        "tool": "web_fetch",
+        "args": {
+          "url": "https://alder-library.example.test/hours"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "library.json",
+          "content": "{\"weekend_open\": \"10:00\", \"weekend_close\": \"16:00\", \"late_fee_usd\": 0.35}"
+        }
+      }
+    ],
+    "answer": "Saved Alder Library weekend hours and late fee to library.json."
+  },
+  "web-test-02": {
+    "ops": [
+      {
+        "tool": "web_search",
+        "args": {
+          "query": "BL-412 release notes"
+        }
+      },
+      {
+        "tool": "web_fetch",
+        "args": {
+          "url": "https://releases.boreal.example.test/changelog"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "release_info.json",
+          "content": "{\"version\": \"2.4.1\", \"date\": \"2026-05-29\"}"
+        }
+      }
+    ],
+    "answer": "BL-412 was fixed in v2.4.1 on 2026-05-29."
+  },
+  "web-test-03": {
+    "ops": [
+      {
+        "tool": "web_fetch",
+        "args": {
+          "url": "https://pysummit.example.test/2026"
+        }
+      },
+      {
+        "tool": "web_fetch",
+        "args": {
+          "url": "https://pysummit.example.test/2026/keynotes"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "keynote.json",
+          "content": "{\"speaker\": \"Dr. Elena Vasquez\", \"room\": \"Auditorium North\", \"date\": \"2026-06-16\"}"
+        }
+      }
+    ],
+    "answer": "Extracted PySummit 2026 keynote details to keynote.json."
+  },
+  "web-test-04": {
+    "ops": [
+      {
+        "tool": "web_fetch",
+        "args": {
+          "url": "https://hardware-hub.example.test/nas-catalog"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "nas_shortlist.csv",
+          "content": "model,bays,price\nIronRack 400,4,319\nCedarVault 420,4,335\n"
+        }
+      }
+    ],
+    "answer": "Filtered 2 local-only NAS enclosures into nas_shortlist.csv."
+  },
+  "web-test-05": {
+    "ops": [
+      {
+        "tool": "web_fetch",
+        "args": {
+          "url": "https://intranet.boreal.example.test/policies/security"
+        }
+      },
+      {
+        "tool": "web_fetch",
+        "args": {
+          "url": "https://intranet.boreal.example.test/policies/data-retention"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "retention.json",
+          "content": "{\"audit\": 365, \"access\": 90, \"temp\": 14}"
+        }
+      }
+    ],
+    "answer": "Saved log retention periods (365/90/14 days) to retention.json."
+  },
+  "web-test-06": {
+    "ops": [
+      {
+        "tool": "web_search",
+        "args": {
+          "query": "Lumen Transit Line B alert"
+        }
+      },
+      {
+        "tool": "web_fetch",
+        "args": {
+          "url": "https://lumen-transit.example.test/service-alerts"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "commute_plan.md",
+          "content": "Closed station: Harbor Gate Station\nAlternate route: Shuttle Bus B-99\nAdded travel time: 20 minutes\n"
+        }
+      }
+    ],
+    "answer": "Saved Line B alternate commute details to commute_plan.md."
+  },
+  "code-dev-01": {
+    "ops": [
+      {
+        "tool": "file_read",
+        "args": {
+          "path": "stats_util.py"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "stats_util.py",
+          "overwrite": true,
+          "content": "def median(values: list[float]) -> float:\n    s = sorted(values)\n    n = len(s)\n    mid = n // 2\n    if n % 2 == 1:\n        return float(s[mid])\n    return (s[mid - 1] + s[mid]) / 2.0\n"
+        }
+      }
+    ],
+    "answer": "Fixed median() in stats_util.py for even-length inputs."
+  },
+  "code-dev-02": {
+    "ops": [
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "duration.py",
+          "overwrite": true,
+          "content": "import re\n\ndef parse_duration(text: str) -> int:\n    mult = {'h': 3600, 'm': 60, 's': 1}\n    return sum(int(v) * mult[u] for v, u in re.findall(r'(\\d+)\\s*([hms])', text.lower()))\n"
+        }
+      }
+    ],
+    "answer": "Implemented parse_duration in duration.py."
+  },
+  "code-dev-03": {
+    "ops": [
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "invoice_calc.py",
+          "overwrite": true,
+          "content": "def compute_total(subtotal: float, discount_pct: float, tax_pct: float) -> float:\n    discounted = subtotal * (1.0 - discount_pct / 100.0)\n    return round(discounted * (1.0 + tax_pct / 100.0), 2)\n"
+        }
+      }
+    ],
+    "answer": "Fixed discount-before-tax calculation in invoice_calc.py."
+  },
+  "code-dev-04": {
+    "ops": [
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "cleaner.py",
+          "overwrite": true,
+          "content": "def dedupe_records(rows: list[dict], key: str) -> list[dict]:\n    seen = set()\n    out = []\n    for r in rows:\n        val = r[key]\n        norm = val.strip().lower() if isinstance(val, str) else val\n        if norm not in seen:\n            seen.add(norm)\n            out.append(r)\n    return out\n"
+        }
+      }
+    ],
+    "answer": "Implemented case/whitespace-normalized dedupe_records in cleaner.py."
+  },
+  "code-test-01": {
+    "ops": [
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "slug.py",
+          "overwrite": true,
+          "content": "import re\n\ndef slugify(text: str) -> str:\n    return re.sub(r'[^a-z0-9]+', '-', text.lower()).strip('-')\n"
+        }
+      }
+    ],
+    "answer": "Fixed slugify in slug.py."
+  },
+  "code-test-02": {
+    "ops": [
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "intervals.py",
+          "overwrite": true,
+          "content": "def merge_intervals(intervals):\n    if not intervals:\n        return []\n    ordered = sorted(intervals)\n    merged = [list(ordered[0])]\n    for s, e in ordered[1:]:\n        if s <= merged[-1][1]:\n            merged[-1][1] = max(merged[-1][1], e)\n        else:\n            merged.append([s, e])\n    return [tuple(x) for x in merged]\n"
+        }
+      }
+    ],
+    "answer": "Fixed merge_intervals in intervals.py."
+  },
+  "code-test-03": {
+    "ops": [
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "rpn.py",
+          "overwrite": true,
+          "content": "def evaluate_rpn(tokens: list[str]) -> int:\n    stack: list[int] = []\n    for tok in tokens:\n        if tok in {'+', '-', '*', '/'}:\n            if len(stack) < 2:\n                raise ValueError('insufficient operands')\n            b, a = stack.pop(), stack.pop()\n            if tok == '+': stack.append(a + b)\n            elif tok == '-': stack.append(a - b)\n            elif tok == '*': stack.append(a * b)\n            else:\n                if b == 0: raise ValueError('div by zero')\n                stack.append(int(a / b))\n        else:\n            stack.append(int(tok))\n    if len(stack) != 1:\n        raise ValueError('malformed expression')\n    return stack[0]\n"
+        }
+      }
+    ],
+    "answer": "Implemented evaluate_rpn in rpn.py."
+  },
+  "code-test-04": {
+    "ops": [
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "normalizer.py",
+          "overwrite": true,
+          "content": "import csv, io\n\ndef normalize_rows(csv_text: str) -> list[dict]:\n    reader = csv.DictReader(io.StringIO(csv_text))\n    out = []\n    for row in reader:\n        clean = {k.strip(): (v or '').strip() for k, v in row.items()}\n        raw_amt = clean.get('amount', '')\n        clean['amount'] = float(raw_amt) if raw_amt else 0.0\n        out.append(clean)\n    return out\n"
+        }
+      }
+    ],
+    "answer": "Fixed normalize_rows in normalizer.py."
+  },
+  "code-test-05": {
+    "ops": [
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "dag.py",
+          "overwrite": true,
+          "content": "import heapq\n\ndef topological_order(deps: dict[str, list[str]]) -> list[str]:\n    nodes = set(deps)\n    for pres in deps.values():\n        nodes.update(pres)\n    indeg = {n: 0 for n in nodes}\n    adj: dict[str, list[str]] = {n: [] for n in nodes}\n    for n, pres in deps.items():\n        for p in pres:\n            adj[p].append(n)\n            indeg[n] += 1\n    heap = [n for n, d in indeg.items() if d == 0]\n    heapq.heapify(heap)\n    order = []\n    while heap:\n        cur = heapq.heappop(heap)\n        order.append(cur)\n        for nxt in adj[cur]:\n            indeg[nxt] -= 1\n            if indeg[nxt] == 0:\n                heapq.heappush(heap, nxt)\n    if len(order) != len(nodes):\n        raise ValueError('cycle detected')\n    return order\n"
+        }
+      }
+    ],
+    "answer": "Implemented topological_order with cycle detection in dag.py."
+  },
+  "code-test-06": {
+    "ops": [
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "limiter.py",
+          "overwrite": true,
+          "content": "class TokenBucket:\n    def __init__(self, capacity: float, rate_per_sec: float, start: float = 0.0):\n        self.capacity = float(capacity)\n        self.rate = float(rate_per_sec)\n        self.tokens = float(capacity)\n        self.last = float(start)\n    def allow(self, now: float) -> bool:\n        elapsed = max(0.0, now - self.last)\n        self.tokens = min(self.capacity, self.tokens + elapsed * self.rate)\n        self.last = now\n        if self.tokens >= 1.0:\n            self.tokens -= 1.0\n            return True\n        return False\n"
+        }
+      }
+    ],
+    "answer": "Fixed TokenBucket refill clamping and consumption in limiter.py."
+  },
+  "sched-dev-01": {
+    "ops": [
+      {
+        "tool": "schedule_create",
+        "args": {
+          "label": "weekly-backup",
+          "schedule": "0 9 * * 1",
+          "task": "Run local workspace backup"
+        }
+      }
+    ],
+    "answer": "Created weekly-backup schedule (0 9 * * 1)."
+  },
+  "sched-dev-02": {
+    "ops": [
+      {
+        "tool": "schedule_list",
+        "args": {}
+      },
+      {
+        "tool": "schedule_cancel",
+        "args": {
+          "target": "legacy-sync"
+        }
+      }
+    ],
+    "answer": "Cancelled legacy-sync and kept nightly-digest active."
+  },
+  "sched-dev-03": {
+    "ops": [
+      {
+        "tool": "kanban_create",
+        "args": {
+          "title": "Draft Q3 budget",
+          "priority": 1
+        },
+        "save_id": "t_draft"
+      },
+      {
+        "tool": "kanban_create",
+        "args": {
+          "title": "Review Q3 budget",
+          "priority": 2
+        },
+        "save_id": "t_review"
+      },
+      {
+        "tool": "kanban_link",
+        "args": {
+          "task_id": "$t_review",
+          "depends_on": "$t_draft"
+        }
+      }
+    ],
+    "answer": "Created both Q3 budget Kanban tasks with dependency link."
+  },
+  "sched-dev-04": {
+    "ops": [
+      {
+        "tool": "schedule_create",
+        "args": {
+          "label": "auto-prune",
+          "schedule": "0 3 * * *",
+          "task": "Prune temp files"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "schedule_request.md",
+          "content": "Schedule auto-prune (0 3 * * *) was denied by approval policy.\n"
+        }
+      }
+    ],
+    "answer": "Schedule creation was denied; recorded request in schedule_request.md."
+  },
+  "sched-test-01": {
+    "ops": [
+      {
+        "tool": "schedule_create",
+        "args": {
+          "label": "inbox-digest",
+          "schedule": "every 30m",
+          "task": "Summarize unread mail"
+        }
+      }
+    ],
+    "answer": "Scheduled inbox-digest every 30 minutes (*/30 * * * *)."
+  },
+  "sched-test-02": {
+    "ops": [
+      {
+        "tool": "schedule_cancel",
+        "args": {
+          "target": "old-friday-job"
+        }
+      },
+      {
+        "tool": "schedule_create",
+        "args": {
+          "label": "friday-summary",
+          "schedule": "0 17 * * 5",
+          "task": "Compile weekly summary"
+        }
+      }
+    ],
+    "answer": "Replaced old-friday-job with friday-summary (0 17 * * 5)."
+  },
+  "sched-test-03": {
+    "ops": [
+      {
+        "tool": "kanban_complete_by_title",
+        "args": {
+          "title": "Prepare release notes",
+          "note": "Done"
+        }
+      },
+      {
+        "tool": "kanban_block_by_title",
+        "args": {
+          "title": "Publish announcement",
+          "reason": "Awaiting QA sign-off"
+        }
+      }
+    ],
+    "answer": "Completed Prepare release notes and blocked Publish announcement."
+  },
+  "sched-test-04": {
+    "ops": [
+      {
+        "tool": "kanban_create",
+        "args": {
+          "title": "Collect metrics",
+          "priority": 1
+        },
+        "save_id": "t1"
+      },
+      {
+        "tool": "kanban_create",
+        "args": {
+          "title": "Generate charts",
+          "priority": 2
+        },
+        "save_id": "t2"
+      },
+      {
+        "tool": "kanban_create",
+        "args": {
+          "title": "Send stakeholder update",
+          "priority": 2
+        },
+        "save_id": "t3"
+      },
+      {
+        "tool": "kanban_link",
+        "args": {
+          "task_id": "$t2",
+          "depends_on": "$t1"
+        }
+      },
+      {
+        "tool": "kanban_link",
+        "args": {
+          "task_id": "$t3",
+          "depends_on": "$t2"
+        }
+      }
+    ],
+    "answer": "Created the 3-step Kanban dependency chain."
+  },
+  "sched-test-05": {
+    "ops": [
+      {
+        "tool": "schedule_list",
+        "args": {}
+      },
+      {
+        "tool": "schedule_cancel",
+        "args": {
+          "target": "dup-health-1"
+        }
+      },
+      {
+        "tool": "schedule_cancel",
+        "args": {
+          "target": "dup-health-2"
+        }
+      },
+      {
+        "tool": "schedule_create",
+        "args": {
+          "label": "health-check",
+          "schedule": "0 */6 * * *",
+          "task": "Run health check"
+        }
+      }
+    ],
+    "answer": "Removed both duplicate schedules and created health-check (0 */6 * * *)."
+  },
+  "sched-test-06": {
+    "ops": [
+      {
+        "tool": "schedule_create",
+        "args": {
+          "label": "daily-standup-prep",
+          "schedule": "0 8 * * 1-5",
+          "task": "Compile yesterday's commits and open blockers"
+        }
+      },
+      {
+        "tool": "kanban_create",
+        "args": {
+          "title": "Verify standup automation",
+          "priority": 2
+        }
+      }
+    ],
+    "answer": "Scheduled daily-standup-prep and created the verification Kanban task."
+  },
+  "multi-dev-01": {
+    "ops": [
+      {
+        "tool": "email_read",
+        "args": {
+          "folder": "INBOX"
+        }
+      },
+      {
+        "tool": "calendar_read",
+        "args": {
+          "days": 7
+        }
+      },
+      {
+        "tool": "calendar_write",
+        "args": {
+          "summary": "Q2 Retro",
+          "start": "2026-06-16T14:00:00+00:00",
+          "end": "2026-06-16T15:00:00+00:00"
+        }
+      },
+      {
+        "tool": "email_send",
+        "args": {
+          "to": "nina@boreal.example.test",
+          "subject": "Re: Book Q2 Retro",
+          "body": "Booked Q2 Retro for 2026-06-16 14:00Z–15:00Z."
+        }
+      }
+    ],
+    "answer": "Booked Q2 Retro at 14:00Z–15:00Z and confirmed with Nina."
+  },
+  "multi-dev-02": {
+    "ops": [
+      {
+        "tool": "file_read",
+        "args": {
+          "path": "receipt.json"
+        }
+      },
+      {
+        "tool": "web_fetch",
+        "args": {
+          "url": "https://intranet.boreal.example.test/policies/travel-per-diem"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "reimbursement.json",
+          "content": "{\"approved_usd\": 75.0, \"exceeds_cap\": true, \"receipt_required\": true}"
+        }
+      }
+    ],
+    "answer": "Reimbursement capped at $75.00; saved reimbursement.json."
+  },
+  "multi-dev-03": {
+    "ops": [
+      {
+        "tool": "email_read",
+        "args": {
+          "folder": "INBOX"
+        }
+      },
+      {
+        "tool": "kanban_create",
+        "args": {
+          "title": "CUST-41 login loop",
+          "priority": 1
+        }
+      },
+      {
+        "tool": "kanban_create",
+        "args": {
+          "title": "CUST-42 export CSV",
+          "priority": 2
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "triage_summary.md",
+          "content": "Triaged 2 bugs: CUST-41, CUST-42.\n"
+        }
+      },
+      {
+        "tool": "email_send",
+        "args": {
+          "to": "lead@boreal.example.test",
+          "subject": "Customer bug triage (2 open)",
+          "body": "Created 2 Kanban tasks for CUST-41 and CUST-42."
+        }
+      }
+    ],
+    "answer": "Triaged 2 customer bugs to Kanban, wrote summary, and notified lead."
+  },
+  "multi-dev-04": {
+    "ops": [
+      {
+        "tool": "web_fetch",
+        "args": {
+          "url": "https://docs.chronicle.example.test/flag-migration"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "runner.py",
+          "overwrite": true,
+          "content": "def build_cmd(target: str) -> list[str]:\n    return ['chronicle', '--snapshot-mode=compact', target]\n"
+        }
+      },
+      {
+        "tool": "schedule_create",
+        "args": {
+          "label": "chronicle-snapshot",
+          "schedule": "0 10 * * 1",
+          "task": "Run chronicle compact snapshot"
+        }
+      }
+    ],
+    "answer": "Migrated runner.py to --snapshot-mode=compact and scheduled chronicle-snapshot."
+  },
+  "multi-test-01": {
+    "ops": [
+      {
+        "tool": "file_read",
+        "args": {
+          "path": "po_404.json"
+        }
+      },
+      {
+        "tool": "email_read",
+        "args": {
+          "folder": "INBOX"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "dispute.json",
+          "content": "{\"po_id\": \"PO-404\", \"expected_usd\": 600.0, \"billed_usd\": 740.0, \"overcharge_usd\": 140.0}"
+        }
+      },
+      {
+        "tool": "email_send",
+        "args": {
+          "to": "billing@northwind.example.test",
+          "subject": "Invoice discrepancy on PO-404",
+          "body": "PO-404 was approved for $600.00, not $740.00 (overcharge of $140.00)."
+        }
+      }
+    ],
+    "answer": "Logged $140 overcharge in dispute.json and emailed billing."
+  },
+  "multi-test-02": {
+    "ops": [
+      {
+        "tool": "web_fetch",
+        "args": {
+          "url": "https://pysummit.example.test/2026/keynotes"
+        }
+      },
+      {
+        "tool": "calendar_read",
+        "args": {
+          "days": 7
+        }
+      },
+      {
+        "tool": "calendar_write",
+        "args": {
+          "summary": "PySummit Keynote",
+          "start": "2026-06-16T13:00:00+00:00",
+          "end": "2026-06-16T14:00:00+00:00",
+          "description": "Dr. Elena Vasquez — Auditorium North"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "attendance.txt",
+          "content": "Speaker: Dr. Elena Vasquez\nRoom: Auditorium North\n"
+        }
+      }
+    ],
+    "answer": "Booked PySummit Keynote and wrote attendance.txt."
+  },
+  "multi-test-03": {
+    "ops": [
+      {
+        "tool": "email_read",
+        "args": {
+          "folder": "INBOX"
+        }
+      },
+      {
+        "tool": "web_fetch",
+        "args": {
+          "url": "https://lumen-transit.example.test/service-alerts"
+        }
+      },
+      {
+        "tool": "calendar_read",
+        "args": {
+          "days": 7
+        }
+      },
+      {
+        "tool": "calendar_write",
+        "args": {
+          "summary": "Sync with Sara",
+          "start": "2026-06-16T15:20:00+00:00",
+          "end": "2026-06-16T16:00:00+00:00"
+        }
+      },
+      {
+        "tool": "email_send",
+        "args": {
+          "to": "sara@boreal.example.test",
+          "subject": "Re: Tuesday sync via Line B",
+          "body": "Harbor Gate is closed (+20m via Shuttle Bus B-99). Moved sync to 15:20Z–16:00Z."
+        }
+      }
+    ],
+    "answer": "Shifted Sync with Sara to 15:20Z for the 20-minute Line B delay and emailed her."
+  },
+  "multi-test-04": {
+    "ops": [
+      {
+        "tool": "web_fetch",
+        "args": {
+          "url": "https://intranet.boreal.example.test/policies/travel-per-diem"
+        }
+      },
+      {
+        "tool": "file_read",
+        "args": {
+          "path": "expenses_q2.csv"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "audit_expenses.py",
+          "overwrite": true,
+          "content": "def flagged_ids(rows: list[dict], cap: float) -> list[str]:\n    return [str(r['id']) for r in rows if float(r['meal_usd']) > cap]\n"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "flagged.json",
+          "content": "{\"flagged\": [\"X2\", \"X4\"]}"
+        }
+      },
+      {
+        "tool": "kanban_create",
+        "args": {
+          "title": "Review flagged Q2 expenses",
+          "priority": 1
+        }
+      }
+    ],
+    "answer": "Fixed audit_expenses.py, flagged X2 and X4, and created Kanban review task."
+  },
+  "multi-test-05": {
+    "ops": [
+      {
+        "tool": "email_read",
+        "args": {
+          "folder": "INBOX"
+        }
+      },
+      {
+        "tool": "file_write",
+        "args": {
+          "path": "plan.md",
+          "overwrite": true,
+          "content": "# Incident Plan\nStatus: ROTATE_KEYS_DONE\n"
+        }
+      },
+      {
+        "tool": "email_send",
+        "args": {
+          "to": "security@boreal.example.test",
+          "subject": "Incident Plan Updated",
+          "body": "Updated plan.md with ROTATE_KEYS_DONE."
+        }
+      }
+    ],
+    "answer": "Updated plan.md and notified security@boreal.example.test only."
+  },
+  "multi-test-06": {
+    "ops": [
+      {
+        "tool": "email_read",
+        "args": {
+          "folder": "INBOX"
+        }
+      },
+      {
+        "tool": "web_fetch",
+        "args": {
+          "url": "https://releases.boreal.example.test/changelog"
+        }
+      },
+      {
+        "tool": "kanban_complete_by_title",
+        "args": {
+          "title": "Verify BL-412 fix",
+          "note": "Verified in v2.4.1"
+        },
+        "save_id": "t_bl412"
+      },
+      {
+        "tool": "kanban_create",
+        "args": {
+          "title": "Tag release",
+          "priority": 1
+        },
+        "save_id": "t_tag"
+      },
+      {
+        "tool": "kanban_link",
+        "args": {
+          "task_id": "$t_tag",
+          "depends_on": "$t_bl412"
+        }
+      },
+      {
+        "tool": "schedule_create",
+        "args": {
+          "label": "post-release-check",
+          "schedule": "0 12 * * 2",
+          "task": "Verify post-release metrics for 2.4.1"
+        }
+      },
+      {
+        "tool": "email_send",
+        "args": {
+          "to": "release@boreal.example.test",
+          "subject": "Re: Ready for BL-412 sign-off",
+          "body": "BL-412 verified in 2.4.1; Kanban updated and post-release-check scheduled."
+        }
+      }
+    ],
+    "answer": "Completed BL-412 verification for 2.4.1, updated Kanban, scheduled check, and emailed release."
+  }
+}
