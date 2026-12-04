@@ -33,6 +33,13 @@ def _line(task: Task) -> str:
     return f"{task.id}  p{task.priority}  {task.title}{assignee}"
 
 
+@kanban_app.command("init")
+def init_board() -> None:
+    """Create the board. Other commands also do this when needed."""
+    with _open_board() as board:
+        typer.echo(f"Board ready at {board.db_path}")
+
+
 @kanban_app.command("list")
 def list_tasks(json_output: bool = typer.Option(False, "--json", help="Output as JSON.")) -> None:
     """Show every task by column."""

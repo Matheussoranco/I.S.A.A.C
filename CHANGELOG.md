@@ -22,7 +22,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 ### Removed
 
 - The second kanban system behind the old command (`isaac.kanban`), with its multiple boards, due
-  dates, dispatcher and web dashboard. It could not be imported.
+  dates, dispatcher and web dashboard. It could not be imported. Its tasks move to the remaining
+  board the first time that is opened, with the board name, due date and tags in the description.
 
 ## [1.6.4] — 2026-12-04
 
