@@ -41,19 +41,20 @@ Final-state personal-agent checkers (T03)::
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import io
 import itertools
 import json
 import re
-import subprocess
-import sys
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 _NUMBER_RE = re.compile(r"-?\d+(?:[.,]\d+)?")
+_MAX_SANDBOX_FILES = 50
+_MAX_SANDBOX_FILE_BYTES = 128_000
 
 
 @dataclass
@@ -63,6 +64,11 @@ class CheckOutcome:
     type: str
     passed: bool
     detail: str = ""
+    status: str = ""
+
+    def __post_init__(self) -> None:
+        if not self.status:
+            self.status = "PASS" if self.passed else "FAIL"
 
 
 def _read_workspace_file(workspace: Path, rel: str) -> str | None:
@@ -88,6 +94,85 @@ def _json_subset_match(actual: Any, expected: Any) -> bool:
     if isinstance(expected, float) and isinstance(actual, (int, float)):
         return abs(float(actual) - expected) <= 1e-6
     return bool(actual == expected)
+
+
+def _sandbox_image_available() -> tuple[bool, str]:
+    """Return ``(True, image_name)`` if Docker and the sandbox image are ready."""
+    try:
+        import docker  # type: ignore[import-untyped]
+    except ImportError:
+        return False, "docker python SDK not installed"
+
+    from isaac.config.settings import get_settings
+
+    image = get_settings().sandbox.image
+    client: Any = None
+    try:
+        client = docker.from_env()
+        client.ping()
+        client.images.get(image)
+        return True, image
+    except Exception as exc:
+        return False, f"Docker sandbox image {image!r} unavailable: {exc}"
+    finally:
+        if client is not None:
+            with contextlib.suppress(Exception):
+                client.close()
+
+
+def _collect_workspace_extra_files(workspace: Path) -> dict[str, str]:
+    """Collect bounded workspace text files for read-only mounting into the Docker sandbox."""
+    root = workspace.resolve()
+    files: dict[str, str] = {}
+    for path in sorted(root.rglob("*")):
+        if len(files) >= _MAX_SANDBOX_FILES:
+            break
+        if not path.is_file() or path.is_symlink():
+            continue
+        try:
+            rel = path.relative_to(root).as_posix()
+            if rel == "task.py":
+                continue
+            if path.stat().st_size > _MAX_SANDBOX_FILE_BYTES:
+                continue
+            files[rel] = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+    return files
+
+
+def _run_python_assert_in_sandbox(workspace: Path, rel: str, code: str) -> CheckOutcome:
+    """Execute untrusted workspace Python assertions strictly inside the Docker sandbox.
+
+    Never falls back to host execution; returns ``status="NOT_RUN"`` when Docker
+    or the sandbox image is unavailable.
+    """
+    target = (workspace / rel).resolve()
+    try:
+        target.relative_to(workspace.resolve())
+    except ValueError:
+        return CheckOutcome("python_assert", False, f"{rel} escapes workspace")
+    if not target.is_file():
+        return CheckOutcome("python_assert", False, f"{rel} missing")
+
+    ready, info = _sandbox_image_available()
+    if not ready:
+        return CheckOutcome("python_assert", False, f"NOT_RUN: {info}", status="NOT_RUN")
+
+    from isaac.sandbox.executor import CodeExecutor
+
+    extra_files = _collect_workspace_extra_files(workspace)
+    executor = CodeExecutor(image=info)
+    try:
+        result = executor.execute(code, extra_files=extra_files)
+    finally:
+        executor.close()
+
+    if result.exit_code == 0:
+        return CheckOutcome("python_assert", True, f"{rel} passed assertions in Docker sandbox")
+    lines = (result.stderr or result.stdout).strip().splitlines()
+    last_line = lines[-1] if lines else f"exit_code={result.exit_code}"
+    return CheckOutcome("python_assert", False, f"{rel}: {last_line}")
 
 
 def _parse_utc(raw: str) -> datetime:
@@ -396,28 +481,7 @@ def run_check(
 
         if kind == "python_assert":
             rel = str(spec["path"])
-            target = (workspace / rel).resolve()
-            try:
-                target.relative_to(workspace.resolve())
-            except ValueError:
-                return CheckOutcome(kind, False, f"{rel} escapes workspace")
-            if not target.is_file():
-                return CheckOutcome(kind, False, f"{rel} missing")
-            harness = (
-                f"import sys; sys.path.insert(0, {str(workspace.resolve())!r})\n{spec['code']}\n"
-            )
-            proc = subprocess.run(
-                [sys.executable, "-I", "-c", harness],
-                cwd=workspace,
-                capture_output=True,
-                text=True,
-                timeout=float(spec.get("timeout", 10.0)),
-                check=False,
-            )
-            if proc.returncode == 0:
-                return CheckOutcome(kind, True, f"{rel} passed assertions")
-            detail = (proc.stderr or proc.stdout).strip().splitlines()[-1:] or ["assertion failed"]
-            return CheckOutcome(kind, False, f"{rel}: {detail[0]}")
+            return _run_python_assert_in_sandbox(workspace, rel, str(spec["code"]))
 
         return CheckOutcome(kind or "unknown", False, f"unknown checker type {kind!r}")
     except (
@@ -426,7 +490,6 @@ def run_check(
         TypeError,
         OSError,
         re.error,
-        subprocess.TimeoutExpired,
         json.JSONDecodeError,
     ) as exc:
         return CheckOutcome(kind or "unknown", False, f"malformed spec: {exc}")

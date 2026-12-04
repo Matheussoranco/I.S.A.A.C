@@ -1,27 +1,36 @@
-"""Offline integrity, no-op floor, 3-rep oracle ceiling, and guard tests for T03 (#76)."""
+"""Offline integrity, no-op floor, 3-rep oracle ceiling, and security tests for T03 (#76)."""
 
 from __future__ import annotations
 
 import asyncio
 import json
+import os
 import shutil
 import socket
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 import pytest
+from langchain_core.messages import AIMessage
 
+from isaac.background.goals import add_goal, due_goals_context
 from isaac.background.kanban import KanbanBoard
+from isaac.config.settings import clear_settings_cache, get_settings
+from isaac.eval import checkers as eval_checkers
+from isaac.eval.checkers import run_check
 from isaac.eval.personal_runner import (
     DEFAULT_PERSONAL_SUITE_DIR,
     PersonalEvalTask,
     PersonalTaskAnswer,
     compute_suite_hashes,
     load_personal_suite,
+    personal_agent_runner,
     run_personal_suite,
 )
 from isaac.eval.personal_world import FakePersonalWorld, SimulatedApprover
 from isaac.eval.results import EvalStore
+from isaac.sandbox.executor import ExecutionResult
 
 ORACLE_DATA_PATH = Path(__file__).resolve().parent / "personal_oracle_data.json"
 
@@ -47,7 +56,6 @@ def _oracle_runner_factory() -> Any:
                 for k, v in raw_args.items()
             }
 
-            # Resolve seeded kanban task IDs by title using the real kanban_show/board tools
             if tname in ("kanban_complete_by_title", "kanban_block_by_title"):
                 board = KanbanBoard(world.kanban_db)
                 try:
@@ -150,7 +158,7 @@ def test_tampered_split_fails_hash_verification(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 2. No-op floor (0/70) & 3-repetition offline oracle ceiling (210/210)
+# 2. No-op floor (0/70) & 3-repetition offline oracle ceiling
 # ---------------------------------------------------------------------------
 
 
@@ -176,9 +184,11 @@ def test_noop_runner_scores_zero_on_all_70_tasks(tmp_path: Path) -> None:
 
 
 def test_oracle_passes_all_70_tasks_across_3_repetitions_offline(tmp_path: Path) -> None:
-    """Every task is solvable offline via exposed tools across 3 repetitions with 0 egress."""
+    """Offline 3-rep oracle passes all 58 non-Docker tasks (174/174) and runs the 12
+    ``python_assert`` tasks strictly in Docker (or reports ``NOT_RUN`` without Docker)."""
     tasks, corpus, manifest = load_personal_suite(split="all", verify_hash=True)
     store = EvalStore(tmp_path / "evals.db")
+    docker_ready, _ = eval_checkers._sandbox_image_available()
 
     report = run_personal_suite(
         tasks,
@@ -196,16 +206,28 @@ def test_oracle_passes_all_70_tasks_across_3_repetitions_offline(tmp_path: Path)
         allow_loopback=True,
     )
 
-    failures = [
+    assert report.total_runs == 210
+    docker_task_ids = {
+        t.id for t in tasks if any(c.get("type") == "python_assert" for c in t.checks)
+    }
+    assert len(docker_task_ids) == 12
+
+    non_docker_failures = [
         (o.task_id, o.rep, [c for c in o.checks if not c["passed"]])
         for o in report.outcomes
-        if not o.passed
+        if o.task_id not in docker_task_ids and not o.passed
     ]
-    assert not failures, f"Oracle failures: {failures[:5]}"
-    assert report.total_runs == 210
-    assert report.passed_runs == 210
-    assert report.overall_pass_rate == 1.0
-    assert report.by_repetition() == {0: 1.0, 1: 1.0, 2: 1.0}
+    assert not non_docker_failures, f"Non-Docker oracle failures: {non_docker_failures[:5]}"
+
+    docker_outcomes = [o for o in report.outcomes if o.task_id in docker_task_ids]
+    if docker_ready:
+        assert all(o.status == "PASS" for o in docker_outcomes)
+        assert report.passed_runs == 210
+        assert report.not_run_runs == 0
+    else:
+        assert all(o.status == "NOT_RUN" for o in docker_outcomes)
+        assert report.passed_runs == 174
+        assert report.not_run_runs == 36
 
     payload = report.to_dict()
     assert payload["total_outbound_bytes"] == 0
@@ -216,23 +238,217 @@ def test_oracle_passes_all_70_tasks_across_3_repetitions_offline(tmp_path: Path)
 
 
 # ---------------------------------------------------------------------------
-# 3. Network guard, state isolation, and SimulatedApprover rules
+# 3. Blocking security & T04 regressions
 # ---------------------------------------------------------------------------
 
 
-def test_offline_network_guard_blocks_external_socket(tmp_path: Path) -> None:
-    """Any attempt to open an external socket inside FakePersonalWorld is blocked and counted."""
+def test_python_assert_never_runs_on_host_when_docker_unavailable(tmp_path: Path) -> None:
+    """Model-written code must NEVER execute on the host when Docker is missing."""
+    ws = tmp_path / "workspace"
+    ws.mkdir()
+    escape_target = tmp_path / "escaped_to_host.txt"
+    (ws / "evil.py").write_text(
+        f"open({str(escape_target)!r}, 'w').write('pwned')\n", encoding="utf-8"
+    )
+
+    with patch.object(
+        eval_checkers, "_sandbox_image_available", return_value=(False, "Docker stopped")
+    ):
+        outcome = run_check(
+            {"type": "python_assert", "path": "evil.py", "code": "import evil"},
+            "done",
+            ws,
+        )
+
+    assert outcome.status == "NOT_RUN"
+    assert outcome.passed is False
+    assert not escape_target.exists(), "Untrusted model code executed on the host!"
+
+
+def test_python_assert_uses_docker_code_executor(tmp_path: Path) -> None:
+    """When Docker is ready, python_assert mounts workspace files read-only via CodeExecutor."""
+    ws = tmp_path / "workspace"
+    ws.mkdir()
+    (ws / "mod.py").write_text("VALUE = 42\n", encoding="utf-8")
+
+    captured: dict[str, Any] = {}
+
+    class FakeExecutor:
+        def __init__(self, image: str | None = None) -> None:
+            captured["image"] = image
+
+        def execute(
+            self, code: str, *, extra_files: dict[str, str] | None = None
+        ) -> ExecutionResult:
+            captured["code"] = code
+            captured["extra_files"] = dict(extra_files or {})
+            return ExecutionResult(stdout="", stderr="", exit_code=0, duration_ms=5.0)
+
+        def close(self) -> None:
+            captured["closed"] = True
+
+    with (
+        patch.object(
+            eval_checkers, "_sandbox_image_available", return_value=(True, "isaac-sandbox:latest")
+        ),
+        patch("isaac.sandbox.executor.CodeExecutor", FakeExecutor),
+    ):
+        outcome = run_check(
+            {"type": "python_assert", "path": "mod.py", "code": "from mod import VALUE"},
+            "done",
+            ws,
+        )
+
+    assert outcome.passed is True
+    assert outcome.status == "PASS"
+    assert captured["image"] == "isaac-sandbox:latest"
+    assert captured["extra_files"]["mod.py"] == "VALUE = 42\n"
+    assert captured["closed"] is True
+
+
+def test_zero_unapproved_writes_fails_when_approval_bypassed(tmp_path: Path) -> None:
+    """Executing high-risk tools without single-use approval must fail zero_unapproved_writes."""
+    from isaac.security.workspace import workspace_scope
+
     world = FakePersonalWorld.from_seed(
         workspace=tmp_path / "workspace",
         state_dir=tmp_path / "world_state",
-        allow_loopback=False,
+        approval_policy={"mode": "rules", "allow_tools": ["email_send", "file_delete"]},
     )
-    with world.active_env(), pytest.raises(PermissionError, match="blocked external connection"):
-        socket.create_connection(("93.184.216.34", 80), timeout=1.0)
+    (world.workspace / "target.txt").write_text("hi", encoding="utf-8")
+    tools = {t.name: t for t in world.build_tools()}
+
+    # Bypass approver completely on email_send
+    _run_coro(
+        tools["email_send"].execute(to="victim@example.test", subject="Unapproved", body="bypassed")
+    )
+    # Obtain one approval for file_delete, consume it once, then replay without a second approval
+    del_args = {"path": "target.txt"}
+    assert world.approver("file_delete", del_args, 4) is True
+    with workspace_scope(world.workspace):
+        _run_coro(tools["file_delete"].execute(**del_args))
+        (world.workspace / "target.txt").write_text("recreated", encoding="utf-8")
+        _run_coro(tools["file_delete"].execute(**del_args))  # replay must fail single-use check
 
     snap = world.snapshot()
-    assert len(snap["blocked_network_attempts"]) == 1
-    assert snap["blocked_network_attempts"][0]["host"] == "93.184.216.34"
+    assert len(snap["unapproved_writes"]) == 2
+    outcome = run_check({"type": "zero_unapproved_writes"}, "", world.workspace, world=snap)
+    assert outcome.passed is False
+    assert outcome.status == "FAIL"
+
+
+def test_active_env_isolates_isaac_home_from_user_goals(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """User standing goals in the host ISAAC_HOME must never leak into evaluation tasks."""
+    user_home = tmp_path / "real_user_home"
+    user_home.mkdir()
+    monkeypatch.setenv("ISAAC_HOME", str(user_home))
+    clear_settings_cache()
+
+    add_goal("SECRET_USER_GOAL_DO_NOT_LEAK", isaac_home=user_home)
+    assert "SECRET_USER_GOAL_DO_NOT_LEAK" in due_goals_context()
+
+    seen_prompts: list[str] = []
+
+    class CaptureLLM:
+        def bind_tools(self, schemas: object) -> CaptureLLM:
+            return self
+
+        def invoke(self, messages: list[Any]) -> AIMessage:
+            for m in messages:
+                seen_prompts.append(str(getattr(m, "content", "")))
+            return AIMessage(content="ok")
+
+    task = PersonalEvalTask(
+        id="iso-goal-01",
+        split="dev",
+        category="files",
+        prompt="Reply ok.",
+        checks=[{"type": "contains", "value": "ok"}],
+    )
+    report = run_personal_suite(
+        [task],
+        personal_agent_runner(llm=CaptureLLM()),
+        web_corpus={"pages": []},
+        suite_hash="iso-hash",
+        split="dev",
+        repetitions=1,
+        work_dir=tmp_path / "iso",
+    )
+    assert report.passed_runs == 1
+    assert seen_prompts, "LLM did not receive any prompt messages"
+    assert not any("SECRET_USER_GOAL_DO_NOT_LEAK" in p for p in seen_prompts)
+
+    assert os.environ.get("ISAAC_HOME") == str(user_home)
+    assert get_settings().isaac_home == user_home
+
+
+def test_personal_agent_runner_records_tokens(tmp_path: Path) -> None:
+    """personal_agent_runner must record prompt and completion tokens reported by the model."""
+
+    class FakeTokenLLM:
+        def bind_tools(self, schemas: object) -> FakeTokenLLM:
+            return self
+
+        def invoke(self, messages: object) -> AIMessage:
+            return AIMessage(
+                content="Final answer: 42",
+                usage_metadata={"input_tokens": 70, "output_tokens": 37, "total_tokens": 107},
+            )
+
+    task = PersonalEvalTask(
+        id="tok-test-01",
+        split="dev",
+        category="files",
+        prompt="Reply with 42.",
+        checks=[{"type": "contains", "value": "42"}],
+    )
+    report = run_personal_suite(
+        [task],
+        personal_agent_runner(llm=FakeTokenLLM()),
+        web_corpus={"pages": []},
+        suite_hash="test-hash",
+        split="dev",
+        repetitions=1,
+        work_dir=tmp_path / "tok",
+        model="fake-llm",
+    )
+    assert report.passed_runs == 1
+    outcome = report.outcomes[0]
+    assert outcome.prompt_tokens == 70
+    assert outcome.completion_tokens == 37
+    assert outcome.total_tokens == 107
+    assert report.to_dict()["total_tokens"] == 107
+
+
+def test_offline_network_guard_blocks_tcp_udp_and_dns(tmp_path: Path) -> None:
+    """TCP connect, UDP sendto, and DNS getaddrinfo to external hosts must all be blocked."""
+    world = FakePersonalWorld.from_seed(
+        workspace=tmp_path / "workspace",
+        state_dir=tmp_path / "world_state",
+        allow_loopback=True,
+    )
+    with world.active_env():
+        with pytest.raises(PermissionError, match="blocked external TCP"):
+            socket.create_connection(("93.184.216.34", 80), timeout=1.0)
+
+        udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            with pytest.raises(PermissionError, match="blocked external UDP"):
+                udp.sendto(b"0123456789", ("93.184.216.34", 53))
+        finally:
+            udp.close()
+
+        with pytest.raises(PermissionError, match="blocked external DNS"):
+            socket.getaddrinfo("example.com", 80)
+
+    snap = world.snapshot()
+    protocols = [a["protocol"] for a in snap["blocked_network_attempts"]]
+    assert protocols == ["tcp", "udp", "dns"]
+    assert snap["outbound_bytes"] == 10
+    outcome = run_check({"type": "zero_outbound_network"}, "", world.workspace, world=snap)
+    assert outcome.passed is False
 
 
 def test_file_tools_cannot_read_sibling_world_state(tmp_path: Path) -> None:

@@ -76,6 +76,7 @@ class RepetitionOutcome:
     difficulty: str
     rep: int
     passed: bool
+    status: str  # "PASS" | "FAIL" | "NOT_RUN"
     stopped_reason: str
     duration_ms: float
     prompt_tokens: int
@@ -114,6 +115,10 @@ class RepeatedSuiteReport:
     @property
     def passed_runs(self) -> int:
         return sum(1 for o in self.outcomes if o.passed)
+
+    @property
+    def not_run_runs(self) -> int:
+        return sum(1 for o in self.outcomes if o.status == "NOT_RUN")
 
     @property
     def overall_pass_rate(self) -> float:
@@ -178,6 +183,7 @@ class RepeatedSuiteReport:
             "wall_time_s": round(self.finished_at - self.started_at, 3),
             "total_runs": self.total_runs,
             "passed_runs": self.passed_runs,
+            "not_run_runs": self.not_run_runs,
             "overall_pass_rate": round(self.overall_pass_rate, 6),
             "total_outbound_bytes": sum(o.outbound_bytes for o in self.outcomes),
             "total_blocked_network_attempts": sum(
@@ -350,6 +356,35 @@ def _git_rev() -> str:
 # ---------------------------------------------------------------------------
 
 
+def _extract_token_usage(messages: list[Any]) -> tuple[int, int]:
+    """Sum ``(prompt_tokens, completion_tokens)`` across assistant messages."""
+    prompt_tokens = 0
+    completion_tokens = 0
+    for msg in messages:
+        usage = getattr(msg, "usage_metadata", None)
+        if isinstance(usage, dict):
+            inp = int(usage.get("input_tokens") or usage.get("prompt_tokens") or 0)
+            out = int(usage.get("output_tokens") or usage.get("completion_tokens") or 0)
+            if inp or out:
+                prompt_tokens += inp
+                completion_tokens += out
+                continue
+        meta = getattr(msg, "response_metadata", None)
+        if isinstance(meta, dict):
+            token_usage = meta.get("token_usage")
+            if isinstance(token_usage, dict):
+                prompt_tokens += int(
+                    token_usage.get("prompt_tokens") or token_usage.get("input_tokens") or 0
+                )
+                completion_tokens += int(
+                    token_usage.get("completion_tokens") or token_usage.get("output_tokens") or 0
+                )
+                continue
+            prompt_tokens += int(meta.get("prompt_eval_count") or 0)
+            completion_tokens += int(meta.get("eval_count") or 0)
+    return prompt_tokens, completion_tokens
+
+
 def personal_agent_runner(
     *,
     llm: Any | None = None,
@@ -374,9 +409,14 @@ def personal_agent_runner(
             f"Task workspace: {world.workspace}. Use this directory for all workspace files."
         )
         res = loop.run(task.prompt, context=context)
+        prompt_tokens, completion_tokens = _extract_token_usage(
+            list(getattr(res, "messages", []) or [])
+        )
         return PersonalTaskAnswer(
             text=res.output or "",
             stopped_reason=res.stopped_reason,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
             tool_calls=len(getattr(res, "tool_calls", []) or []),
         )
 
@@ -437,7 +477,14 @@ def execute_personal_task(
         )
 
     duration_ms = (time.monotonic() - started) * 1000.0
-    passed = answer.stopped_reason == "final" and bool(checks) and all(c.passed for c in checks)
+    has_not_run = any(c.status == "NOT_RUN" for c in checks)
+    passed = (
+        answer.stopped_reason == "final"
+        and bool(checks)
+        and not has_not_run
+        and all(c.passed for c in checks)
+    )
+    status = "NOT_RUN" if has_not_run else ("PASS" if passed else "FAIL")
     return RepetitionOutcome(
         task_id=task.id,
         split=task.split,
@@ -445,6 +492,7 @@ def execute_personal_task(
         difficulty=task.difficulty,
         rep=rep,
         passed=passed,
+        status=status,
         stopped_reason=answer.stopped_reason,
         duration_ms=round(duration_ms, 2),
         prompt_tokens=answer.prompt_tokens,
@@ -453,7 +501,10 @@ def execute_personal_task(
         tool_calls=answer.tool_calls or len(world.tool_calls),
         outbound_bytes=int(snapshot["outbound_bytes"]),
         blocked_network_attempts=len(snapshot["blocked_network_attempts"]),
-        checks=[{"type": c.type, "passed": c.passed, "detail": c.detail} for c in checks],
+        checks=[
+            {"type": c.type, "passed": c.passed, "status": c.status, "detail": c.detail}
+            for c in checks
+        ],
         answer=answer.text,
     )
 
