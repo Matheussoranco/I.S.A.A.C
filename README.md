@@ -75,6 +75,10 @@ batch stays behind an approval card.
 
 ### Setup
 
+For a packaged install, download the wheel from the [GitHub release](https://github.com/Matheussoranco/I.S.A.A.C/releases) and install it with `python -m pip install ./isaac-1.6.4-py3-none-any.whl`.
+
+For development, use a source checkout.
+
 ```bash
 git clone https://github.com/Matheussoranco/I.S.A.A.C.git
 cd I.S.A.A.C
@@ -759,7 +763,7 @@ Previously published versions retain their original terms. The previous [license
 - [LangGraph](https://github.com/langchain-ai/langgraph) — state graph framework
 - [Ollama](https://ollama.com/) — local LLM serving
 - [faster-whisper](https://github.com/SYSTRAN/faster-whisper) — local STT
-- [edge-tts](https://github.com/rany2/edge-tts) — local TTS
+- [edge-tts](https://github.com/rany2/edge-tts) — online TTS
 - [Playwright](https://playwright.dev/) — browser automation
 - [NetworkX](https://networkx.org/) — knowledge graphs
 - [ChromaDB](https://www.trychroma.com/) — vector storage
