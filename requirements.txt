@@ -30,6 +30,7 @@ rich>=13.0,<14.0
 prompt-toolkit>=3.0,<4.0
 pillow>=10.0,<12.0
 fastapi>=0.115,<1.0
+opentelemetry-api<1.46  # 1.46.0 breaks FastAPI 0.165.1
 uvicorn>=0.30,<1.0
 
 # ── Extras (see pyproject [project.optional-dependencies]) ────

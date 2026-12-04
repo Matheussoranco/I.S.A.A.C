@@ -15,6 +15,14 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - A sandbox test that runs code in the real Docker image. It skips when Docker or the
   image is missing.
 
+### Fixed
+
+- The sandbox image works when built from a Windows clone. If an existing
+  checkout has CRLF endings in the sandbox entrypoints, rebuild the image from a
+  fresh checkout of this revision.
+- Fresh installs got `opentelemetry-api` 1.46.0, which made the web UI, desktop app and API proxy
+  fail on every request. Earlier versions are used until that is fixed.
+
 ## [1.6.4] — 2026-12-04
 
 ### Changed
