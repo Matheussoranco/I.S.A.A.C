@@ -147,10 +147,14 @@ ollama pull llava:7b           # vision (optional)
 | `ISAAC_OLLAMA_HEAVY_MODEL`  | `qwen3.6`                | Complex / reasoning tasks |
 | `ISAAC_OLLAMA_PREFLIGHT`    | `true`                   | Check daemon + model before the first call |
 
-If the daemon is down or the model was never pulled, I.S.A.A.C. stops with an
-error that names the exact command to run (`ollama serve`, `ollama pull qwen3.6`)
-instead of failing cryptically — and it never silently redirects the request to
-a paid cloud API. Run `isaac doctor` to see the same diagnosis up front.
+If the Ollama daemon is not running, start it with `ollama serve`. If the default
+model has not been pulled yet, install it directly with `ollama pull qwen3.6`.
+On a fresh Ollama installation with **no** models pulled yet, running an agent
+before pulling currently retries and fails with a raw 404
+(`model 'qwen3.6' not found (status code: 404)`) rather than printing the pull
+command (#99) — pull the model with `ollama pull qwen3.6` to recover. Run
+`isaac doctor` up front to diagnose a stopped daemon or missing model directly;
+I.S.A.A.C. never silently redirects requests to a paid cloud API.
 
 ### Optional — Cloud providers
 

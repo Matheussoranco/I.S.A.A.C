@@ -13,7 +13,7 @@ The earlier draft roadmap compared I.S.A.A.C. against Hermes Agent before the 1.
 | Area | Status in `v1.6.4` | Notes / Tracked Issues |
 |---|---|---|
 | **Core agent & cognitive graph** | Implemented (mock-tested + earlier recorded local GAIA L1 8/53) | Default model `qwen3.6` is too large for 6 GB GPUs (#100 → `nemotron-3-nano:4b`); no graph checkpointer yet (#103) |
-| **Tools (files, shell, web search, browser, code, desktop)** | Implemented | Browser uses Playwright (`tools/browser.py`); Docker sandbox image fails when built from a Windows CRLF clone (#94) |
+| **Tools (files, shell, web search, browser, code, desktop)** | Implemented | Browser uses Playwright (`tools/browser.py`); Docker sandbox requires Docker Engine (Windows CRLF build issue fixed in #112) |
 | **MCP** | Server working (`isaac mcp-serve`, 9 tools); client unwired | Client exists in `src/isaac/mcp/` but is never loaded (#96) |
 | **Memory (5 layers)** | Implemented (SQLite, ChromaDB, NetworkX) | Downloads 83 MB embedding model on first use (#102); provenance & full forgetting tracked in T14 (#87) |
 | **Background (cron, kanban, heartbeat, goals, reminders)** | Partially working | Agent `kanban_*` tools, cron engine, goals, and reminders work; `isaac kanban` CLI has circular import & dispatcher is not auto-started (#95) |

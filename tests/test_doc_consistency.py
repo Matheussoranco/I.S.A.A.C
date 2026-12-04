@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 from isaac import __version__
+from isaac.llm.providers.ollama import DEFAULT_MODEL as DEFAULT_OLLAMA_MODEL
 from isaac.mcp import server as mcp_server
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -97,3 +98,26 @@ def test_readme_state_schema_sandbox_and_specialists_match_code() -> None:
     assert "blocks `ptrace`, `bpf`, `clone`" not in readme
     assert "/workspace/user_code.py" not in readme
     assert "python /input/task.py" in readme
+
+
+def test_first_run_missing_model_and_default_model_match_code() -> None:
+    """SETUP.md, README.md, and LIMITATIONS.md must agree on the active default model and #99."""
+    setup = (REPO_ROOT / "SETUP.md").read_text(encoding="utf-8")
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    limitations = (REPO_ROOT / "LIMITATIONS.md").read_text(encoding="utf-8")
+
+    pull_cmd = f"ollama pull {DEFAULT_OLLAMA_MODEL}"
+    assert pull_cmd in setup
+    assert pull_cmd in readme
+    assert f"`{DEFAULT_OLLAMA_MODEL}`" in limitations
+
+    # While #99 is listed in LIMITATIONS.md, SETUP.md and README.md must not promise
+    # preflight prints the pull command on a zero-model Ollama install.
+    if "(#99)" in limitations:
+        assert "stops with an\nerror that names the exact command" not in setup
+        assert "raises an error naming the exact command" not in readme
+        assert "404" in setup
+        assert "404" in readme
+
+    # #94 (Windows sandbox image CRLF) was fixed in #112 on main.
+    assert "Windows sandbox image CRLF (#94):" not in limitations

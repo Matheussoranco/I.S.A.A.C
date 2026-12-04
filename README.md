@@ -432,7 +432,7 @@ Defaults are what a fresh install actually uses — **no API keys, no cloud acco
 
 Override any cell with `ISAAC_FAST_MODEL` / `ISAAC_MODEL_NAME` / `ISAAC_STRONG_MODEL` (and `ISAAC_VISION_MODEL` for the vision row).
 
-Cloud providers (`openai`, `anthropic`) are **never required and never automatic** — they enter the chain only when you select one (`ISAAC_LLM_PROVIDER=anthropic`) or name one in `ISAAC_LLM_FALLBACK_PROVIDER`, **and** supply the matching `OPENAI_API_KEY` / `ANTHROPIC_API_KEY`. If Ollama is down or the model was never pulled, I.S.A.A.C. raises an error naming the exact command (`ollama pull qwen3.6`) rather than quietly billing a cloud API. Audio routing transcribes locally and re-routes the text through the **text** row.
+Cloud providers (`openai`, `anthropic`) are **never required and never automatic** — they enter the chain only when you select one (`ISAAC_LLM_PROVIDER=anthropic`) or name one in `ISAAC_LLM_FALLBACK_PROVIDER`, **and** supply the matching `OPENAI_API_KEY` / `ANTHROPIC_API_KEY`. I.S.A.A.C. never quietly bills a cloud API when Ollama is unavailable or missing a model. Start Ollama with `ollama serve` and pull the default model with `ollama pull qwen3.6` (on a fresh Ollama install with no models pulled yet, the first agent call currently surfaces a raw 404 instead of a preflight hint — tracked in #99; `isaac doctor` reports the missing model up front). Audio routing transcribes locally and re-routes the text through the **text** row.
 
 ---
 
