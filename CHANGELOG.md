@@ -9,6 +9,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `isaac doctor` and other install hints no longer name `isaac` on PyPI, which is a different
+  project.
+- The REPL history and the local calendar file follow `ISAAC_HOME` and the active profile.
+
 ## [1.6.4] — 2026-12-04
 
 ### Changed

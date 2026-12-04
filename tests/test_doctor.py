@@ -6,6 +6,8 @@ these run offline even though Ollama is the default provider.
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from isaac.doctor import CheckResult, _check_ollama, has_failures, run_checks
@@ -88,3 +90,12 @@ def test_ollama_check_only_warns_when_a_cloud_provider_is_selected() -> None:
     ):
         r = _check_ollama()
     assert r.status == "warn"
+
+
+def test_install_hints_do_not_name_another_project() -> None:
+    """On PyPI, ``isaac`` is a different project."""
+    root = Path(__file__).parents[1]
+    files = [*(root / "src").rglob("*.py"), root / "README.md", root / "SETUP.md"]
+    files += (root / "docs").glob("*.md")
+    hint = re.compile(r"pip install\s+['\"]?isaac(?![\w-])")
+    assert [str(f) for f in files if hint.search(f.read_text(encoding="utf-8"))] == []

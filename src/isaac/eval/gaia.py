@@ -148,8 +148,8 @@ def _read_metadata(split_dir: Path) -> list[dict]:
             import pyarrow.parquet as pq  # optional dep, guarded import
         except ImportError as exc:
             raise ImportError(
-                "The GAIA split ships parquet metadata; install the benchmarks "
-                "extra (pip install 'isaac[benchmarks]') to read it."
+                "The GAIA split ships parquet metadata; install "
+                "pyarrow (pip install pyarrow) to read it."
             ) from exc
         return pq.read_table(parquet).to_pylist()
 

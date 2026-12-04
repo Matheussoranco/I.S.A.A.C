@@ -180,7 +180,7 @@ def _piper_voice_path(configured_voice: str, isaac_home: Path) -> Path:
             return candidate
     raise RuntimeError(
         f"Piper voice model not found: {configured_voice}. Place the .onnx file under "
-        f"{Path.home() / '.isaac' / 'voices'} or set PIPER_VOICE_DIR."
+        f"{isaac_home / 'voices'} or set PIPER_VOICE_DIR."
     )
 
 
