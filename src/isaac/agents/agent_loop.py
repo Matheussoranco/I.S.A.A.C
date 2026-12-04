@@ -41,7 +41,7 @@ import threading
 import time
 import uuid
 from collections.abc import AsyncIterator, Callable
-from concurrent.futures import Future
+from concurrent.futures import Future, wait
 from contextvars import ContextVar, copy_context
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
@@ -357,27 +357,74 @@ class _RunBoundary:
 _active_boundary: ContextVar[_RunBoundary | None] = ContextVar("isaac_run_boundary", default=None)
 
 
+_model_loop: asyncio.AbstractEventLoop | None = None
+_model_loop_lock = threading.Lock()
+
+
+def _get_model_loop() -> asyncio.AbstractEventLoop:
+    """Return the event loop for model requests.
+
+    Async clients keep connections open between requests, and those only work on
+    the loop that opened them. So every request uses the same one.
+    """
+    global _model_loop
+    with _model_loop_lock:
+        if _model_loop is None:
+            _model_loop = asyncio.new_event_loop()
+            threading.Thread(
+                target=_model_loop.run_forever, name="isaac-model-requests", daemon=True
+            ).start()
+        return _model_loop
+
+
 def invoke_model(llm: Any, messages: list[Any]) -> Any:
     """Call the model, and abort the request if the active run stops.
 
-    Streaming clients such as ChatOllama report every token. Raising there closes
-    the connection, which is what makes a local server stop generating.
+    Cancelling an async request closes its connection, even before the first token.
+    That is what makes a local server stop generating.
     """
-    from langchain_core.callbacks import BaseCallbackHandler
     from langchain_core.runnables import Runnable
 
     boundary = _active_boundary.get()
     if boundary is None or not isinstance(llm, Runnable):
         return llm.invoke(messages)
-    check = boundary.check
 
-    class StopWithRun(BaseCallbackHandler):
-        raise_error = True
+    async def request() -> Any:
+        return await llm.ainvoke(messages)
 
-        def on_llm_new_token(self, *args: Any, **kwargs: Any) -> None:
-            check()
+    future = asyncio.run_coroutine_threadsafe(request(), _get_model_loop())
+    try:
+        while not wait([future], timeout=0.05).done:
+            boundary.check()
+        return future.result()
+    finally:
+        future.cancel()
 
-    return llm.invoke(messages, config={"callbacks": [StopWithRun()]})
+
+async def stream_model(llm: Any, messages: list[Any], boundary: _RunBoundary) -> AsyncIterator[Any]:
+    """Stream the model's answer, and abort the request if the run stops."""
+    loop = asyncio.get_running_loop()
+    chunks: asyncio.Queue[Any] = asyncio.Queue()
+
+    async def request() -> None:
+        async for chunk in llm.astream(messages):
+            loop.call_soon_threadsafe(chunks.put_nowait, chunk)
+
+    future = asyncio.run_coroutine_threadsafe(request(), _get_model_loop())
+    future.add_done_callback(lambda _: loop.call_soon_threadsafe(chunks.put_nowait, None))
+    try:
+        while True:
+            try:
+                chunk = await asyncio.wait_for(chunks.get(), 0.05)
+            except TimeoutError:
+                boundary.check()
+                continue
+            if chunk is None:
+                break
+            yield chunk
+        future.result()
+    finally:
+        future.cancel()
 
 
 class _BackgroundCall:
@@ -811,7 +858,7 @@ class AgentLoop:
             boundary.check()
             emitted = False
             try:
-                async for chunk in llm.astream(list(messages)):
+                async for chunk in stream_model(llm, list(messages), boundary):
                     boundary.check()
                     if hasattr(chunk, "content") and chunk.content:
                         emitted = True
