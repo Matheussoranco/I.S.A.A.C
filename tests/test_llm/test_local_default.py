@@ -133,6 +133,17 @@ class TestPreflightFailureMode:
         # Tells the user what they *do* have, so the fix is obvious.
         assert "qwen3.5:cloud" in msg
 
+    def test_cli_shows_the_message_without_a_traceback(
+        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        from isaac.cli import legacy
+
+        error = OllamaUnavailableError("Run: ollama pull m")
+        monkeypatch.setattr("sys.argv", ["isaac", "profile"])
+        monkeypatch.setattr(legacy, "app", MagicMock(side_effect=error))
+        assert legacy.main() == 1
+        assert capsys.readouterr().err.strip() == "Run: ollama pull m"
+
     def test_installed_model_passes(self) -> None:
         with (
             patch("isaac.llm.providers.ollama.health_check", return_value=True),
@@ -140,13 +151,14 @@ class TestPreflightFailureMode:
         ):
             preflight("qwen3.6", DEFAULT_BASE_URL)  # does not raise
 
-    def test_unknown_tag_list_does_not_block(self) -> None:
-        """An empty tag list means 'cannot verify', not 'not installed'."""
+    def test_no_models_installed_names_exact_command(self) -> None:
+        """The state of every new Ollama install."""
         with (
             patch("isaac.llm.providers.ollama.health_check", return_value=True),
             patch("isaac.llm.providers.ollama.list_models", return_value=[]),
+            pytest.raises(OllamaUnavailableError, match=r"ollama pull qwen3\.6"),
         ):
-            preflight("qwen3.6", DEFAULT_BASE_URL)  # does not raise
+            preflight("qwen3.6", DEFAULT_BASE_URL)
 
     def test_get_llm_surfaces_the_actionable_error(self) -> None:
         """The failure reaches callers of get_llm rather than being swallowed."""
