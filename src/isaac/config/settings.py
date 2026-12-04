@@ -21,7 +21,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 from pydantic_settings import BaseSettings, DotEnvSettingsSource, SettingsConfigDict
 
-# Single source of truth for the default local model tag (``ollama pull qwen3.6``).
+# Single source of truth for the default local model tag (``ollama pull nemotron-3-nano:4b``).
 from isaac.llm.providers.ollama import DEFAULT_BASE_URL as DEFAULT_OLLAMA_BASE_URL
 from isaac.llm.providers.ollama import DEFAULT_MODEL as DEFAULT_LOCAL_MODEL
 
@@ -121,11 +121,11 @@ class LLMSettings(BaseSettings):
 
     # Tier overrides — leave blank to inherit from the defaults above.
     fast_model: str = ""
-    """Lightweight model for Perception & Planner (e.g. qwen3.6, gpt-5-mini)."""
+    """Lightweight model for Perception & Planner (e.g. nemotron-3-nano:4b, gpt-5-mini)."""
     fast_temperature: float = Field(default=-1.0, ge=-1.0, le=2.0)
     """Temperature for the fast model (-1 means inherit from ``temperature``)."""
     strong_model: str = ""
-    """Powerful model for Synthesis & Reflection (e.g. qwen3.6, claude-opus-4-8)."""
+    """Powerful model for Synthesis & Reflection (e.g. nemotron-3-nano:4b, claude-opus-4-8)."""
     strong_temperature: float = Field(default=-1.0, ge=-1.0, le=2.0)
     """Temperature for the strong model (-1 means inherit from ``temperature``)."""
 
@@ -270,6 +270,12 @@ class Settings(BaseSettings):
     ollama_base_url: str = DEFAULT_OLLAMA_BASE_URL
     ollama_light_model: str = DEFAULT_LOCAL_MODEL
     ollama_heavy_model: str = DEFAULT_LOCAL_MODEL
+    ollama_num_ctx: int = Field(default=32768, ge=0)
+    """Context window, in tokens, requested from Ollama.
+
+    Without it Ollama picks a size from the GPU memory or its own setting: too
+    small cuts off agent prompts, too large pushes the model onto the CPU.
+    ``0`` leaves the choice to Ollama."""
     ollama_preflight: bool = True
     """Verify the daemon is up and the model is pulled before the first call.
 
@@ -483,7 +489,7 @@ class Settings(BaseSettings):
     """Cloud model used by ClaudeSubAgent when it is explicitly pointed at one.
 
     Sub-agents resolve through :func:`isaac.llm.provider.get_llm` and therefore
-    run on the local default (Ollama + ``qwen3.6``) unless the Anthropic
+    run on the local default (Ollama + ``nemotron-3-nano:4b``) unless the Anthropic
     provider is selected."""
     subagent_max_workers: int = Field(default=4, ge=1, le=16)
     """Max concurrent sub-agents in ParallelSubAgentPool."""

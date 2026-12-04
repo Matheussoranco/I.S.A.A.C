@@ -48,7 +48,7 @@ self-curation, and a hardened security stack.
 
 - Python ≥ 3.12
 - Docker Engine running
-- [Ollama](https://ollama.com/download) with the default model pulled — `ollama pull qwen3.6`
+- [Ollama](https://ollama.com/download) with the default model pulled — `ollama pull nemotron-3-nano:4b`
 - *Optional:* an `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` if you'd rather drive a cloud model
 - *Optional:* faster-whisper + Piper for voice; mss + Pillow for vision
 
@@ -94,7 +94,7 @@ pip install -e ".[dev]"
 pip install -e ".[multimodal]"
 
 # Configure — optional. The defaults already point at a local Ollama daemon
-# running qwen3.6, so no API key is needed.
+# running nemotron-3-nano:4b, so no API key is needed.
 cp .env.example .env
 
 # Build sandbox images
@@ -102,7 +102,7 @@ docker build -t isaac-sandbox:latest sandbox_image/
 docker build -t isaac-ui-sandbox:latest sandbox_image_ui/
 
 # Pull the default local model (+ a VLM for vision)
-ollama pull qwen3.6
+ollama pull nemotron-3-nano:4b
 ollama pull llava:7b
 ```
 
@@ -426,13 +426,13 @@ Defaults are what a fresh install actually uses — **no API keys, no cloud acco
 
 |              | **fast** (perception, classification) | **default** (synthesis, planning) | **strong** (reflection, critique) |
 | ------------ | ------------------------------------- | --------------------------------- | --------------------------------- |
-| **text**     | `ollama / qwen3.6`                    | `ollama / qwen3.6`                | `ollama / qwen3.6`                |
+| **text**     | `ollama / nemotron-3-nano:4b`         | `ollama / nemotron-3-nano:4b`     | `ollama / nemotron-3-nano:4b`     |
 | **vision**   | `ollama / llava:7b`                   | `ollama / llava:7b`               | `ollama / llava:7b`               |
 | **audio**    | faster-whisper (`tiny` / `base`)      | faster-whisper (`small`)          | faster-whisper (`large-v3`)       |
 
 Override any cell with `ISAAC_FAST_MODEL` / `ISAAC_MODEL_NAME` / `ISAAC_STRONG_MODEL` (and `ISAAC_VISION_MODEL` for the vision row).
 
-Cloud providers (`openai`, `anthropic`) are **never required and never automatic** — they enter the chain only when you select one (`ISAAC_LLM_PROVIDER=anthropic`) or name one in `ISAAC_LLM_FALLBACK_PROVIDER`, **and** supply the matching `OPENAI_API_KEY` / `ANTHROPIC_API_KEY`. If Ollama is down or the model was never pulled, I.S.A.A.C. raises an error naming the exact command (`ollama pull qwen3.6`) rather than quietly billing a cloud API. Audio routing transcribes locally and re-routes the text through the **text** row.
+Cloud providers (`openai`, `anthropic`) are **never required and never automatic** — they enter the chain only when you select one (`ISAAC_LLM_PROVIDER=anthropic`) or name one in `ISAAC_LLM_FALLBACK_PROVIDER`, **and** supply the matching `OPENAI_API_KEY` / `ANTHROPIC_API_KEY`. If Ollama is down or the model was never pulled, I.S.A.A.C. raises an error naming the exact command (`ollama pull nemotron-3-nano:4b`) rather than quietly billing a cloud API. Audio routing transcribes locally and re-routes the text through the **text** row.
 
 ---
 
@@ -630,9 +630,9 @@ No connector or tool receives credentials via prompt. All secrets are:
 | Variable | Default | Description |
 |---|---|---|
 | `ISAAC_LLM_PROVIDER` | `ollama` | Provider: `ollama`, `llamacpp`, `openai_compat`, `openai`, `anthropic` |
-| `ISAAC_MODEL_NAME` | `qwen3.6` | Default text model |
-| `ISAAC_FAST_MODEL` | `qwen3.6` | Fast-tier model |
-| `ISAAC_STRONG_MODEL` | `qwen3.6` | Strong-tier model |
+| `ISAAC_MODEL_NAME` | `nemotron-3-nano:4b` | Default text model |
+| `ISAAC_FAST_MODEL` | `nemotron-3-nano:4b` | Fast-tier model |
+| `ISAAC_STRONG_MODEL` | `nemotron-3-nano:4b` | Strong-tier model |
 | `ISAAC_VISION_MODEL` | `llava:7b` | Vision model |
 | `ISAAC_LLM_FALLBACK_PROVIDER` | (empty) | Fallback provider name |
 | `ISAAC_LLM_FALLBACK_MODEL` | (empty) | Fallback model |
