@@ -12,7 +12,6 @@ from pydantic import BaseModel
 
 from isaac.config.settings import get_settings
 from isaac.kanban import (
-    DispatchConfig,
     add_comment,
     add_task_dep,
     claim_task,
@@ -32,10 +31,13 @@ from isaac.kanban import (
     move_task,
     release_task_claims,
     remove_task_dep,
+    update_task,
+)
+from isaac.kanban.dispatcher import (
+    DispatchConfig,
     run_dispatcher_once,
     start_dispatcher,
     stop_dispatcher,
-    update_task,
 )
 
 

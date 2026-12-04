@@ -2657,7 +2657,7 @@ def kanban_cmd(
                 for c in task_comments_for_list:  # type: ignore[assignment, attr-defined]
                     preview = f"[{c.created_at}] {c.author}: {c.body}"  # type: ignore[attr-defined]
                     typer.echo(f"  {preview}")  # type: ignore[attr-defined]
-            return
+        return
 
     # Stats
     if act in {"stats", "statistics"}:

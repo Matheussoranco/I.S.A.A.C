@@ -9,6 +9,11 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `isaac kanban` no longer crashes on import. Claims are now saved, and
+  `isaac kanban comment` no longer exits with an error.
+
 ## [1.6.4] — 2026-12-04
 
 ### Changed

@@ -20,31 +20,6 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 
-# Dispatcher exports
-from isaac.kanban.dispatcher import (
-    DispatchConfig,
-    Dispatcher,
-    HTTPGateway,
-    LoggingGateway,
-    TaskGateway,
-    WorkerProfile,
-    WorkerRegistry,
-    get_dispatcher,
-    get_worker_registry,
-    run_dispatcher_once,
-    start_dispatcher,
-    stop_dispatcher,
-)
-
-# Dashboard exports
-try:
-    from fastapi import FastAPI
-
-    from isaac.kanban.dashboard import app
-except ImportError:
-    app = None  # type: ignore[assignment]
-dashboard_app: FastAPI | None = app  # type: ignore[assignment]
-
 DB_SCHEMA = """
 PRAGMA foreign_keys = ON;
 
@@ -503,7 +478,8 @@ def claim_task(
     db_path: Path, task_id: str, worker_id: str, profile: str, stale_threshold_minutes: int = 60
 ) -> Claim:
     with connect(db_path) as conn:
-        # Check if task is already claimed and not stale
+        # Take the write lock first, so two workers cannot both claim the task
+        conn.execute("BEGIN IMMEDIATE")
         existing = conn.execute(
             "SELECT * FROM claim WHERE task_id = ? AND released_at IS NULL",
             (task_id,),
@@ -513,16 +489,21 @@ def claim_task(
             if not is_claim_stale(claim):
                 raise ValueError(f"Task {task_id} already claimed by {claim.worker_id}")
 
-        # Create new claim
         claim_id = gen_id("cl_")
         now = now_iso()
+        conn.execute(
+            "UPDATE claim SET released_at = ? WHERE task_id = ? AND released_at IS NULL",
+            (now, task_id),
+        )
         conn.execute(
             (
                 "INSERT INTO claim (id, task_id, worker_id, profile, "
                 "claimed_at, stale_threshold_minutes) "
                 "VALUES (?, ?, ?, ?, ?, ?)"
             ),
+            (claim_id, task_id, worker_id, profile, now, stale_threshold_minutes),
         )
+        conn.commit()
         return Claim(
             id=claim_id,
             task_id=task_id,
@@ -706,25 +687,13 @@ def get_board_stats(db_path: Path, board_id: str) -> BoardStats:
         )
 
 
-try:
-    from isaac.kanban.dashboard import app
-except ImportError:
-    app = None  # type: ignore[assignment]
-
 __all__ = [
     "Board",
     "BoardStats",
     "Claim",
     "Column",
     "Comment",
-    "DispatchConfig",
-    "Dispatcher",
-    "HTTPGateway",
-    "LoggingGateway",
     "Task",
-    "TaskGateway",
-    "WorkerProfile",
-    "WorkerRegistry",
     "add_comment",
     "add_task_dep",
     "claim_task",
@@ -737,10 +706,8 @@ __all__ = [
     "get_columns",
     "get_comments",
     "get_dependents",
-    "get_dispatcher",
     "get_task",
     "get_task_deps",
-    "get_worker_registry",
     "init_db",
     "init_kanban_board",
     "is_claim_stale",
@@ -751,14 +718,8 @@ __all__ = [
     "release_claim",
     "release_task_claims",
     "remove_task_dep",
-    "run_dispatcher_once",
-    "start_dispatcher",
-    "stop_dispatcher",
     "update_task",
 ]
-
-if dashboard_app:
-    __all__.append("dashboard_app")
 
 
 # High-level board initialization
