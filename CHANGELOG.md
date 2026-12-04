@@ -9,6 +9,14 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The default model is now `nemotron-3-nano:4b` instead of `qwen3.6`. It fits on a 6 GB GPU.
+  To keep the old model, set `ISAAC_MODEL_NAME`, `ISAAC_OLLAMA_LIGHT_MODEL` and
+  `ISAAC_OLLAMA_HEAVY_MODEL` to `qwen3.6`.
+- Request a 32768-token context from Ollama instead of inheriting its setting. Change it with
+  `ISAAC_OLLAMA_NUM_CTX`; `0` leaves the choice to Ollama.
+
 ## [1.6.4] — 2026-12-04
 
 ### Changed

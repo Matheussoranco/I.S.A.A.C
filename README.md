@@ -530,6 +530,7 @@ isaac eval ~/.isaac/datasets/arc-agi-1/evaluation --format arc
 | 2026-06-10 | `qwen3-coder:480b-cloud` (Ollama Cloud) | `golden_v1` | **31/33 (93.9%)** |
 | 2026-07-03 | Symbolic solver (no LLM) | ARC-AGI-1 (400 tasks) | **2/400 (0.5%)** |
 | 2026-07-05 | `nemotron-3-nano:4b` (local, RTX 3050 6GB) | GAIA Level 1 (53 tasks) | **8/53 (15.1%)** |
+| 2026-12-04 | `nemotron-3-nano:4b` (local, RTX 3050 6GB) | `golden_v1` | **27/33 (81.8%)**, see [the model card](docs/MODEL_CARD.md) |
 
 See [LIMITATIONS.md](LIMITATIONS.md) for full methodology and honest positioning.
 
