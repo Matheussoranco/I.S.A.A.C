@@ -9,7 +9,7 @@ The tool layer, approvals, memory and sandbox isolation mostly work. Two things 
 | Criterion | Implementation | Command | Output | Status |
 |---|---|---|---|---|
 | Every row points to a test or command | Baseline table below | Read the table | Each row has a test, command, issue or source | PASS |
-| Failures become issues | #94 to #104, plus two private advisories | `gh issue list --search "Found by the baseline audit"` | 11 issues | PASS |
+| Failures become issues | #94 to #104 and #106, plus two private advisories | `gh issue list --search "Found by the baseline audit"` | 12 issues | PASS |
 
 ## Environment
 
@@ -106,6 +106,7 @@ The tool layer, approvals, memory and sandbox isolation mostly work. Two things 
 | Telegram, Discord | MOCKS | `tests/test_interfaces/test_gateway_base.py` |
 | OpenAI-compatible API proxy | MOCKS | `tests/test_interfaces/test_api_proxy.py`. No command starts it |
 | Personas, profiles | RUN | `isaac persona examples`, `isaac profile list` |
+| Data directory setting | BROKEN | REPL history and the calendar file ignore `ISAAC_HOME` (#106) |
 | Core install | RUN | `pip install .` in a clean environment took 613 s, downloads included |
 | `isaac doctor` install hints | BROKEN | They name another project's package (#98) |
 
