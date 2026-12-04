@@ -59,14 +59,41 @@ def test_capabilities_browser_and_mcp_match_code() -> None:
 
 
 def test_single_main_branch_workflow() -> None:
-    """CONTRIBUTING.md, README.md, and CI workflow must agree on a single `main` branch model."""
+    """CONTRIBUTING.md, README.md, PR template, and CI must agree on a single `main` workflow."""
     contributing = (REPO_ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    pr_template = (REPO_ROOT / ".github" / "PULL_REQUEST_TEMPLATE.md").read_text(encoding="utf-8")
     ci = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
 
     assert "git checkout dev" not in contributing
     assert "| `dev` |" not in contributing
     assert "based on `dev`" not in contributing
+    assert "based on `dev`" not in pr_template
+    assert "Branch based on `main`" in pr_template
     assert "← `dev`" not in readme
     assert "branches: [main, dev]" not in ci
     assert "branches: [main]" in ci
+
+
+def test_setup_md_matches_version_license_and_cli_package() -> None:
+    """SETUP.md must track the current package version, AGPL-3.0-only license, and `cli/` dir."""
+    setup = (REPO_ROOT / "SETUP.md").read_text(encoding="utf-8")
+    assert f"v{__version__}" in setup
+    assert f"ISAAC-{__version__}-Windows-x64.exe" in setup
+    assert "├── cli.py" not in setup
+    assert "├── cli/" in setup
+    assert "AGPL-3.0-only" in setup
+    assert "Apache License, Version 2.0" not in setup
+
+
+def test_readme_state_schema_sandbox_and_specialists_match_code() -> None:
+    """README state reducers, sandbox command/seccomp, and specialist names must match code."""
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "os_operator" not in readme
+    assert "Every field in `IsaacState` has a declared reducer" not in readme
+    assert "| `ui_actions` | `list[UIAction]` | replace |" in readme
+    assert "| `ui_results` | `list[UIActionResult]` | replace |" in readme
+    assert "| `verified_success` | `bool \\| None` | none |" in readme
+    assert "blocks `ptrace`, `bpf`, `clone`" not in readme
+    assert "/workspace/user_code.py" not in readme
+    assert "python /input/task.py" in readme

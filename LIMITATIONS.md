@@ -43,3 +43,5 @@ The T00 baseline audit (#73) confirmed the following defects on `main` @ `v1.6.4
 - **`isaac doctor` install hints (#98):** Hints suggest `pip install 'isaac[...]'`, which points to an unrelated PyPI package.
 - **Missing Ollama model UX (#99):** Running with no Ollama models pulled surfaces a raw 404 instead of an actionable `ollama pull` command.
 - **Test suite side effects (#101) & `ISAAC_HOME` leaks (#106):** Some tests touch user data / network, and REPL history plus the `.ics` calendar connector hardcode `~/.isaac` instead of `ISAAC_HOME`.
+- **Timed-out runs keep the local model busy (#107):** Cancelling or timing out an agent run leaves the blocking `llm.invoke` thread running in Ollama without an output-length cap, blocking subsequent local requests.
+- **Web search frequently returns empty results (#110):** Packaging still depends on legacy `duckduckgo-search` (renamed `ddgs`), and empty results are reported as successes without retry.

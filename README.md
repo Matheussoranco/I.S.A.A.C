@@ -279,7 +279,7 @@ START ──► Guard ──► Perception ──► (DirectResponse | Explorer)
 
 ### State Transitions (Reducers)
 
-Every field in `IsaacState` has a declared reducer (`append`, `replace`, `merge`). The graph compiles without a checkpointer today (durable checkpoints and replay are tracked in #103 / T11); per-run agent metadata is stored separately in SQLite via `isaac trace`.
+Most fields in `IsaacState` have declared reducers (`append`, `replace`); `verified_success` has no reducer. The graph compiles without a checkpointer today (durable checkpoints and replay are tracked in #103 / T11); per-run agent metadata is stored separately in SQLite via `isaac trace`.
 
 ---
 
@@ -540,8 +540,9 @@ The `IsaacState` TypedDict flows through all graph nodes:
 | `iteration` | `int` | replace | Cycle counter (hard-capped) |
 | `current_phase` | `str` | replace | Active node name |
 | `task_mode` | `TaskMode` | replace | `"code"` \| `"computer_use"` \| `"hybrid"` |
-| `ui_actions` | `list[UIAction]` | append | Pending GUI actions |
-| `ui_results` | `list[UIActionResult]` | append | Screenshot+outcome |
+| `verified_success` | `bool \| None` | none | Final verification outcome |
+| `ui_actions` | `list[UIAction]` | replace | Pending GUI actions |
+| `ui_results` | `list[UIActionResult]` | replace | Screenshot+outcome |
 
 ---
 
@@ -557,12 +558,12 @@ The `IsaacState` TypedDict flows through all graph nodes:
 | Root FS | Read-only (`--read-only`) |
 | User | `nobody` (65534) |
 | Timeout | 30s (application-level `SIGKILL`) |
-| Seccomp | Custom profile (blocks `ptrace`, `bpf`, `clone`, etc.) |
+| Seccomp | Custom allowlist profile (blocks `ptrace`, `bpf`, `mount`, `reboot`, `kexec_load`, etc.) |
 
 **Docker command template:**
 
 ```bash
-docker run --rm   --network=none   --cap-drop=ALL   --read-only   --memory=256m   --cpus=1   --pids-limit=64   --user=65534:65534   --security-opt seccomp=/etc/seccomp/isaac.json   -v /tmp/isaac_sandbox:/workspace:rw   isaac-sandbox:latest   python /workspace/user_code.py
+docker run --rm --network=none --cap-drop=ALL --read-only --memory=256m --cpus=1 --pids-limit=64 --user=65534:65534 --security-opt seccomp=<isaac_seccomp.json> -v /tmp/isaac_sandbox:/input:ro isaac-sandbox:latest python /input/task.py
 ```
 
 ---

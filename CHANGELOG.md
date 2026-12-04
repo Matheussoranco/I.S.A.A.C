@@ -12,8 +12,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - Sync `PRODUCT_ROADMAP.md`, `docs/CAPABILITIES.md`, `LIMITATIONS.md`, `README.md`,
-  `CONTRIBUTING.md`, and `.github/workflows/ci.yml` with v1.6.4 code, T00 findings,
-  and a single `main`-based branch workflow (`#74`).
+  `SETUP.md`, `CONTRIBUTING.md`, `.github/PULL_REQUEST_TEMPLATE.md`, and
+  `.github/workflows/ci.yml` with v1.6.4 code, T00 findings, and a single `main`-based
+  branch workflow (`#74`).
 
 ### Fixed
 
