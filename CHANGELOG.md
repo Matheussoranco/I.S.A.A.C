@@ -9,6 +9,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Sync `PRODUCT_ROADMAP.md`, `docs/CAPABILITIES.md`, `LIMITATIONS.md`, `README.md`,
+  `CONTRIBUTING.md`, and `.github/workflows/ci.yml` with v1.6.4 code, T00 findings,
+  and a single `main`-based branch workflow (`#74`).
+
 ### Fixed
 
 - `isaac kanban` works and shows the same tasks as the agent. It crashed on every action since it
@@ -18,6 +24,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   fresh checkout of this revision.
 - Fresh installs got `opentelemetry-api` 1.46.0, which made the web UI, desktop app and API proxy
   fail on every request. Earlier versions are used until that is fixed.
+- Report package `__version__` from `isaac mcp-serve` instead of hardcoded `0.2.0`.
+- Remove duplicate historical `[Unreleased]` heading from `CHANGELOG.md`.
 
 ### Removed
 
@@ -995,16 +1003,6 @@ Multimodal & self-improving release.
 - `Dockerfile` and `docker-compose.yml` unchanged — multimodal extras
   are opt-in.
 - README and SETUP rewritten around the multimodal / self-improving story.
-
----
-
-## [Unreleased]
-
-### Planned for 0.4.0
-- Gemini and Mistral cloud providers via the new provider registry
-- Streaming TTS (sentence-boundary playback during long replies)
-- Web UI dashboard (FastAPI + WebSocket streaming)
-- Multi-agent collaboration via shared skill library
 
 [0.1.0]: https://github.com/Matheussoranco/I.S.A.A.C/releases/tag/v0.1.0
 [0.3.0]: https://github.com/Matheussoranco/I.S.A.A.C/releases/tag/v0.3.0
