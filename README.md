@@ -29,7 +29,7 @@ self-curation, and a hardened security stack.
 - [LLM Provider Stack](#llm-provider-stack)
 - [Routing Matrix](#routing-matrix)
 - [Five-Layer Memory](#five-layer-memory)
-- [Kanban & Dispatcher](#kanban--dispatcher)
+- [Kanban](#kanban)
 - [Evaluation Harness](#evaluation-harness)
 - [State Schema](#state-schema)
 - [Sandbox Security Model](#sandbox-security-model)
@@ -468,28 +468,16 @@ User Input ──► Perception ──► MemoryManager.recall(query)
 
 ---
 
-## Kanban & Dispatcher
+## Kanban
 
-### Kanban (SQLite-backed Task Boards)
+`isaac kanban` manages the same task board as the agent's kanban tools. Tasks have a priority, an
+assignee, comments, and other tasks they wait for. They move through these columns: `backlog`,
+`ready`, `running`, `review`, `complete` and `blocked`.
 
-I.S.A.A.C. includes a built-in Kanban system for task management with:
-- Boards, columns, tasks with priorities, assignees, due dates, tags
-- Task dependencies (DAG) and blocking
-- Worker claims with stale detection and reclamation
-- Comments on tasks
-- Board statistics
-
-**Tables:** `board`, `column`, `task`, `task_dep`, `claim`, `comment`
-
-### Dispatcher (Background Worker Assignment)
-
-The dispatcher runs as a background task that:
-1. Periodically reclaims stale claims
-2. Finds ready tasks that are not claimed
-3. Assigns them to available workers based on profile
-4. Delivers tasks to workers via a gateway (HTTP, message queue, etc.)
-
-**Worker Profiles:** `coder`, `researcher`, `file_organizer`, `designer`, `os_operator`, `analyst`, `critic`
+```bash
+isaac kanban add "Book the dentist" --priority 1
+isaac kanban list
+```
 
 ---
 
@@ -706,7 +694,6 @@ I.S.A.A.C/
 │       ├── core/            # State, telemetry, graph building
 │       ├── eval/            # Evaluation harness, checkers, GAIA/ARC adapters
 │       ├── improvement/     # Self-improvement engine
-│       ├── kanban/          # Kanban board + dispatcher
 │       ├── llm/             # Provider stack + routing
 │       ├── memory/          # Five-layer memory
 │       ├── multimodal/      # Voice, vision, screen capture

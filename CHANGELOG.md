@@ -11,8 +11,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- `isaac kanban` no longer crashes on import. Claims are now saved, and
-  `isaac kanban comment` no longer exits with an error.
+- `isaac kanban` works and shows the same tasks as the agent. It crashed on every action since it
+  was added in 1.6.3. Its options changed: see `isaac kanban --help`.
+
+### Removed
+
+- The second kanban system behind the old command (`isaac.kanban`), with its multiple boards, due
+  dates, dispatcher and web dashboard. It could not be imported.
 
 ## [1.6.4] — 2026-12-04
 
