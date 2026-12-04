@@ -11,9 +11,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- The sandbox image works when built from a Windows clone. In an existing clone,
-  delete `sandbox_image/entrypoint.sh` and `sandbox_image_ui/entrypoint_ui.sh`,
-  run `git checkout -- sandbox_image sandbox_image_ui`, then rebuild the image.
+- The sandbox image works when built from a Windows clone. If an existing
+  checkout has CRLF endings in the sandbox entrypoints, rebuild the image from a
+  fresh checkout of this revision.
 
 ## [1.6.4] — 2026-12-04
 

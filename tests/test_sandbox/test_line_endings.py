@@ -18,7 +18,6 @@ ROOT = Path(__file__).resolve().parents[2]
     "script", ["sandbox_image/entrypoint.sh", "sandbox_image_ui/entrypoint_ui.sh"]
 )
 def test_entrypoint_is_checked_out_with_lf(script: str) -> None:
-    assert (ROOT / script).is_file()
     out = subprocess.run(
         ["git", "check-attr", "eol", "--", script],
         cwd=ROOT,
@@ -27,3 +26,4 @@ def test_entrypoint_is_checked_out_with_lf(script: str) -> None:
         check=True,
     ).stdout
     assert out.strip().endswith("eol: lf")
+    assert b"\r\n" not in (ROOT / script).read_bytes()
