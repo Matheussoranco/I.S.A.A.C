@@ -11,6 +11,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Baseline audit of every advertised capability (`docs/evidence/T00/EVIDENCE.md`).
+- A sandbox test that runs code in the real Docker image. It skips when Docker or the
+  image is missing.
 - Local offline personal-agent evaluation suite (`evals/personal_agent_v1/`, 70 tasks:
   28 dev / 42 test across files, email, calendar, web, code, scheduling, and multi-step)
   with SHA-256 frozen manifest, `FakePersonalWorld` + `SimulatedApprover` +
@@ -18,14 +21,14 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- Saving and searching facts no longer fail when the embedding model cannot be downloaded.
-- `isaac kanban` works and shows the same tasks as the agent. It crashed on every action since it
-  was added in 1.6.3. Its options changed: see `isaac kanban --help`.
 - The sandbox image works when built from a Windows clone. If an existing
   checkout has CRLF endings in the sandbox entrypoints, rebuild the image from a
   fresh checkout of this revision.
 - Fresh installs got `opentelemetry-api` 1.46.0, which made the web UI, desktop app and API proxy
   fail on every request. Earlier versions are used until that is fixed.
+- Saving and searching facts no longer fail when the embedding model cannot be downloaded.
+- `isaac kanban` works and shows the same tasks as the agent. It crashed on every action since it
+  was added in 1.6.3. Its options changed: see `isaac kanban --help`.
 
 ### Removed
 
