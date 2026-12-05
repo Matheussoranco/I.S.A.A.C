@@ -34,14 +34,17 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- Saving and searching facts no longer fail when the embedding model cannot be downloaded.
-- `isaac kanban` works and shows the same tasks as the agent. It crashed on every action since it
-  was added in 1.6.3. Its options changed: see `isaac kanban --help`.
+- `isaac doctor` and other install hints no longer name `isaac` on PyPI, which is a different
+  project.
+- The REPL history and the local calendar file follow `ISAAC_HOME` and the active profile.
 - The sandbox image works when built from a Windows clone. If an existing
   checkout has CRLF endings in the sandbox entrypoints, rebuild the image from a
   fresh checkout of this revision.
 - Fresh installs got `opentelemetry-api` 1.46.0, which made the web UI, desktop app and API proxy
   fail on every request. Earlier versions are used until that is fixed.
+- `isaac kanban` works and shows the same tasks as the agent. It crashed on every action since it
+  was added in 1.6.3. Its options changed: see `isaac kanban --help`.
+- Saving and searching facts no longer fail when the embedding model cannot be downloaded.
 - Stop the model request when an agent run times out or is cancelled. It kept running, and later
   requests to a local model had to wait for it.
 - Docker Compose uses the provider and model set in `.env`. To use another Ollama server there, set

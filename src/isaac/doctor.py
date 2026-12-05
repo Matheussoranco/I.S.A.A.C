@@ -21,11 +21,11 @@ from urllib.parse import urlsplit
 
 #: optional import -> capability it unlocks
 _OPTIONAL_DEPS = {
-    "playwright": "browser tool (pip install 'isaac[browser]')",
-    "faster_whisper": "voice input (pip install 'isaac[voice]')",
-    "mss": "screen capture (pip install 'isaac[vision]')",
-    "fitz": "PDF extraction (pip install 'isaac[document]')",
-    "z3": "theorem prover (pip install 'isaac[reasoning]')",
+    "playwright": "browser tool (pip install playwright)",
+    "faster_whisper": "voice input (pip install faster-whisper sounddevice soundfile)",
+    "mss": "screen capture (pip install mss pillow)",
+    "fitz": "PDF extraction (pip install pymupdf)",
+    "z3": "theorem prover (pip install z3-solver)",
 }
 
 
