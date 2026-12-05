@@ -19,6 +19,8 @@ from typing import Any
 
 import networkx as nx  # type: ignore[import-untyped]
 
+from isaac.memory.embeddings import require_chromadb
+
 logger = logging.getLogger(__name__)
 
 
@@ -76,8 +78,7 @@ class SemanticMemory:
         self._chroma_client: Any = None
         self._chroma_collection: Any = None
         try:
-            import chromadb  # type: ignore[import-untyped]
-
+            chromadb = require_chromadb()
             chroma_path = self._db_path.parent / "chroma_db"
             self._chroma_client = chromadb.PersistentClient(path=str(chroma_path))
             self._chroma_collection = self._chroma_client.get_or_create_collection(
@@ -93,6 +94,10 @@ class SemanticMemory:
 
         self._init_db()
         self._load_from_db()
+        # Facts saved before the model was installed are not indexed yet.
+        collection = self._chroma_collection
+        if collection is not None and collection.count() < self._graph.number_of_edges():
+            self._index_facts([(s, p, o) for s, o, p in self._graph.edges(keys=True)])
 
     # -- Database setup -----------------------------------------------------
 
@@ -179,26 +184,24 @@ class SemanticMemory:
             )
             self._conn.commit()
 
-        if self._chroma_collection is not None:
-            fact_str = f"{subject} {predicate} {object}"
-            fact_id = _fact_id(subject, predicate, object)
-            # Embedding needs a model that is downloaded on first use.
-            try:
-                self._chroma_collection.upsert(
-                    documents=[fact_str],
-                    metadatas=[
-                        {
-                            "subject": subject,
-                            "predicate": predicate,
-                            "object": object,
-                        }
-                    ],
-                    ids=[fact_id],
-                )
-            except Exception as exc:
-                logger.warning("SemanticMemory: fact saved without an embedding: %s", exc)
-
+        self._index_facts([(subject, predicate, object)])
         logger.debug("SemanticMemory: added fact (%s, %s, %s).", subject, predicate, object)
+
+    def _index_facts(self, facts: list[tuple[str, str, str]]) -> None:
+        """Make facts available to semantic search."""
+        if self._chroma_collection is None:
+            return
+        try:
+            self._chroma_collection.upsert(
+                ids=[_fact_id(*fact) for fact in facts],
+                documents=[" ".join(fact) for fact in facts],
+                metadatas=[
+                    dict(zip(("subject", "predicate", "object"), fact, strict=True))
+                    for fact in facts
+                ],
+            )
+        except Exception as exc:
+            logger.warning("SemanticMemory: facts saved without an embedding: %s", exc)
 
     def search_similar_facts(self, query: str, top_k: int = 5) -> list[Fact]:
         """Search for facts semantically similar to the given query.

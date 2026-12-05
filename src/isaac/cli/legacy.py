@@ -1037,6 +1037,9 @@ if TYPE_CHECKING or typer is not None:
             "--strict",
             help="Fail on unknown ISAAC_* env vars (typo guard) plus connector env audit.",
         ),
+        download_memory_model: bool = typer.Option(
+            False, "--download-memory-model", help="Download the memory search model (83 MB)."
+        ),
     ) -> None:
         """Preflight check: Python, settings, Ollama, Docker, and optional extras.
 
@@ -1049,6 +1052,10 @@ if TYPE_CHECKING or typer is not None:
         _setup_logging()
         from isaac.doctor import has_failures, run_checks
 
+        if download_memory_model:
+            from isaac.memory.embeddings import download_model
+
+            download_model()
         results = run_checks(strict=strict)
         marks = {"ok": "✓", "warn": "!", "fail": "✗"}
         for r in results:

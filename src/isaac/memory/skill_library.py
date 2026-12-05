@@ -38,6 +38,7 @@ from threading import RLock
 from typing import Any
 
 from isaac.core.state import SkillCandidate
+from isaac.memory.embeddings import require_chromadb
 
 logger = logging.getLogger(__name__)
 
@@ -102,11 +103,9 @@ class PromotionOutcome:
 def _get_chroma_client() -> Any | None:
     """Lazy-load a persistent ChromaDB client, returning None on failure."""
     try:
-        import chromadb
-
-        return chromadb
-    except ImportError:
-        logger.warning("ChromaDB not installed — falling back to keyword skill search.")
+        return require_chromadb()
+    except ImportError as exc:
+        logger.warning("Using keyword skill search: %s", exc)
         return None
 
 
