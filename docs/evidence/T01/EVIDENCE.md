@@ -1,6 +1,6 @@
 # T01: Documentation sync
 
-Issue #74. Branch: `feat/T01-documentation-sync` (rebased onto `main` @ `eca5ac2`, v1.6.4), 2026-12-04.
+Issue #74. Branch: `feat/T01-documentation-sync` (rebased onto `main` @ `cd758db`, v1.6.4), 2026-12-04.
 
 ## Acceptance criteria
 

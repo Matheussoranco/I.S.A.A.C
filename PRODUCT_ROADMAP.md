@@ -16,7 +16,7 @@ The earlier draft roadmap compared I.S.A.A.C. against Hermes Agent before the 1.
 | **Tools (files, shell, web search, browser, code, desktop)** | Implemented | Browser uses Playwright (`tools/browser.py`); Docker sandbox requires Docker Engine (Windows CRLF build issue fixed in #112) |
 | **MCP** | Server working (`isaac mcp-serve`, 9 tools); client unwired | Client exists in `src/isaac/mcp/` but is never loaded (#96) |
 | **Memory (5 layers)** | Implemented (SQLite, ChromaDB, NetworkX) | Downloads 83 MB embedding model on first use (#102); provenance & full forgetting tracked in T14 (#87) |
-| **Background (cron, kanban, heartbeat, goals, reminders)** | Partially working | Agent `kanban_*` tools, cron engine, goals, and reminders work; `isaac kanban` CLI has circular import & dispatcher is not auto-started (#95) |
+| **Background (cron, kanban, heartbeat, goals, reminders)** | Implemented | Unified SQLite Kanban board shared by `isaac kanban` CLI and agent `kanban_*` tools (#95 fixed in #111), plus cron engine, heartbeat, goals, and reminders |
 | **Multimodal (voice STT/TTS, vision)** | Partially working | Offline `pyttsx3` TTS works; `edge-tts` is remote; Windows `isaac[voice]` build (#97) & fresh STT dep issue (#104) |
 | **Interfaces (Web UI, PyWebView desktop, Telegram/Discord, API proxy)** | Implemented (varying verification) | Web UI runs (`isaac ui`); desktop/gateways mock-tested; `api_proxy.py` has no CLI entrypoint |
 | **Configuration & profiles** | Implemented (`isaac config`, `isaac profile`) | Isolated `config.yaml` + `.env` per profile; some legacy paths ignore `ISAAC_HOME` (#106) |

@@ -11,7 +11,7 @@ I.S.A.A.C. is designed as a modular, local-first framework where capabilities ar
 - **MCP Client**: Client and config-loading modules exist in `src/isaac/mcp/client.py` and `src/isaac/mcp/integration.py`, but they are not yet wired into the agent startup loop (#96). There is no third-party Plugin SDK yet.
 
 ## 3. Kanban / Cron Background Engine
-- **Kanban Store & Agent Tools**: SQLite-backed task board and agent tools (`kanban_show`, `kanban_create`, `kanban_complete`, `kanban_block`, `kanban_heartbeat`, `kanban_comment`, `kanban_link`). Known baseline defect: the `isaac kanban` CLI command currently fails with a circular import, and nothing starts the dispatcher automatically (#95).
+- **Kanban Store & Agent Tools**: Unified SQLite-backed task board shared by `isaac kanban` CLI and agent tools (`kanban_show`, `kanban_create`, `kanban_complete`, `kanban_block`, `kanban_heartbeat`, `kanban_comment`, `kanban_link`).
 - **Cron & Heartbeat Scheduler**: Cron engine (`src/isaac/background/cron_engine.py`, `isaac cron`) with approval-required unattended tasks, plus a heartbeat scheduler (`src/isaac/scheduler/heartbeat.py`) and standing goals/reminders (`isaac goal`, `isaac remind`).
 
 ## 4. Browser Automation (Playwright)

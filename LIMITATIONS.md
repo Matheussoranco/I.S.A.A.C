@@ -34,9 +34,8 @@ The packaged desktop build targets 64-bit Windows 10 and Windows 11 and needs Mi
 
 ## Known baseline defects (v1.6.4 audit)
 
-The T00 baseline audit (#73) confirmed the following defects on `main` @ `v1.6.4` that remain open (Windows sandbox image CRLF `#94` was fixed in `#112`):
+The T00 baseline audit (#73) confirmed the following defects on `main` @ `v1.6.4` that remain open (Windows sandbox image CRLF `#94` was fixed in `#112`; `isaac kanban` CLI crash `#95` was fixed in `#111`):
 
-- **`isaac kanban` CLI crash & dispatcher (#95):** `isaac kanban` raises a circular `ImportError` on startup, and nothing starts the kanban dispatcher automatically.
 - **MCP client unwired (#96):** `load_mcp_servers_from_config` is never invoked by the agent runtime, so external MCP servers are not loaded.
 - **Voice extra & STT on Windows (#97, #104):** `isaac[voice]` fails to build `webrtcvad` without a C++ compiler on Windows, and fresh-install `faster-whisper` / `av` versions fail during `isaac transcribe`.
 - **`isaac doctor` install hints (#98):** Hints suggest `pip install 'isaac[...]'`, which points to an unrelated PyPI package.
