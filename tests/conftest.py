@@ -73,10 +73,17 @@ def isolate_turn_consolidation(tmp_path, monkeypatch):
 def block_internet(monkeypatch: pytest.MonkeyPatch) -> None:
     resolve = socket.getaddrinfo
 
-    def resolve_local(host: Any, *args: Any, **kwargs: Any) -> Any:
+    def resolve_local(
+        host: Any,
+        port: Any,
+        family: int = 0,
+        type: int = 0,
+        proto: int = 0,
+        flags: int = 0,
+    ) -> Any:
         if host not in (None, "", "localhost"):
-            kwargs["flags"] = kwargs.get("flags", 0) | socket.AI_NUMERICHOST
-        return resolve(host, *args, **kwargs)
+            flags |= socket.AI_NUMERICHOST
+        return resolve(host, port, family, type, proto, flags)
 
     monkeypatch.setattr(socket, "getaddrinfo", resolve_local)
 
