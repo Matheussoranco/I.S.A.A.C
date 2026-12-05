@@ -47,6 +47,7 @@ from isaac.agents.agent_loop import (
     _BackgroundCall,
     _RunBoundary,
     _RunStopped,
+    invoke_model,
 )
 from isaac.memory.manager import MemoryManager
 from isaac.specialists.base import Specialist, SpecialistResult
@@ -835,8 +836,8 @@ class Orchestrator:
         boundary = _active_boundary.get()
         if boundary is not None:
             boundary.check()
-        response = self._manager().invoke(
-            [SystemMessage(content=system), HumanMessage(content=human)]
+        response = invoke_model(
+            self._manager(), [SystemMessage(content=system), HumanMessage(content=human)]
         )
         if boundary is not None:
             boundary.check()

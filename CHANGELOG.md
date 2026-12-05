@@ -26,9 +26,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   `ISAAC_OLLAMA_HEAVY_MODEL` to `qwen3.6`.
 - Request a 32768-token context from Ollama instead of inheriting its setting. Change it with
   `ISAAC_OLLAMA_NUM_CTX`; `0` leaves the choice to Ollama.
+- Limit Ollama responses to 8192 tokens. Change it with `ISAAC_OLLAMA_NUM_PREDICT`; `0` removes
+  the limit. An agent run whose answer is cut off now reports `output_limit`, not success.
 
 ### Fixed
 
+- Stop the model request when an agent run times out or is cancelled. It kept running, and later
+  requests to a local model had to wait for it.
 - Docker Compose uses the provider and model set in `.env`. To use another Ollama server there, set
   `ISAAC_DOCKER_OLLAMA_URL`.
 - With no Ollama models installed, show the `ollama pull` command instead of a 404 and a traceback.

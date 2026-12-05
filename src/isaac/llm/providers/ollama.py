@@ -130,12 +130,13 @@ def preflight(
         raise OllamaUnavailableError(model_missing_message(model, base_url, installed))
 
 
-def context_options() -> dict[str, int]:
-    """Return the ``num_ctx`` option from settings, or nothing when it is 0."""
+def request_options() -> dict[str, int]:
+    """Return the context and output limits from settings, without those set to 0."""
     from isaac.config.settings import get_settings
 
-    num_ctx = get_settings().ollama_num_ctx
-    return {"num_ctx": num_ctx} if num_ctx else {}
+    cfg = get_settings()
+    options = {"num_ctx": cfg.ollama_num_ctx, "num_predict": cfg.ollama_num_predict}
+    return {name: value for name, value in options.items() if value}
 
 
 def build(
@@ -183,7 +184,7 @@ def build(
             "model": model,
             "base_url": base_url,
             "temperature": temperature,
-            **context_options(),
+            **request_options(),
         }
         if max_tokens is not None:
             kwargs["num_predict"] = max_tokens

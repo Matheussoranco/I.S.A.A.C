@@ -276,6 +276,8 @@ class Settings(BaseSettings):
     Without it Ollama picks a size from the GPU memory or its own setting: too
     small cuts off agent prompts, too large pushes the model onto the CPU.
     ``0`` leaves the choice to Ollama."""
+    ollama_num_predict: int = Field(default=8192, ge=0)
+    """Most tokens Ollama may generate per response. ``0`` removes the limit."""
     ollama_preflight: bool = True
     """Verify the daemon is up and the model is pulled before the first call.
 
