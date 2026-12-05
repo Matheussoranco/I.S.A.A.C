@@ -32,6 +32,16 @@ pip install -e ".[multimodal]" # vision + voice combined
 pip install -e ".[browser,calendar]" # connectors
 ```
 
+### Memory search model
+
+Run this once to let memory find similar text and keep episodes between sessions:
+
+```bash
+isaac doctor --download-memory-model   # 83 MB
+```
+
+Without it, memory search only finds exact words.
+
 ## 2. Configuration
 
 ### Switch profiles

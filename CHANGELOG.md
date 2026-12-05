@@ -9,6 +9,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Memory no longer downloads its 83 MB search model without asking. To get similarity search and
+  keep episodes between sessions, run `isaac doctor --download-memory-model`. If you already have
+  the model, nothing changes.
+
 ### Fixed
 
 - Saving and searching facts no longer fail when the embedding model cannot be downloaded.
