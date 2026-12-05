@@ -18,11 +18,20 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Saving and searching facts no longer fail when the embedding model cannot be downloaded.
+- `isaac kanban` works and shows the same tasks as the agent. It crashed on every action since it
+  was added in 1.6.3. Its options changed: see `isaac kanban --help`.
 - The sandbox image works when built from a Windows clone. If an existing
   checkout has CRLF endings in the sandbox entrypoints, rebuild the image from a
   fresh checkout of this revision.
 - Fresh installs got `opentelemetry-api` 1.46.0, which made the web UI, desktop app and API proxy
   fail on every request. Earlier versions are used until that is fixed.
+
+### Removed
+
+- The second kanban system behind the old command (`isaac.kanban`), with its multiple boards, due
+  dates, dispatcher and web dashboard. It could not be imported. Its tasks move to the remaining
+  board the first time that is opened, with the board name, due date and tags in the description.
 
 ## [1.6.4] — 2026-12-04
 

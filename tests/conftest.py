@@ -3,13 +3,16 @@
 Provides mock LLM responses, mock Docker containers, and pre-built state
 objects so individual test modules stay focused.
 
-The suite runs **fully offline**: :func:`stub_ollama` is autouse, so no test
-ever contacts a real Ollama daemon (or any other network service) even though
-Ollama is now the default provider.
+The suite runs **fully offline**: :func:`stub_ollama` replaces the Ollama daemon,
+and :func:`block_internet` makes every lookup of an internet host fail. It also never
+touches the user's data: ``ISAAC_HOME`` is a temporary directory.
 """
 
 from __future__ import annotations
 
+import os
+import socket
+import tempfile
 from collections.abc import Iterator
 from types import SimpleNamespace
 from typing import Any
@@ -17,7 +20,13 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from isaac.core.state import (
+# Set before importing isaac, which reads it at import time.
+_home = tempfile.TemporaryDirectory(prefix="isaac-tests-", ignore_cleanup_errors=True)
+os.environ["ISAAC_HOME"] = _home.name
+for _name in ("ISAAC_PROFILE", "ISAAC_ISAAC_HOME", "ISAAC_KANBAN_DB"):
+    os.environ.pop(_name, None)
+
+from isaac.core.state import (  # noqa: E402
     ErrorEntry,
     ExecutionResult,
     IsaacState,
@@ -25,8 +34,8 @@ from isaac.core.state import (
     SkillCandidate,
     make_initial_state,
 )
-from isaac.llm.providers.ollama import DEFAULT_MODEL
-from isaac.security.capabilities import TokenStore
+from isaac.llm.providers.ollama import DEFAULT_MODEL  # noqa: E402
+from isaac.security.capabilities import TokenStore  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Offline guarantees
@@ -58,6 +67,25 @@ def isolate_turn_consolidation(tmp_path, monkeypatch):
             isaac_home=tmp_path, memory_db_path="", memory_consolidation_interval=50
         ),
     )
+
+
+@pytest.fixture(autouse=True)
+def block_internet(monkeypatch: pytest.MonkeyPatch) -> None:
+    resolve = socket.getaddrinfo
+
+    def resolve_local(
+        host: Any,
+        port: Any,
+        family: int = 0,
+        type: int = 0,
+        proto: int = 0,
+        flags: int = 0,
+    ) -> Any:
+        if host not in (None, "", "localhost"):
+            flags |= socket.AI_NUMERICHOST
+        return resolve(host, port, family, type, proto, flags)
+
+    monkeypatch.setattr(socket, "getaddrinfo", resolve_local)
 
 
 @pytest.fixture(autouse=True)
