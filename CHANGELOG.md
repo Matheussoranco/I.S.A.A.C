@@ -11,6 +11,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The agent can use tools from external MCP servers. List them in `~/.isaac/mcp.json`. Each call
+  needs approval.
 - The sandbox image works when built from a Windows clone. If an existing
   checkout has CRLF endings in the sandbox entrypoints, rebuild the image from a
   fresh checkout of this revision.
