@@ -127,14 +127,12 @@ def test_profile_deep_merge_keeps_sibling_fields():
     assert s.llm.llm_provider == "ollama"  # untouched by the override
 
 
-def test_inactive_profile_overrides_ignored():
+def test_inactive_profile_overrides_ignored(monkeypatch):
     profiles.save_profile_overrides("other", {"agent_name": "HAL"})
     s = get_settings()
     assert s.agent_name == "I.S.A.A.C."
     clear_settings_cache()
-    import os
-
-    os.environ["ISAAC_PROFILE"] = "other"
+    monkeypatch.setenv("ISAAC_PROFILE", "other")
     s2 = get_settings()
     assert s2.agent_name == "HAL"
 

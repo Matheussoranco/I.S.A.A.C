@@ -182,17 +182,21 @@ class SemanticMemory:
         if self._chroma_collection is not None:
             fact_str = f"{subject} {predicate} {object}"
             fact_id = _fact_id(subject, predicate, object)
-            self._chroma_collection.upsert(
-                documents=[fact_str],
-                metadatas=[
-                    {
-                        "subject": subject,
-                        "predicate": predicate,
-                        "object": object,
-                    }
-                ],
-                ids=[fact_id],
-            )
+            # Embedding needs a model that is downloaded on first use.
+            try:
+                self._chroma_collection.upsert(
+                    documents=[fact_str],
+                    metadatas=[
+                        {
+                            "subject": subject,
+                            "predicate": predicate,
+                            "object": object,
+                        }
+                    ],
+                    ids=[fact_id],
+                )
+            except Exception as exc:
+                logger.warning("SemanticMemory: fact saved without an embedding: %s", exc)
 
         logger.debug("SemanticMemory: added fact (%s, %s, %s).", subject, predicate, object)
 
@@ -205,7 +209,11 @@ class SemanticMemory:
             logger.debug("Chroma collection not initialized — semantic search unavailable.")
             return []
 
-        results = self._chroma_collection.query(query_texts=[query], n_results=top_k)
+        try:
+            results = self._chroma_collection.query(query_texts=[query], n_results=top_k)
+        except Exception as exc:
+            logger.warning("SemanticMemory: semantic search unavailable: %s", exc)
+            return []
 
         matches: list[Fact] = []
         if results and results.get("metadatas"):
