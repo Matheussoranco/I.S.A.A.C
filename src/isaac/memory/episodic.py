@@ -17,6 +17,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from isaac.memory.embeddings import require_chromadb
+
 logger = logging.getLogger(__name__)
 
 
@@ -65,8 +67,7 @@ class EpisodicMemory:
     def _init_chromadb(self) -> None:
         """Initialise ChromaDB for persistent episodic storage."""
         try:
-            import chromadb
-
+            chromadb = require_chromadb()
             if self._persist_dir is not None:
                 self._persist_dir.mkdir(parents=True, exist_ok=True)
             self._chroma_client = chromadb.PersistentClient(
@@ -77,8 +78,8 @@ class EpisodicMemory:
                 metadata={"hnsw:space": "cosine"},
             )
             logger.info("EpisodicMemory: ChromaDB initialised at %s.", self._persist_dir)
-        except ImportError:
-            logger.warning("ChromaDB not available — episodic memory is in-memory only.")
+        except ImportError as exc:
+            logger.warning("Episodes are not kept after this session: %s", exc)
         except Exception:
             logger.warning(
                 "ChromaDB init failed — episodic memory is in-memory only.", exc_info=True

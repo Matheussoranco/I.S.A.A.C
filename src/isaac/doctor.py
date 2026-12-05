@@ -233,6 +233,19 @@ def _check_optional_deps() -> list[CheckResult]:
     return results
 
 
+def _check_memory_model() -> CheckResult:
+    from isaac.memory.embeddings import INSTALL_COMMAND, model_installed
+
+    if model_installed():
+        return CheckResult("memory model", "ok", "installed")
+    return CheckResult(
+        "memory model",
+        "warn",
+        "missing: memory search only finds exact words, and episodes are not kept "
+        f"between sessions. To download it (83 MB): {INSTALL_COMMAND}",
+    )
+
+
 def _check_connectors() -> list[CheckResult]:
     """Document each connector's ``requires_env`` (presence only, never values)."""
     try:
@@ -299,6 +312,7 @@ def run_checks(*, strict: bool = False) -> list[CheckResult]:
         _check_ollama(),
         _check_docker(),
         _check_cloud_keys(),
+        _check_memory_model(),
     ]
     results.extend(_check_optional_deps())
     results.extend(_check_connectors())
