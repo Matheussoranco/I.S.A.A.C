@@ -60,6 +60,30 @@ CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
 CREATE INDEX IF NOT EXISTS idx_comments_task ON comments(task_id);
 """
 
+# The old ``isaac kanban`` (1.6.3 and 1.6.4) kept its tasks in other tables of the
+# same file. There, a higher priority was more urgent. Safe to run again.
+_IMPORT_OLD_TASKS = """
+BEGIN IMMEDIATE;
+INSERT OR IGNORE INTO tasks
+    (id, title, description, status, assignee, priority, created_at, updated_at)
+SELECT t.id, t.title,
+    trim(coalesce(t.description, '')
+        || CASE WHEN b.name != 'default' THEN char(10) || 'Board: ' || b.name ELSE '' END
+        || coalesce(char(10) || 'Due: ' || nullif(t.due_at, ''), '')
+        || coalesce(char(10) || 'Tags: ' || nullif(t.tags, ''), ''), char(10)),
+    CASE WHEN t.blocked THEN 'blocked' ELSE CASE c.name
+        WHEN 'Ready' THEN 'ready' WHEN 'In Progress' THEN 'running'
+        WHEN 'Review' THEN 'review' WHEN 'Done' THEN 'complete' ELSE 'backlog' END END,
+    coalesce(t.assignee, ''), 5 - t.priority, t.created_at, t.updated_at
+FROM task t JOIN board b ON b.id = t.board_id JOIN "column" c ON c.id = t.column_id;
+INSERT OR IGNORE INTO dependencies SELECT task_id, depends_on_task_id FROM task_dep;
+INSERT INTO comments (task_id, author, body, created_at)
+SELECT task_id, author, body, created_at FROM comment o WHERE NOT EXISTS (
+    SELECT 1 FROM comments n WHERE n.task_id = o.task_id AND n.author = o.author
+    AND n.body = o.body AND n.created_at = o.created_at);
+COMMIT;
+"""
+
 
 # ---------------------------------------------------------------------------
 # Data model
@@ -142,6 +166,8 @@ class KanbanBoard:
         """Create the database schema (idempotent).  Returns the db path."""
         conn = self._conn()
         conn.executescript(_SCHEMA)
+        if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'task'").fetchone():
+            conn.executescript(_IMPORT_OLD_TASKS)
         conn.commit()
         logger.info("Kanban board initialised at %s", self.db_path)
         return self.db_path
@@ -233,6 +259,8 @@ class KanbanBoard:
         """Move a task to any column (validated)."""
         if column not in COLUMNS:
             raise KanbanError(f"invalid column: {column!r}")
+        if column == "complete":
+            return self.complete_task(task_id)
         return self._update(task_id, status=column)
 
     def assign_task(self, task_id: str, assignee: str) -> Task:
