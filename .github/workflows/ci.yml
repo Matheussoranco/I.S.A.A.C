@@ -69,7 +69,7 @@ jobs:
 
       - name: Install dependencies
         # The solver is optional at runtime, but its security regressions must run in CI.
-        run: pip install -e ".[dev,reasoning]"
+        run: pip install -e ".[dev,reasoning,mcp]"
 
       - name: Smoke test installed doctor command
         timeout-minutes: 2
