@@ -9,15 +9,20 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Web search sends each query to DuckDuckGo and other public search engines, not only DuckDuckGo.
+
 ### Fixed
 
-- `isaac kanban` works and shows the same tasks as the agent. It crashed on every action since it
-  was added in 1.6.3. Its options changed: see `isaac kanban --help`.
+- Web search retries when it gets no results, and no longer reports an empty answer as a success.
 - The sandbox image works when built from a Windows clone. If an existing
   checkout has CRLF endings in the sandbox entrypoints, rebuild the image from a
   fresh checkout of this revision.
 - Fresh installs got `opentelemetry-api` 1.46.0, which made the web UI, desktop app and API proxy
   fail on every request. Earlier versions are used until that is fixed.
+- `isaac kanban` works and shows the same tasks as the agent. It crashed on every action since it
+  was added in 1.6.3. Its options changed: see `isaac kanban --help`.
 
 ### Removed
 
