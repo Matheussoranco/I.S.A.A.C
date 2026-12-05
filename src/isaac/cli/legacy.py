@@ -1272,7 +1272,7 @@ if TYPE_CHECKING or typer is not None:
             # show the local parse plus how to enable the agent.
             typer.echo(info["text"][:8000])
             typer.echo(f"\n[agent unavailable: {exc}]")
-            typer.echo("Tip: pull a local model (ollama pull qwen3.6) or set")
+            typer.echo("Tip: pull a local model (ollama pull nemotron-3-nano:4b) or set")
             typer.echo("ISAAC_LLM_PROVIDER + OPENAI_API_KEY / ANTHROPIC_API_KEY.")
             raise typer.Exit(2) from None
         typer.echo(result.output or "(no output)")
@@ -2101,7 +2101,13 @@ def main() -> int:
             )
             return 1
     if app is not None:
-        app()
+        from isaac.llm.providers.ollama import OllamaUnavailableError
+
+        try:
+            app()
+        except OllamaUnavailableError as exc:
+            print(exc, file=sys.stderr)
+            return 1
         return 0
     else:
         # Fallback for environments without Typer — use Rich REPL

@@ -1,7 +1,7 @@
 """LLM provider factory.
 
 Returns a ``BaseChatModel`` configured from :pymod:`isaac.config.settings`.
-The default backend is **local**: Ollama running ``qwen3.6``.  Cloud
+The default backend is **local**: Ollama running ``nemotron-3-nano:4b``.  Cloud
 backends (OpenAI, Anthropic) and the other local ones (llama.cpp, any
 OpenAI-compatible server) are selected via the ``ISAAC_LLM_PROVIDER``
 environment variable.
@@ -339,5 +339,5 @@ def _require_key(value: str, provider: str, env_var: str, *, base_url: str | Non
         "to a usable credential.\n"
         f"Either export {env_var}=... or switch back to the local default:\n"
         "    ISAAC_LLM_PROVIDER=ollama\n"
-        "    ollama pull qwen3.6\n"
+        "    ollama pull nemotron-3-nano:4b\n"
     )
