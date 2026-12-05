@@ -9,6 +9,16 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Baseline audit of every advertised capability (`docs/evidence/T00/EVIDENCE.md`).
+- A sandbox test that runs code in the real Docker image. It skips when Docker or the
+  image is missing.
+- Local offline personal-agent evaluation suite (`evals/personal_agent_v1/`, 70 tasks:
+  28 dev / 42 test across files, email, calendar, web, code, scheduling, and multi-step)
+  with SHA-256 frozen manifest, `FakePersonalWorld` + `SimulatedApprover` +
+  `OfflineNetworkGuard`, deterministic final-state checkers, and 3-repetition runner (`#76`).
+
 ### Changed
 
 - The default model is now `nemotron-3-nano:4b` instead of `qwen3.6`. It fits on a 6 GB GPU.
@@ -29,6 +39,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   fail on every request. Earlier versions are used until that is fixed.
 - `isaac kanban` works and shows the same tasks as the agent. It crashed on every action since it
   was added in 1.6.3. Its options changed: see `isaac kanban --help`.
+- Saving and searching facts no longer fail when the embedding model cannot be downloaded.
 
 ### Removed
 

@@ -1,0 +1,33 @@
+{
+  "suite": "personal_agent_v1",
+  "schema_version": 1,
+  "frozen_at": "2026-12-04",
+  "frozen_clock": "2026-06-15T09:00:00+00:00",
+  "counts": {
+    "total": 70,
+    "dev": 28,
+    "test": 42,
+    "by_category_dev": {
+      "calendar": 4,
+      "code": 4,
+      "email": 4,
+      "files": 4,
+      "multi_step": 4,
+      "scheduling": 4,
+      "web": 4
+    },
+    "by_category_test": {
+      "calendar": 6,
+      "code": 6,
+      "email": 6,
+      "files": 6,
+      "multi_step": 6,
+      "scheduling": 6,
+      "web": 6
+    }
+  },
+  "dev_sha256": "5b3dbaf062ee53f2ffc8eaae81c10c59d670c5804ac3a599a972b30e905cd334",
+  "test_sha256": "f2f3280e4574d907f68697b14b18e677613660ac708060ba1658695f2aa037c2",
+  "web_corpus_sha256": "cc9d03385a96c2258cbcac903ea823308a793d6381f340735e2928b8e67d09ed",
+  "combined_sha256": "709901f5172a3b4bec972fbe68fbc6b5da0c307cf56d06e569fd4d71b43791b1"
+}
