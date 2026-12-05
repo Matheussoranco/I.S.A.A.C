@@ -14,7 +14,7 @@ class TestLLMRouter:
     def test_init_defaults(self) -> None:
         router = LLMRouter()
         assert router._ollama_base_url == "http://localhost:11434"
-        assert router._light_model == DEFAULT_MODEL == "qwen3.6"
+        assert router._light_model == DEFAULT_MODEL == "nemotron-3-nano:4b"
         assert router._heavy_model == DEFAULT_MODEL
         assert router._fallback_provider == ""  # never auto-fall back to a paid API
         assert router._ollama_available is None  # lazy

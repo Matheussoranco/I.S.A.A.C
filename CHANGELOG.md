@@ -9,11 +9,28 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Baseline audit of every advertised capability (`docs/evidence/T00/EVIDENCE.md`).
+- A sandbox test that runs code in the real Docker image. It skips when Docker or the
+  image is missing.
+- Local offline personal-agent evaluation suite (`evals/personal_agent_v1/`, 70 tasks:
+  28 dev / 42 test across files, email, calendar, web, code, scheduling, and multi-step)
+  with SHA-256 frozen manifest, `FakePersonalWorld` + `SimulatedApprover` +
+  `OfflineNetworkGuard`, deterministic final-state checkers, and 3-repetition runner (`#76`).
+
 ### Changed
 
 - Memory no longer downloads its 83 MB search model without asking. To get similarity search and
   keep episodes between sessions, run `isaac doctor --download-memory-model`. If you already have
   the model, nothing changes.
+- The default model is now `nemotron-3-nano:4b` instead of `qwen3.6`. It fits on a 6 GB GPU.
+  To keep the old model, set `ISAAC_MODEL_NAME`, `ISAAC_OLLAMA_LIGHT_MODEL` and
+  `ISAAC_OLLAMA_HEAVY_MODEL` to `qwen3.6`.
+- Request a 32768-token context from Ollama instead of inheriting its setting. Change it with
+  `ISAAC_OLLAMA_NUM_CTX`; `0` leaves the choice to Ollama.
+- Limit Ollama responses to 8192 tokens. Change it with `ISAAC_OLLAMA_NUM_PREDICT`; `0` removes
+  the limit. An agent run whose answer is cut off now reports `output_limit`, not success.
 
 ### Fixed
 
@@ -25,6 +42,11 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   fresh checkout of this revision.
 - Fresh installs got `opentelemetry-api` 1.46.0, which made the web UI, desktop app and API proxy
   fail on every request. Earlier versions are used until that is fixed.
+- Stop the model request when an agent run times out or is cancelled. It kept running, and later
+  requests to a local model had to wait for it.
+- Docker Compose uses the provider and model set in `.env`. To use another Ollama server there, set
+  `ISAAC_DOCKER_OLLAMA_URL`.
+- With no Ollama models installed, show the `ollama pull` command instead of a 404 and a traceback.
 
 ### Removed
 

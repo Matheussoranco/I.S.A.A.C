@@ -15,7 +15,7 @@ from isaac.llm.providers.ollama import DEFAULT_MODEL
 
 
 class TagsHandler(BaseHTTPRequestHandler):
-    models: tuple[str, ...] = (f"{DEFAULT_MODEL}:latest",)
+    models: tuple[str, ...] = (DEFAULT_MODEL,)
 
     def do_GET(self) -> None:
         if self.path != "/api/tags":
@@ -61,7 +61,7 @@ def main() -> None:
         server_thread.start()
         try:
             for models, expected_code, diagnostic in (
-                ((f"{DEFAULT_MODEL}:latest",), 0, "All core checks passed."),
+                ((DEFAULT_MODEL,), 0, "All core checks passed."),
                 ((), 1, f"ollama pull {DEFAULT_MODEL}"),
             ):
                 TagsHandler.models = models
