@@ -11,6 +11,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Saving and searching facts no longer fail when the embedding model cannot be downloaded.
 - `isaac kanban` works and shows the same tasks as the agent. It crashed on every action since it
   was added in 1.6.3. Its options changed: see `isaac kanban --help`.
 - The sandbox image works when built from a Windows clone. If an existing
