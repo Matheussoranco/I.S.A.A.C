@@ -8,8 +8,8 @@ Environment: Fedora Linux (kernel 7.3.6), Python 3.12, pytest 8.x, no API keys. 
 
 - `CONTEXT.md`: domain glossary (roles, work, control, places, information, models, evaluation), built from the names the code uses.
 - `docs/adr/0001`–`0006`: local-first with no silent cloud fallback; reference hardware sets the default model; generated code only in the sandbox; approval per action and never widened; external content is data; suites frozen before measurement.
-- `docs/THREAT_MODEL.md`: 8 assets, 6 attackers, 7 trust boundaries (with a diagram), 30 threats. 14 Mitigated, 7 Partial, 9 Open.
-- New issue found and filed while writing the model: #123 (`browser` click and type run without approval).
+- `docs/THREAT_MODEL.md`: 8 assets, 6 attackers, 7 trust boundaries (with a diagram), 30 threats. 13 Mitigated, 8 Partial, 9 Open (after Gemini's review: T-16 moved to Partial, see #127).
+- New issues: #123 (`browser` click and type run without approval), found while writing the model; #127 (voice falls back to OpenAI), found by Gemini in review.
 - `tests/test_threat_model.py`: structural guard for the model.
 
 ## Acceptance criteria
