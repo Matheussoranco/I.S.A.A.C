@@ -1,4 +1,4 @@
-"""The local-first default: Ollama + ``qwen3.6``, no API keys required.
+"""The local-first default: Ollama + ``nemotron-3-nano:4b``, no API keys required.
 
 Covers three guarantees:
 
@@ -33,6 +33,7 @@ _CLEARED_ENV = (
     "ISAAC_OLLAMA_BASE_URL",
     "ISAAC_OLLAMA_LIGHT_MODEL",
     "ISAAC_OLLAMA_HEAVY_MODEL",
+    "ISAAC_OLLAMA_NUM_CTX",
     "ISAAC_SUBAGENT_MODEL",
     "OLLAMA_LIGHT_MODEL",
     "OLLAMA_HEAVY_MODEL",
@@ -50,15 +51,15 @@ def pristine_env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 class TestLocalFirstDefaults:
-    def test_default_model_tag_is_qwen36(self) -> None:
-        assert DEFAULT_MODEL == "qwen3.6"
+    def test_default_model_tag(self) -> None:
+        assert DEFAULT_MODEL == "nemotron-3-nano:4b"
         assert DEFAULT_LOCAL_MODEL is DEFAULT_MODEL
 
     def test_llm_settings_default_to_ollama(self, pristine_env: None) -> None:
         kw: dict[str, Any] = {"_env_file": None}
         cfg = LLMSettings(**kw)
         assert cfg.llm_provider == "ollama"
-        assert cfg.model_name == "qwen3.6"
+        assert cfg.model_name == "nemotron-3-nano:4b"
 
     def test_settings_load_with_no_api_keys(self, pristine_env: None) -> None:
         kw: dict[str, Any] = {"_env_file": None}
@@ -69,8 +70,8 @@ class TestLocalFirstDefaults:
         # ...yet the agent is fully configured, locally.
         assert s.llm.llm_provider == "ollama"
         assert s.ollama_base_url == DEFAULT_BASE_URL
-        assert s.ollama_light_model == "qwen3.6"
-        assert s.ollama_heavy_model == "qwen3.6"
+        assert s.ollama_light_model == "nemotron-3-nano:4b"
+        assert s.ollama_heavy_model == "nemotron-3-nano:4b"
         # And it will not quietly reach for a paid API.
         assert s.llm_fallback_provider == ""
         assert s.local_first is True
@@ -132,6 +133,17 @@ class TestPreflightFailureMode:
         # Tells the user what they *do* have, so the fix is obvious.
         assert "qwen3.5:cloud" in msg
 
+    def test_cli_shows_the_message_without_a_traceback(
+        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        from isaac.cli import legacy
+
+        error = OllamaUnavailableError("Run: ollama pull m")
+        monkeypatch.setattr("sys.argv", ["isaac", "profile"])
+        monkeypatch.setattr(legacy, "app", MagicMock(side_effect=error))
+        assert legacy.main() == 1
+        assert capsys.readouterr().err.strip() == "Run: ollama pull m"
+
     def test_installed_model_passes(self) -> None:
         with (
             patch("isaac.llm.providers.ollama.health_check", return_value=True),
@@ -139,13 +151,14 @@ class TestPreflightFailureMode:
         ):
             preflight("qwen3.6", DEFAULT_BASE_URL)  # does not raise
 
-    def test_unknown_tag_list_does_not_block(self) -> None:
-        """An empty tag list means 'cannot verify', not 'not installed'."""
+    def test_no_models_installed_names_exact_command(self) -> None:
+        """The state of every new Ollama install."""
         with (
             patch("isaac.llm.providers.ollama.health_check", return_value=True),
             patch("isaac.llm.providers.ollama.list_models", return_value=[]),
+            pytest.raises(OllamaUnavailableError, match=r"ollama pull qwen3\.6"),
         ):
-            preflight("qwen3.6", DEFAULT_BASE_URL)  # does not raise
+            preflight("qwen3.6", DEFAULT_BASE_URL)
 
     def test_get_llm_surfaces_the_actionable_error(self) -> None:
         """The failure reaches callers of get_llm rather than being swallowed."""
@@ -268,3 +281,34 @@ def _mock_settings(**llm_overrides: object) -> MagicMock:
     settings.ollama_base_url = DEFAULT_BASE_URL
     settings.ollama_preflight = True
     return settings
+
+
+class TestContextWindow:
+    """ISAAC asks for a context size instead of inheriting Ollama's."""
+
+    def test_output_has_a_limit(self, pristine_env: None, monkeypatch: pytest.MonkeyPatch) -> None:
+        from isaac.config.settings import clear_settings_cache
+        from isaac.llm.providers.ollama import build
+        from isaac.llm.router import LLMRouter
+
+        clear_settings_cache()
+        assert build().num_predict == 8192
+        assert build(max_tokens=10).num_predict == 10
+        assert LLMRouter()._build_ollama_model(DEFAULT_MODEL).num_predict == 8192
+
+    @pytest.mark.parametrize(("setting", "expected"), [("", 32768), ("8192", 8192), ("0", None)])
+    def test_every_ollama_client_uses_the_setting(
+        self, pristine_env: None, monkeypatch: pytest.MonkeyPatch, setting: str, expected: int
+    ) -> None:
+        from isaac.config.settings import clear_settings_cache
+        from isaac.llm.providers.ollama import build
+        from isaac.llm.router import LLMRouter
+
+        if setting:
+            monkeypatch.setenv("ISAAC_OLLAMA_NUM_CTX", setting)
+        clear_settings_cache()
+        try:
+            assert build().num_ctx == expected
+            assert LLMRouter()._build_ollama_model(DEFAULT_MODEL).num_ctx == expected
+        finally:
+            clear_settings_cache()

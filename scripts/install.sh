@@ -6,7 +6,7 @@ set -euo pipefail
 
 # --- Constants ---
 readonly ISAAC_VERSION="1.6.2"
-readonly DEFAULT_MODEL="qwen3.6"
+readonly DEFAULT_MODEL="nemotron-3-nano:4b"
 readonly REPO_OWNER="Matheussoranco"
 readonly REPO_NAME="I.S.A.A.C"
 

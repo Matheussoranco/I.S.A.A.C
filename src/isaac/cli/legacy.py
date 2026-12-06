@@ -1037,6 +1037,9 @@ if TYPE_CHECKING or typer is not None:
             "--strict",
             help="Fail on unknown ISAAC_* env vars (typo guard) plus connector env audit.",
         ),
+        download_memory_model: bool = typer.Option(
+            False, "--download-memory-model", help="Download the memory search model (83 MB)."
+        ),
     ) -> None:
         """Preflight check: Python, settings, Ollama, Docker, and optional extras.
 
@@ -1049,6 +1052,10 @@ if TYPE_CHECKING or typer is not None:
         _setup_logging()
         from isaac.doctor import has_failures, run_checks
 
+        if download_memory_model:
+            from isaac.memory.embeddings import download_model
+
+            download_model()
         results = run_checks(strict=strict)
         marks = {"ok": "✓", "warn": "!", "fail": "✗"}
         for r in results:
@@ -1272,7 +1279,7 @@ if TYPE_CHECKING or typer is not None:
             # show the local parse plus how to enable the agent.
             typer.echo(info["text"][:8000])
             typer.echo(f"\n[agent unavailable: {exc}]")
-            typer.echo("Tip: pull a local model (ollama pull qwen3.6) or set")
+            typer.echo("Tip: pull a local model (ollama pull nemotron-3-nano:4b) or set")
             typer.echo("ISAAC_LLM_PROVIDER + OPENAI_API_KEY / ANTHROPIC_API_KEY.")
             raise typer.Exit(2) from None
         typer.echo(result.output or "(no output)")
@@ -2101,7 +2108,13 @@ def main() -> int:
             )
             return 1
     if app is not None:
-        app()
+        from isaac.llm.providers.ollama import OllamaUnavailableError
+
+        try:
+            app()
+        except OllamaUnavailableError as exc:
+            print(exc, file=sys.stderr)
+            return 1
         return 0
     else:
         # Fallback for environments without Typer — use Rich REPL
