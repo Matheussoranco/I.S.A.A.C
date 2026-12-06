@@ -8,7 +8,7 @@ I.S.A.A.C. is designed as a modular, local-first framework where capabilities ar
 
 ## 2. Model Context Protocol (MCP)
 - **MCP Server**: `isaac mcp-serve` exposes 9 I.S.A.A.C. tools over JSON-RPC 2.0 stdio transport (protocol `2024-11-05`) for external MCP clients such as Claude Code.
-- **MCP Client**: Client and config-loading modules exist in `src/isaac/mcp/client.py` and `src/isaac/mcp/integration.py`, but they are not yet wired into the agent startup loop (#96). There is no third-party Plugin SDK yet.
+- **MCP Client**: `src/isaac/mcp/client.py` loads user-configured external MCP servers from `~/.isaac/mcp.json` (or `$ISAAC_HOME/mcp.json`) into the agent tool list with per-call human approval and untrusted-content tagging (`#96` fixed in `#120`). There is no third-party Plugin SDK yet.
 
 ## 3. Kanban / Cron Background Engine
 - **Kanban Store & Agent Tools**: Unified SQLite-backed task board shared by `isaac kanban` CLI and agent tools (`kanban_show`, `kanban_create`, `kanban_complete`, `kanban_block`, `kanban_heartbeat`, `kanban_comment`, `kanban_link`).
@@ -24,4 +24,4 @@ Using **Playwright** (`src/isaac/tools/browser.py`, supporting Chromium, Firefox
 - **API Proxy Server Module**: `src/isaac/interfaces/api_proxy.py` implements a FastAPI OpenAI-compatible proxy app, covered by unit tests, but no CLI command currently starts it.
 
 ## 6. Profile-based Configuration
-Configuration is managed through isolated profiles under `~/.isaac/profiles/<name>/` (or `$ISAAC_HOME/profiles/<name>/`) via `isaac profile` and `isaac config`. Settings live in `config.yaml` and credentials stay separated in `.env` / OS keyring. Note: some legacy paths still ignore `ISAAC_HOME` (#106).
+Configuration is managed through isolated profiles under `~/.isaac/profiles/<name>/` (or `$ISAAC_HOME/profiles/<name>/`) via `isaac profile` and `isaac config`. Settings live in `config.yaml` and credentials stay separated in `.env` / OS keyring.
