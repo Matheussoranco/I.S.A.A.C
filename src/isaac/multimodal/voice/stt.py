@@ -1,7 +1,7 @@
 """Speech-to-Text (STT) management.
 
-Priority chain: local faster-whisper (when installed) followed by cloud
-providers that actually have a configured credential.
+Local faster-whisper by default; cloud providers are only added when
+explicitly requested via ``cloud_priority`` (never as a silent fallback).
 """
 
 import logging
@@ -74,7 +74,7 @@ class STTManager:
         compute_type: str = "int8",
         language: str = "",
     ):
-        self.cloud_priority = cloud_priority or ["openai"]
+        self.cloud_priority: list[str] = list(cloud_priority) if cloud_priority else []
         self.providers: list[STTProvider] = []
 
         try:
@@ -116,7 +116,11 @@ class STTManager:
                 return text
             logger.warning("STT provider %s returned no text.", provider.__class__.__name__)
 
-        raise RuntimeError("All STT providers failed or no providers configured.")
+        raise RuntimeError(
+            "All STT providers failed or no providers configured. "
+            "Install the audio extra (pip install -e '.[audio]') for local Whisper "
+            "or explicitly pass cloud_priority=['openai']."
+        )
 
 
 # Aliases to satisfy existing __init__.py imports

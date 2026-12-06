@@ -11,6 +11,14 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A minimal ReAct baseline (`isaac.eval.react_baseline`) and the S5/S6 statistics
+  (`isaac.eval.stats`): per-task pass rates, bootstrap CIs over tasks, a paired sign-flip test
+  and a power analysis. `evals/run_s5_s6.py` runs ISAAC and the baseline on the same frozen
+  tasks and writes the JSON and Markdown report in one command (#77). It saves each run to
+  disk as it finishes.
+- First pre-registered S5/S6 measurement (#77), on the default local model: ISAAC 34.9% on the
+  personal-agent test split, the ReAct baseline 27.8%, a difference of +7.1 points (95% CI
+  −1.6 to +15.9). Neither target is met. See `LIMITATIONS.md`.
 - The agent can use tools from external MCP servers. List them in `~/.isaac/mcp.json`. Each call
   needs approval.
 - Baseline audit of every advertised capability (`docs/evidence/T00/EVIDENCE.md`).
@@ -64,6 +72,15 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Extras that include `faster-whisper` (`audio`, `voice`, `multimodal`, `all`) now constrain
+  `av>=11,<19` so fresh installs do not resolve PyAV 19, which removed `metadata_errors` and
+  broke local `isaac transcribe` (`#104`).
+- Local speech-to-text (`transcribe()`, `STTManager`) and `speak(engine="auto")` no longer fall
+  back silently to OpenAI when an OpenAI credential is stored; cloud audio requires explicit
+  opt-in (`provider="openai"`, `engine="openai"`, or `cloud_priority=["openai"]`) (`#127`).
+- The personal-suite offline network guard no longer blocks the local model. httpx resolves
+  hosts as bytes (`b"localhost"`), which the guard treated as external, so no real-model suite
+  run could reach Ollama (#77).
 - The sandbox works on Linux hosts (#128). Code is now staged in a 0755 directory inside a
   private 0700 parent, so the container's `nobody` user can read `/input`. The mount gets a
   private SELinux label (`Z`) when SELinux is enforcing. The container itself is unchanged:
