@@ -111,13 +111,12 @@ def test_first_run_missing_model_and_default_model_match_code() -> None:
     assert pull_cmd in readme
     assert f"`{DEFAULT_OLLAMA_MODEL}`" in limitations
 
-    # While #99 is listed in LIMITATIONS.md, SETUP.md and README.md must not promise
-    # preflight prints the pull command on a zero-model Ollama install.
-    if "(#99)" in limitations:
-        assert "stops with an\nerror that names the exact command" not in setup
-        assert "raises an error naming the exact command" not in readme
-        assert "404" in setup
-        assert "404" in readme
+    # #99 (missing Ollama model UX) was fixed in #109 on main, so SETUP.md and README.md
+    # document the actionable pull-command error and LIMITATIONS.md drops the open defect.
+    assert "Missing Ollama model UX (#99):" not in limitations
+    assert "stops with an\nerror that names the exact command" in setup
+    assert "raises an error naming the exact command" in readme
 
-    # #94 (Windows sandbox image CRLF) was fixed in #112 on main.
+    # Resolved baseline defects must stay out of the open-defects list in LIMITATIONS.md.
     assert "Windows sandbox image CRLF (#94):" not in limitations
+    assert "Timed-out runs keep the local model busy (#107):" not in limitations
