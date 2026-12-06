@@ -45,6 +45,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The sandbox works on Linux hosts (#128). Code is now staged in a 0755 directory inside a
+  private 0700 parent, so the container's `nobody` user can read `/input`. The mount gets a
+  private SELinux label (`Z`) when SELinux is enforcing. The container itself is unchanged:
+  it still runs as `nobody`, read-only, with no network.
 - `isaac[voice]` and `isaac[all]` now depend on `webrtcvad-wheels` instead of `webrtcvad` so they
   install on Windows without a C++ compiler (and skip it on Windows ARM64 where `audio_io.py`
   falls back to the energy gate) (`#97`).

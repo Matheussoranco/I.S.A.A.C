@@ -7,13 +7,12 @@ The host process never ``exec``s user-generated code directly.
 from __future__ import annotations
 
 import logging
-import shutil
-import tempfile
 import time
 from pathlib import Path
 
 from isaac.core.state import ExecutionResult
 from isaac.sandbox.manager import SandboxManager
+from isaac.sandbox.mounts import input_mount_mode, make_container_readable, staged_input
 from isaac.sandbox.security import SecurityPolicy, default_policy
 
 logger = logging.getLogger(__name__)
@@ -132,8 +131,14 @@ class CodeExecutor:
                 duration_ms=0.0,
             )
 
-        tmp_dir = tempfile.mkdtemp(prefix="isaac_sandbox_")
-        root = Path(tmp_dir).resolve()
+        # Staged in a private parent and made readable for the container's
+        # ``nobody`` user, with an SELinux label where enforcing (#128).
+        with staged_input(prefix="isaac_sandbox_") as root:
+            return self._run_staged(root, code, extra_files)
+
+    def _run_staged(
+        self, root: Path, code: str, extra_files: dict[str, str] | None
+    ) -> ExecutionResult:
         task_file = root / "task.py"
         task_file.write_text(code, encoding="utf-8")
 
@@ -142,7 +147,6 @@ class CodeExecutor:
             try:
                 target.relative_to(root)
             except ValueError:
-                shutil.rmtree(tmp_dir, ignore_errors=True)
                 return ExecutionResult(
                     stdout="",
                     stderr=f"SecurityError: extra file path escapes sandbox: {relative!r}",
@@ -152,8 +156,9 @@ class CodeExecutor:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(content, encoding="utf-8")
 
+        make_container_readable(root)
         volumes = {
-            str(tmp_dir): {"bind": "/input", "mode": "ro"},
+            str(root): {"bind": "/input", "mode": input_mount_mode("ro")},
         }
 
         t0 = time.perf_counter()
@@ -170,8 +175,6 @@ class CodeExecutor:
         finally:
             if container is not None:
                 self._manager.destroy(container)
-            # Clean up host temp files
-            shutil.rmtree(tmp_dir, ignore_errors=True)
 
         result = ExecutionResult(
             stdout=stdout,
