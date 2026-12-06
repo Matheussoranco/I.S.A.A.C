@@ -540,7 +540,7 @@ def test_queued_specialist_gets_its_own_timeout_at_dispatch():
     def make(name: str, **kwargs: Any) -> Any:
         def run(task, context=""):
             seen.append((task, kwargs["max_wall_seconds"]))
-            time.sleep(0.06)
+            time.sleep(0.6)  # long enough that a garbage collection pause does not matter
             return success(task)
 
         return SimpleNamespace(run=run)
@@ -550,12 +550,12 @@ def test_queued_specialist_gets_its_own_timeout_at_dispatch():
         planner=lambda *args: plan,
         specialist_factory=make,
         manager_llm=ScriptLLM(AIMessage(content="done")),
-        timeout_seconds=0.1,
+        timeout_seconds=1,
         max_workers=1,
     ).run("goal")
     assert result.completed
     assert [task for task, _ in seen] == ["a", "b"]
-    assert all(0.07 < remaining <= 0.101 for _, remaining in seen)
+    assert all(0.7 < remaining <= 1.01 for _, remaining in seen)
 
 
 def test_team_cancellation_propagates_through_real_specialist_to_late_model(monkeypatch):

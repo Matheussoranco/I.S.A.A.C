@@ -132,10 +132,13 @@ class LLMRouter:
         try:
             from langchain_ollama import ChatOllama
 
+            from isaac.llm.providers.ollama import request_options
+
             return ChatOllama(
                 model=model_name,
                 base_url=self._ollama_base_url,
                 temperature=0.2,
+                **request_options(),
             )
         except ImportError:
             # Fallback to OpenAI-compatible endpoint

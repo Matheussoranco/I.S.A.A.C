@@ -75,7 +75,7 @@ jobs:
         timeout-minutes: 2
         run: python scripts/doctor_smoke.py
 
-      # No API-key env vars. The default backend is local (Ollama + qwen3.6) and
+      # No API-key env vars. The default backend is local (Ollama + nemotron-3-nano:4b) and
       # key validation only applies once a cloud provider is selected, so the
       # suite runs keyless. A bare runner is also the honest test of that claim:
       # if something regresses into requiring a cloud key, CI should fail here.
