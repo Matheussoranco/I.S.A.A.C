@@ -93,3 +93,33 @@ def test_get_stt_respects_voice_disabled(monkeypatch):
     with pytest.raises(RuntimeError, match="disabled"):
         stt_module.get_stt()
     assert stt_module.is_stt_available() is False
+
+
+def test_stt_manager_default_has_no_cloud_provider(tmp_path, monkeypatch):
+    """STTManager() with default arguments must not attach OpenAI even if a key exists (#127)."""
+    from isaac.multimodal.voice import stt as stt_module
+
+    monkeypatch.setattr(stt_module, "WhisperModel", None)
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-should-not-be-used")
+
+    stt = STTManager()
+
+    assert stt.cloud_priority == []
+    assert stt.providers == []
+    audio_file = tmp_path / "sample.wav"
+    audio_file.write_bytes(b"RIFF")
+    with pytest.raises(RuntimeError, match="All STT providers failed"):
+        stt.transcribe(audio_file)
+
+
+def test_stt_manager_explicit_openai_opt_in(monkeypatch):
+    """STTManager attaches OpenAISTTProvider only when explicitly requested in cloud_priority."""
+    from isaac.multimodal.voice import stt as stt_module
+
+    monkeypatch.setattr(stt_module, "WhisperModel", None)
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-explicit")
+
+    stt = STTManager(cloud_priority=["openai"])
+
+    assert len(stt.providers) == 1
+    assert isinstance(stt.providers[0], stt_module.OpenAISTTProvider)
