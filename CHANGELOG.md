@@ -20,6 +20,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   28 dev / 42 test across files, email, calendar, web, code, scheduling, and multi-step)
   with SHA-256 frozen manifest, `FakePersonalWorld` + `SimulatedApprover` +
   `OfflineNetworkGuard`, deterministic final-state checkers, and 3-repetition runner (`#76`).
+- `CONTEXT.md` (domain glossary), six ADRs under `docs/adr/` and a threat model in
+  `docs/THREAT_MODEL.md` with assets, attackers, trust boundaries and 30 threats. Each threat links
+  to the test that covers it or the issue that owns the gap, and `tests/test_threat_model.py`
+  fails when a link breaks (`#75`).
 
 ### Changed
 
