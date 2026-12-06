@@ -14,10 +14,10 @@ Fixes #
 <!-- Describe the tests that were run and how to reproduce them. -->
 
 ## Checklist
-- [ ] Branch based on `dev` (not `main`)
-- [ ] `ruff check src/` passes
-- [ ] `ruff format --check src/` passes
-- [ ] `mypy src/isaac --ignore-missing-imports` passes
+- [ ] Branch based on `main`
+- [ ] `ruff check src/ tests/ scripts/doctor_smoke.py scripts/validate_release_tag.py` passes
+- [ ] `ruff format --check src/ tests/ scripts/doctor_smoke.py scripts/validate_release_tag.py` passes
+- [ ] `mypy src/isaac scripts/doctor_smoke.py scripts/validate_release_tag.py --ignore-missing-imports` passes
 - [ ] `pytest tests/` passes
 - [ ] New/changed public functions have docstrings
 - [ ] `CHANGELOG.md` updated under `[Unreleased]`

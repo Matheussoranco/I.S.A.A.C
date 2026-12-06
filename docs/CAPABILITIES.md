@@ -1,27 +1,27 @@
 # Core Capabilities
 
-I.S.A.A.C. is designed as a modular framework where capabilities are decoupled from the specific LLM driving the loop.
+I.S.A.A.C. is designed as a modular, local-first framework where capabilities are decoupled from the specific LLM driving the loop. For the full per-capability verification status (working, mock-tested, or currently broken), see `docs/evidence/T00/EVIDENCE.md` and [LIMITATIONS.md](../LIMITATIONS.md).
 
-## 1. Multi-modal (Vision/Voice)
-- **Voice**: Integration of `faster-whisper` for high-speed speech-to-text and a flexible TTS backend (edge-tts, OpenAI, ElevenLabs, pyttsx3 or Kokoro). Supports "hands-free" mode via VAD (Voice Activity Detection).
-- **Vision**: Integration of VLMs (Vision-Language Models) via Ollama. The agent can capture the screen or analyze local images to derive spatial and textual context.
+## 1. Multi-modal (Vision / Voice)
+- **Voice**: Speech-to-text via `faster-whisper` (`isaac transcribe`) and selectable TTS backends (`pyttsx3` offline, `edge-tts` remote service, OpenAI, ElevenLabs, Kokoro, Piper). Hands-free voice REPL code exists in `src/isaac/interfaces/voice_repl.py`. Note: `isaac[voice]` currently fails to build `webrtcvad` on Windows without a C++ compiler (#97), and fresh-install STT has a PyAV/faster-whisper compatibility issue (#104).
+- **Vision**: VLM integration via Ollama (e.g., `llava:7b`) and optional cloud providers (`isaac vision`), plus desktop screen capture tools (`computer_view`, `computer_describe`, `computer_control`) with human approval on vision disclosure and input actions.
 
-## 2. MCP Client / Plugin SDK
-The Model Context Protocol (MCP) allows I.S.A.A.C. to connect to external tool servers. This means the agent can gain new capabilities (e.g., interacting with a specific API or database) without requiring a code change to the core framework.
+## 2. Model Context Protocol (MCP)
+- **MCP Server**: `isaac mcp-serve` exposes 9 I.S.A.A.C. tools over JSON-RPC 2.0 stdio transport (protocol `2024-11-05`) for external MCP clients such as Claude Code.
+- **MCP Client**: `src/isaac/mcp/client.py` loads user-configured external MCP servers from `~/.isaac/mcp.json` (or `$ISAAC_HOME/mcp.json`) into the agent tool list with per-call human approval and untrusted-content tagging (`#96` fixed in `#120`). There is no third-party Plugin SDK yet.
 
-## 3. Kanban/Cron Background Engine
-Beyond interactive loops, I.S.A.A.C. supports background autonomy:
-- **Heartbeat Scheduler**: A daemon that monitors scheduled tasks.
-- **Standing Objectives**: High-priority goals injected into the system prompt of every agent run, ensuring the agent remains aware of long-term obligations.
+## 3. Kanban / Cron Background Engine
+- **Kanban Store & Agent Tools**: Unified SQLite-backed task board shared by `isaac kanban` CLI and agent tools (`kanban_show`, `kanban_create`, `kanban_complete`, `kanban_block`, `kanban_heartbeat`, `kanban_comment`, `kanban_link`).
+- **Cron & Heartbeat Scheduler**: Cron engine (`src/isaac/background/cron_engine.py`, `isaac cron`) with approval-required unattended tasks, plus a heartbeat scheduler (`src/isaac/scheduler/heartbeat.py`) and standing goals/reminders (`isaac goal`, `isaac remind`).
 
-## 4. Browser Automation (CDP)
-Using the Chrome DevTools Protocol (CDP), I.S.A.A.C. can drive a real browser. It supports:
-- **Visual Feedback**: Screenshots are returned to the model to verify page state.
-- **Interaction**: Precise clicking, typing, and navigation.
-- **Isolation**: Browser sessions are managed to prevent state leakage between unrelated tasks.
+## 4. Browser Automation (Playwright)
+Using **Playwright** (`src/isaac/tools/browser.py`, supporting Chromium, Firefox, and WebKit), I.S.A.A.C. drives a real browser with:
+- **Interaction & Extraction**: `navigate`, `click`, `type`, `extract`, `screenshot`, and `pdf` actions.
+- **Isolation & Safety**: Ephemeral per-session browser profiles, blocked service workers and WebSockets, disabled downloads, and SSRF protection blocking private/loopback IP addresses.
 
-## 5. OpenAI-Compatible API Proxy
-To ensure maximum flexibility, the LLM layer uses a standardized proxy. Any provider that implements the OpenAI Chat Completions API (including vLLM, LM Studio, and LiteLLM) can be used as the reasoning engine.
+## 5. OpenAI-Compatible Provider & API Proxy Module
+- **LLM Provider (`openai_compat`)**: `src/isaac/llm/` includes an `openai_compat` provider that connects I.S.A.A.C. to any server implementing the OpenAI Chat Completions API (such as vLLM, LM Studio, or LiteLLM) alongside `ollama`, `llamacpp`, `openai`, and `anthropic`.
+- **API Proxy Server Module**: `src/isaac/interfaces/api_proxy.py` implements a FastAPI OpenAI-compatible proxy app, covered by unit tests, but no CLI command currently starts it.
 
 ## 6. Profile-based Configuration
-Configuration is managed through isolated profiles. Each profile contains its own `config.yaml`, allowing users to switch between "Work", "Research", or "Companion" settings (including different models and risk policies) without modifying environment variables manually.
+Configuration is managed through isolated profiles under `~/.isaac/profiles/<name>/` (or `$ISAAC_HOME/profiles/<name>/`) via `isaac profile` and `isaac config`. Settings live in `config.yaml` and credentials stay separated in `.env` / OS keyring.

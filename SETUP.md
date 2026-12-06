@@ -1,6 +1,6 @@
 # I.S.A.A.C. — Setup Guide
 
-> **Intelligent System for Autonomous Action and Cognition** v1.6.2
+> **Intelligent System for Autonomous Action and Cognition** v1.6.4
 
 ## Prerequisites
 
@@ -299,7 +299,7 @@ To produce a self-contained Windows executable:
 ```
 
 The output is one versioned executable, for example
-`dist\ISAAC-1.6.2-Windows-x64.exe`. It contains the Python runtime, native DLLs,
+`dist\ISAAC-1.6.4-Windows-x64.exe`. It contains the Python runtime, native DLLs,
 and UI assets, so no adjacent `_internal` directory or system Python install is
 required. To install it for the current Windows user, create Start Menu/Desktop
 shortcuts, and launch it:
@@ -407,13 +407,13 @@ for trusted development tests.
 pytest -v
 ```
 
-## 8. Project Structure (v1.6.2)
+## 8. Project Structure (v1.6.4)
 
 ```
 src/isaac/
 ├── __init__.py
 ├── __main__.py
-├── cli.py                       # Typer CLI: run, serve, voice, vision,
+├── cli/                         # Typer CLI package: run, serve, voice, vision,
 │                                # improve, models, audit, memory, …
 ├── identity/
 │   └── soul.py                  # Personality + soul loader
@@ -468,4 +468,4 @@ src/isaac/
 
 ## License
 
-[Apache License, Version 2.0](LICENSE).
+[GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`).

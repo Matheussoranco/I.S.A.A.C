@@ -279,7 +279,7 @@ START ──► Guard ──► Perception ──► (DirectResponse | Explorer)
 
 ### State Transitions (Reducers)
 
-Every field in `IsaacState` has a declared reducer (`append`, `replace`, `merge`). LangGraph's checkpointing provides **exact replay** and **time-travel debugging**.
+Most fields in `IsaacState` have declared reducers (`append`, `replace`); `verified_success` has no reducer. The graph compiles without a checkpointer today (durable checkpoints and replay are tracked in #103 / T11); per-run agent metadata is stored separately in SQLite via `isaac trace`.
 
 ---
 
@@ -541,8 +541,9 @@ The `IsaacState` TypedDict flows through all graph nodes:
 | `iteration` | `int` | replace | Cycle counter (hard-capped) |
 | `current_phase` | `str` | replace | Active node name |
 | `task_mode` | `TaskMode` | replace | `"code"` \| `"computer_use"` \| `"hybrid"` |
-| `ui_actions` | `list[UIAction]` | append | Pending GUI actions |
-| `ui_results` | `list[UIActionResult]` | append | Screenshot+outcome |
+| `verified_success` | `bool \| None` | none | Final verification outcome |
+| `ui_actions` | `list[UIAction]` | replace | Pending GUI actions |
+| `ui_results` | `list[UIActionResult]` | replace | Screenshot+outcome |
 
 ---
 
@@ -558,12 +559,12 @@ The `IsaacState` TypedDict flows through all graph nodes:
 | Root FS | Read-only (`--read-only`) |
 | User | `nobody` (65534) |
 | Timeout | 30s (application-level `SIGKILL`) |
-| Seccomp | Custom profile (blocks `ptrace`, `bpf`, `clone`, etc.) |
+| Seccomp | Custom allowlist profile (blocks `ptrace`, `bpf`, `mount`, `reboot`, `kexec_load`, etc.) |
 
 **Docker command template:**
 
 ```bash
-docker run --rm   --network=none   --cap-drop=ALL   --read-only   --memory=256m   --cpus=1   --pids-limit=64   --user=65534:65534   --security-opt seccomp=/etc/seccomp/isaac.json   -v /tmp/isaac_sandbox:/workspace:rw   isaac-sandbox:latest   python /workspace/user_code.py
+docker run --rm --network=none --cap-drop=ALL --read-only --memory=256m --cpus=1 --pids-limit=64 --user=65534:65534 --security-opt seccomp=<isaac_seccomp.json> -v /tmp/isaac_sandbox:/input:ro isaac-sandbox:latest python /input/task.py
 ```
 
 ---
@@ -572,17 +573,19 @@ docker run --rm   --network=none   --cap-drop=ALL   --read-only   --memory=256m 
 
 ### Hash-Chained Audit Log
 
-Every consequential action is recorded in an append-only SQLite log with SHA-256 chaining:
+Every consequential action is recorded in an append-only JSONL file (`~/.isaac/audit/audit.jsonl`) with SHA-256 chaining linking each entry to the previous hash:
 
-```sql
-CREATE TABLE audit_log (
-    id INTEGER PRIMARY KEY,
-    timestamp TEXT NOT NULL,
-    event_type TEXT NOT NULL,
-    payload TEXT NOT NULL,
-    prev_hash TEXT,
-    curr_hash TEXT NOT NULL
-);
+```json
+{
+  "timestamp": "2026-12-04T12:00:00+00:00",
+  "category": "tool",
+  "action": "file_write",
+  "actor": "agent",
+  "details": {},
+  "prev_hash": "<sha256-of-previous-entry>",
+  "entry_hash": "<sha256-of-this-entry>",
+  "hash_version": 2
+}
 ```
 
 Verification: `isaac audit --verify` recomputes the chain and flags tampering.
@@ -688,21 +691,26 @@ I.S.A.A.C/
 ├── scripts/                 # Build/install scripts (Windows, Linux)
 ├── src/
 │   └── isaac/
-│       ├── agents/          # Agent loops (AgentLoop, TeamLoop)
+│       ├── agents/          # Agent loops (AgentLoop, ComputerAgent)
+│       ├── background/      # Cron engine, goals, kanban dispatcher
 │       ├── cli/             # Typer CLI commands
 │       ├── config/          # Settings, profiles, .env loading
-│       ├── connectors/      # External integrations (GitHub, Email, Obsidian, ...)
 │       ├── core/            # State, telemetry, graph building
 │       ├── eval/            # Evaluation harness, checkers, GAIA/ARC adapters
+│       ├── identity/        # Persona system (soul.py, persona_builder.py)
 │       ├── improvement/     # Self-improvement engine
+│       ├── interfaces/      # Web UI, PyWebView desktop host, gateways, REPL
 │       ├── llm/             # Provider stack + routing
+│       ├── mcp/             # MCP stdio server + client modules
 │       ├── memory/          # Five-layer memory
 │       ├── multimodal/      # Voice, vision, screen capture
 │       ├── nodes/           # Cognitive graph nodes
 │       ├── sandbox/         # Docker sandbox executor
-│       ├── security/        # Audit, tokens, injection guard
-│       ├── skills/          # Skill library + built-in skills
-│       └── soul/            # Persona system
+│       ├── scheduler/       # Cron parser + heartbeat scheduler
+│       ├── security/        # Audit, tokens, constitution, injection guard
+│       ├── skills/          # Skill library + connectors (skills/connectors/)
+│       ├── specialists/     # Specialist team + orchestrator
+│       └── tools/           # Agent tool implementations
 ├── tests/                   # pytest suite (1300+ tests)
 ├── .env.example             # Template configuration
 ├── LIMITATIONS.md           # Honest capability positioning
@@ -718,7 +726,7 @@ I.S.A.A.C/
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for:
 
-- Branch model (`main` ← `dev` ← `feat/*` / `fix/*`)
+- Branch model (`main` ← `feat/*` / `fix/*`)
 - Development setup
 - Code style (Ruff, mypy, pytest)
 - Pull request checklist

@@ -23,6 +23,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Sync `PRODUCT_ROADMAP.md`, `docs/CAPABILITIES.md`, `LIMITATIONS.md`, `README.md`,
+  `SETUP.md`, `CONTRIBUTING.md`, `.github/PULL_REQUEST_TEMPLATE.md`, and
+  `.github/workflows/ci.yml` with v1.6.4 code, T00 findings, and a single `main`-based
+  branch workflow (`#74`).
 - Web search sends each query to DuckDuckGo and other public search engines, not only DuckDuckGo.
 - Memory no longer downloads its 83 MB search model without asking. To get similarity search and
   keep episodes between sessions, run `isaac doctor --download-memory-model`. If you already have
@@ -54,6 +58,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - Docker Compose uses the provider and model set in `.env`. To use another Ollama server there, set
   `ISAAC_DOCKER_OLLAMA_URL`.
 - With no Ollama models installed, show the `ollama pull` command instead of a 404 and a traceback.
+- Report package `__version__` from `isaac mcp-serve` instead of hardcoded `0.2.0`.
+- Remove duplicate historical `[Unreleased]` heading from `CHANGELOG.md`.
 
 ### Removed
 
@@ -1031,16 +1037,6 @@ Multimodal & self-improving release.
 - `Dockerfile` and `docker-compose.yml` unchanged — multimodal extras
   are opt-in.
 - README and SETUP rewritten around the multimodal / self-improving story.
-
----
-
-## [Unreleased]
-
-### Planned for 0.4.0
-- Gemini and Mistral cloud providers via the new provider registry
-- Streaming TTS (sentence-boundary playback during long replies)
-- Web UI dashboard (FastAPI + WebSocket streaming)
-- Multi-agent collaboration via shared skill library
 
 [0.1.0]: https://github.com/Matheussoranco/I.S.A.A.C/releases/tag/v0.1.0
 [0.3.0]: https://github.com/Matheussoranco/I.S.A.A.C/releases/tag/v0.3.0

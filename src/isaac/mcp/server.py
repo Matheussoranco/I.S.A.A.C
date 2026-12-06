@@ -12,6 +12,7 @@ Supported MCP methods:
 
 Tools exposed:
     isaac_ask           Full cognitive-loop task execution
+    isaac_agent         Autonomous tool-use agent loop
     isaac_memory_search Multi-layer memory recall
     isaac_skill_search  Semantic skill library lookup
     isaac_code_execute  Docker-sandboxed Python execution
@@ -28,13 +29,14 @@ import logging
 import sys
 from typing import Any
 
+from isaac import __version__
 from isaac.mcp.tools import TOOL_SCHEMAS, call_tool
 
 logger = logging.getLogger(__name__)
 
 MCP_VERSION = "2024-11-05"
 SERVER_NAME = "I.S.A.A.C."
-SERVER_VERSION = "0.2.0"
+SERVER_VERSION = __version__
 
 
 # ---------------------------------------------------------------------------
