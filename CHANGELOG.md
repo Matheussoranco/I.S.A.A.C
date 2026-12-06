@@ -59,6 +59,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Extras that include `faster-whisper` (`audio`, `voice`, `multimodal`, `all`) now constrain
+  `av>=11,<19` so fresh installs do not resolve PyAV 19, which removed `metadata_errors` and
+  broke local `isaac transcribe` (`#104`).
 - The sandbox works on Linux hosts (#128). Code is now staged in a 0755 directory inside a
   private 0700 parent, so the container's `nobody` user can read `/input`. The mount gets a
   private SELinux label (`Z`) when SELinux is enforcing. The container itself is unchanged:
