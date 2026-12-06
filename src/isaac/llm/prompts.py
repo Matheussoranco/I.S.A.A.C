@@ -362,7 +362,11 @@ def skill_abstraction_prompt(
                 f"## Concrete code that solved the task\n```python\n{concrete_code}\n```\n\n"
                 f"## Task context\n{task_context}\n\n"
                 "Generalise into a reusable function inside a ```python``` fence. "
-                "Include type hints, docstring, and edge-case handling."
+                "Include type hints, docstring, and edge-case handling.\n\n"
+                "Then, in a ```json``` fence, give the call that would redo the original "
+                'task with your function: {"reference_call": {"function": "<name>", '
+                '"args": {<keyword arguments>}}}. Do not include the expected output; '
+                "it is taken from the run that actually succeeded."
             )
         ),
     ]

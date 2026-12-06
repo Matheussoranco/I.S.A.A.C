@@ -160,6 +160,14 @@ class SkillCandidate:
     """Origin paradigm — 'ui' skills are Playwright macros."""
     tags: list[str] = field(default_factory=list)
     """Semantic tags for retrieval (e.g. ['ui', 'playwright', 'login'])."""
+    behavior_tests: list[dict[str, Any]] = field(default_factory=list)
+    """Behavior tests whose expected values come from outside the generated code.
+
+    Each case is ``{"function"?, "args", "expected" | "expected_stdout", "source"}``,
+    where ``source`` is ``observed_run``, ``user`` or ``curated``. Only these
+    tests can make a skill stable; a doctest or ``_selftest`` in the skill's own
+    source is self-reported evidence (T05, #78).
+    """
 
 
 @dataclass
