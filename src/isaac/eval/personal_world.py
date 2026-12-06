@@ -52,6 +52,13 @@ _LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost", ""}
 def _is_loopback(host: Any) -> bool:
     if host is None:
         return True
+    if isinstance(host, (bytes, bytearray)):
+        # httpx/anyio resolve hosts as bytes (b"localhost"); anything that is
+        # not plain ASCII cannot be a loopback name and stays blocked.
+        try:
+            host = bytes(host).decode("ascii")
+        except UnicodeDecodeError:
+            return False
     if not isinstance(host, str):
         return False
     cleaned = host.strip().lower().strip("[]")
