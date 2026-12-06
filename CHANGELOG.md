@@ -41,6 +41,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `isaac[voice]` and `isaac[all]` now depend on `webrtcvad-wheels` instead of `webrtcvad` so they
+  install on Windows without a C++ compiler (and skip it on Windows ARM64 where `audio_io.py`
+  falls back to the energy gate) (`#97`).
 - Web search retries when it gets no results, and no longer reports an empty answer as a success.
 - `isaac doctor` and other install hints no longer name `isaac` on PyPI, which is a different
   project.
