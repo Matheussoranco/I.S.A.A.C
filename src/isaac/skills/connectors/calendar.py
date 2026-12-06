@@ -11,11 +11,10 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, ClassVar
 
+from isaac.config.settings import get_settings
 from isaac.skills.connectors.base import BaseConnector
 
 logger = logging.getLogger(__name__)
-
-_DEFAULT_ICS = Path.home() / ".isaac" / "calendar.ics"
 
 
 class CalendarConnector(BaseConnector):
@@ -33,7 +32,7 @@ class CalendarConnector(BaseConnector):
         action : str
             ``"read"`` — list upcoming events, ``"add"`` — create a new event.
         ics_path : str | None
-            Path to the .ics file (default ``~/.isaac/calendar.ics``).
+            Path to the .ics file (default ``calendar.ics`` in the ISAAC data directory).
         summary : str
             Event summary / title (for ``add``).
         start : str
@@ -44,7 +43,7 @@ class CalendarConnector(BaseConnector):
             Optional event description (for ``add``).
         """
         action: str = kwargs.get("action", "read")
-        ics_path = Path(kwargs.get("ics_path", "") or str(_DEFAULT_ICS))
+        ics_path = Path(kwargs.get("ics_path") or get_settings().isaac_home / "calendar.ics")
 
         try:
             if action == "read":

@@ -11,6 +11,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- The agent can use tools from external MCP servers. List them in `~/.isaac/mcp.json`. Each call
+  needs approval.
 - Baseline audit of every advertised capability (`docs/evidence/T00/EVIDENCE.md`).
 - A sandbox test that runs code in the real Docker image. It skips when Docker or the
   image is missing.
@@ -25,6 +27,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   `SETUP.md`, `CONTRIBUTING.md`, `.github/PULL_REQUEST_TEMPLATE.md`, and
   `.github/workflows/ci.yml` with v1.6.4 code, T00 findings, and a single `main`-based
   branch workflow (`#74`).
+- Web search sends each query to DuckDuckGo and other public search engines, not only DuckDuckGo.
 - Memory no longer downloads its 83 MB search model without asking. To get similarity search and
   keep episodes between sessions, run `isaac doctor --download-memory-model`. If you already have
   the model, nothing changes.
@@ -38,14 +41,18 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- Saving and searching facts no longer fail when the embedding model cannot be downloaded.
-- `isaac kanban` works and shows the same tasks as the agent. It crashed on every action since it
-  was added in 1.6.3. Its options changed: see `isaac kanban --help`.
+- Web search retries when it gets no results, and no longer reports an empty answer as a success.
+- `isaac doctor` and other install hints no longer name `isaac` on PyPI, which is a different
+  project.
+- The REPL history and the local calendar file follow `ISAAC_HOME` and the active profile.
 - The sandbox image works when built from a Windows clone. If an existing
   checkout has CRLF endings in the sandbox entrypoints, rebuild the image from a
   fresh checkout of this revision.
 - Fresh installs got `opentelemetry-api` 1.46.0, which made the web UI, desktop app and API proxy
   fail on every request. Earlier versions are used until that is fixed.
+- `isaac kanban` works and shows the same tasks as the agent. It crashed on every action since it
+  was added in 1.6.3. Its options changed: see `isaac kanban --help`.
+- Saving and searching facts no longer fail when the embedding model cannot be downloaded.
 - Stop the model request when an agent run times out or is cancelled. It kept running, and later
   requests to a local model had to wait for it.
 - Docker Compose uses the provider and model set in `.env`. To use another Ollama server there, set

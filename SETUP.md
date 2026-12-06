@@ -70,6 +70,18 @@ entry. Named profiles use their own skills and memory paths even if the
 legacy paths are configured. Explicit external workspaces and an explicitly
 shared `ISAAC_KANBAN_DB` are outside this isolation.
 
+### External MCP servers
+
+Run `pip install -e ".[mcp]"`, then list the servers in `~/.isaac/mcp.json`:
+
+```json
+{"mcpServers": {"notes": {"command": "npx", "args": ["-y", "my-notes-server"]}}}
+```
+
+The agent gets their tools with names like `mcp_notes_search`. Their effects are
+unknown, so each call asks for approval. Only add servers you trust: ISAAC starts
+their programs on your machine, outside the sandbox.
+
 ### Automatic long-term memory maintenance
 
 Every 50 completed top-level AgentLoop or Orchestrator turns, I.S.A.A.C.

@@ -1,94 +1,105 @@
+"""MCP client: gives the agent the tools of the user's MCP servers.
+
+Servers are listed in ``mcp.json`` in the ISAAC data directory. A ``.mcp.json`` in the
+current directory is ignored, because it could start programs from a project the user
+only opened.
+"""
+
 from __future__ import annotations
 
+import asyncio
+import json
 import logging
-from contextlib import AsyncExitStack
-from dataclasses import dataclass, field
+import re
+import threading
+from concurrent.futures import Future
 from typing import Any
 
-from mcp import ClientSession, StdioServerParameters
-from mcp.client.sse import sse_client
-from mcp.client.stdio import stdio_client
+from isaac.config.settings import get_settings
+from isaac.tools.base import IsaacTool, ToolResult
 
 logger = logging.getLogger(__name__)
 
+_CONNECT_SECONDS = 60
 
-@dataclass
-class MCPServerConfig:
-    name: str
-    command: str
-    args: list[str] = field(default_factory=list)
-    env: dict[str, str] = field(default_factory=dict)
-    url: str | None = None  # For HTTP/SSE servers
+_lock = threading.Lock()
+_loop: asyncio.AbstractEventLoop | None = None
+_connected: dict[str, list[IsaacTool]] = {}
 
 
-class MCPClient:
-    """
-    Client for connecting to Model Context Protocol (MCP) servers.
-    Supports both stdio (local processes) and HTTP (SSE) transports.
-    """
+class MCPTool(IsaacTool):
+    """A tool on an MCP server. Its effects are unknown, so every call needs approval."""
 
-    def __init__(self, config: MCPServerConfig):
-        self.config = config
-        self._session: ClientSession | None = None
-        self._exit_stack: AsyncExitStack | None = None
+    risk_level = 4
 
-    async def connect(self) -> None:
-        """Connect to the MCP server using the configured transport."""
-        stack = AsyncExitStack()
-        try:
-            await stack.__aenter__()
-            if self.config.url:
-                read, write = await stack.enter_async_context(sse_client(self.config.url))
-            else:
-                server_params = StdioServerParameters(
-                    command=self.config.command,
-                    args=self.config.args,
-                    env=self.config.env,
-                )
-                read, write = await stack.enter_async_context(stdio_client(server_params))
-            session = await stack.enter_async_context(ClientSession(read, write))
+    def __init__(self, server: str, session: Any, tool: Any) -> None:
+        self._session = session
+        self._remote_name = tool.name
+        # The prefix stops a server from replacing a built-in tool.
+        self.name = re.sub(r"[^a-zA-Z0-9_-]", "_", f"mcp_{server}_{tool.name}")[:64]
+        self.description = tool.description or ""
+        self.parameters = tool.inputSchema
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        """Call the tool on the event loop that owns the connection."""
+        assert _loop is not None
+        call = self._session.call_tool(self._remote_name, kwargs)
+        result = await asyncio.wrap_future(asyncio.run_coroutine_threadsafe(call, _loop))
+        text = "\n".join(getattr(item, "text", f"[{item.type}]") for item in result.content)
+        if result.isError:
+            return ToolResult(success=False, error=text)
+        return ToolResult(success=True, output=text)
+
+
+async def _serve(name: str, config: dict[str, Any], ready: Future[list[IsaacTool]]) -> None:
+    """Connect to a server and keep the connection open."""
+    try:
+        from mcp import ClientSession, StdioServerParameters
+        from mcp.client.sse import sse_client
+        from mcp.client.stdio import stdio_client
+
+        if "url" in config:
+            transport = sse_client(config["url"])
+        else:
+            transport = stdio_client(StdioServerParameters(**config))
+        async with transport as (read, write), ClientSession(read, write) as session:
             await session.initialize()
-            self._session = session
-            self._exit_stack = stack
+            listed = await session.list_tools()
+            ready.set_result([MCPTool(name, session, tool) for tool in listed.tools])
+            await asyncio.Event().wait()
+    except BaseException as exc:
+        if not ready.done():
+            ready.set_exception(exc)
+        raise
 
-            logger.info(f"Connected to MCP server: {self.config.name}")
-        except Exception as e:
-            await stack.aclose()
-            logger.error(f"Failed to connect to MCP server {self.config.name}: {e}")
-            raise
 
-    async def list_tools(self) -> list[dict[str, Any]]:
-        """Fetch the list of available tools from the MCP server."""
-        if not self._session:
-            raise RuntimeError("MCP client not connected. Call connect() first.")
+def load_mcp_tools() -> list[IsaacTool]:
+    """Return the tools of every configured server, connecting on first use."""
+    global _loop
+    path = get_settings().isaac_home / "mcp.json"
+    if not path.exists():
+        return []
+    try:
+        servers = json.loads(path.read_text(encoding="utf-8"))["mcpServers"]
+    except (OSError, ValueError, KeyError) as exc:
+        logger.error("Could not read %s: %r", path, exc)
+        return []
 
-        result = await self._session.list_tools()
-        # Map MCP tool format to a generic dict for Isaac integration
-        return [
-            {
-                "name": tool.name,
-                "description": tool.description,
-                "input_schema": tool.inputSchema,
-            }
-            for tool in result.tools
-        ]
-
-    async def call_tool(self, tool_name: str, arguments: dict[str, Any]) -> Any:
-        """Execute a tool on the MCP server."""
-        if not self._session:
-            raise RuntimeError("MCP client not connected. Call connect() first.")
-
-        try:
-            result = await self._session.call_tool(tool_name, arguments)
-            return result.content
-        except Exception as e:
-            logger.error(f"Error calling MCP tool {tool_name}: {e}")
-            raise
-
-    async def disconnect(self) -> None:
-        """Disconnect from the MCP server and clean up resources."""
-        if self._exit_stack:
-            await self._exit_stack.aclose()
-            self._exit_stack = None
-        self._session = None
-        logger.info(f"Disconnected from MCP server: {self.config.name}")
+    tools: list[IsaacTool] = []
+    with _lock:
+        if _loop is None:
+            _loop = asyncio.new_event_loop()
+            threading.Thread(target=_loop.run_forever, name="isaac-mcp", daemon=True).start()
+        for name, config in servers.items():
+            key = json.dumps([name, config], sort_keys=True)
+            if key not in _connected:
+                ready: Future[list[IsaacTool]] = Future()
+                task = asyncio.run_coroutine_threadsafe(_serve(name, config, ready), _loop)
+                try:
+                    _connected[key] = ready.result(_CONNECT_SECONDS)
+                except Exception as exc:
+                    task.cancel()
+                    logger.error("MCP server %r is unavailable until restart: %r", name, exc)
+                    _connected[key] = []
+            tools += _connected[key]
+    return tools
