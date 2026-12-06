@@ -1,6 +1,6 @@
 """Discord Gateway — bidirectional operator interface via discord.py (optional dep).
 
-Install with ``pip install isaac[gateway-discord]``.
+Install with ``pip install discord.py``.
 
 Environment
 -----------
@@ -92,7 +92,7 @@ class DiscordGateway(Gateway):
         except ImportError as exc:
             raise RuntimeError(
                 "discord.py is not installed. Install it with "
-                "'pip install isaac[gateway-discord]' to use the discord gateway."
+                "'pip install discord.py' to use the discord gateway."
             ) from exc
 
         intents = discord.Intents.default()
