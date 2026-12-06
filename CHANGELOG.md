@@ -67,6 +67,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Local speech-to-text (`transcribe()`, `STTManager`) and `speak(engine="auto")` no longer fall
+  back silently to OpenAI when an OpenAI credential is stored; cloud audio requires explicit
+  opt-in (`provider="openai"`, `engine="openai"`, or `cloud_priority=["openai"]`) (`#127`).
 - The personal-suite offline network guard no longer blocks the local model. httpx resolves
   hosts as bytes (`b"localhost"`), which the guard treated as external, so no real-model suite
   run could reach Ollama (#77).
