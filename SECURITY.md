@@ -27,7 +27,9 @@ You will receive an acknowledgement within **48 hours** and a full response with
 
 ## Security Architecture
 
-I.S.A.A.C. is designed with multiple defence-in-depth layers. Understanding the security model helps contributors assess risk correctly:
+I.S.A.A.C. is designed with multiple defence-in-depth layers. Understanding the security model helps contributors assess risk correctly.
+
+The full threat model (assets, attackers, trust boundaries, and every known threat linked to its test or tracking issue) is in [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md). The decisions behind the controls are in [`docs/adr/`](docs/adr/).
 
 ### Execution Isolation
 - All user-generated code runs in **ephemeral Docker containers** with:

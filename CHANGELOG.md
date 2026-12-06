@@ -20,6 +20,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   28 dev / 42 test across files, email, calendar, web, code, scheduling, and multi-step)
   with SHA-256 frozen manifest, `FakePersonalWorld` + `SimulatedApprover` +
   `OfflineNetworkGuard`, deterministic final-state checkers, and 3-repetition runner (`#76`).
+- `CONTEXT.md` (domain glossary), six ADRs under `docs/adr/` and a threat model in
+  `docs/THREAT_MODEL.md` with assets, attackers, trust boundaries and 30 threats. Each threat links
+  to the test that covers it or the issue that owns the gap, and `tests/test_threat_model.py`
+  fails when a link breaks (`#75`).
 
 ### Changed
 
@@ -45,6 +49,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   private 0700 parent, so the container's `nobody` user can read `/input`. The mount gets a
   private SELinux label (`Z`) when SELinux is enforcing. The container itself is unchanged:
   it still runs as `nobody`, read-only, with no network.
+- `isaac[voice]` and `isaac[all]` now depend on `webrtcvad-wheels` instead of `webrtcvad` so they
+  install on Windows without a C++ compiler (and skip it on Windows ARM64 where `audio_io.py`
+  falls back to the energy gate) (`#97`).
 - Web search retries when it gets no results, and no longer reports an empty answer as a success.
 - `isaac doctor` and other install hints no longer name `isaac` on PyPI, which is a different
   project.
