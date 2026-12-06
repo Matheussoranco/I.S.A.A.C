@@ -1,1 +1,1 @@
-"""MCP (Model Context Protocol) server — exposes I.S.A.A.C. as a Claude tool provider."""
+"""MCP (Model Context Protocol): serves ISAAC's tools, and uses those of other servers."""
