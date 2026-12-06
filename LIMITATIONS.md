@@ -34,6 +34,6 @@ The packaged desktop build targets 64-bit Windows 10 and Windows 11 and needs Mi
 
 ## Known baseline defects (v1.6.4 audit)
 
-The T00 baseline audit (#73) confirmed the following defect on `main` @ `v1.6.4` that remains open (resolved on `main` since the audit: Windows sandbox image CRLF `#94` in `#112`; `isaac kanban` CLI crash `#95` in `#111`; MCP client wiring `#96` in `#120`; `isaac doctor` install hints `#98` and `ISAAC_HOME` leaks `#106` in `#117`; missing-model UX `#99` and default model `#100` in `#109`; test suite side effects `#101` in `#119`; silent embedding download `#102` in `#121`; timed-out model cancellation `#107` in `#114`; web search `#110` in `#118`):
+The T00 baseline audit (#73) confirmed the following defect on `main` @ `v1.6.4` that remains open (resolved on `main` since the audit: Windows sandbox image CRLF `#94` in `#112`; `isaac kanban` CLI crash `#95` in `#111`; MCP client wiring `#96` in `#120`; Windows `isaac[voice]`/`isaac[all]` `webrtcvad` wheel build `#97`; `isaac doctor` install hints `#98` and `ISAAC_HOME` leaks `#106` in `#117`; missing-model UX `#99` and default model `#100` in `#109`; test suite side effects `#101` in `#119`; silent embedding download `#102` in `#121`; README checkpointer claim `#103` in `#108`; timed-out model cancellation `#107` in `#114`; web search `#110` in `#118`):
 
-- **Voice extra & STT on Windows (#97, #104):** `isaac[voice]` fails to build `webrtcvad` without a C++ compiler on Windows, and fresh-install `faster-whisper` / `av` versions fail during `isaac transcribe`.
+- **Local STT PyAV compatibility (#104):** fresh-install `faster-whisper` / `av` versions fail during `isaac transcribe`.
