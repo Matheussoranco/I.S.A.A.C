@@ -78,7 +78,7 @@ The User's yes to one specific **Tool call** with its exact arguments. It is use
 _Avoid_: consent, permission, confirmation, authorization
 
 **Unattended approval**:
-An **Approval** the User gives when creating a **Cron task**, covering only that task's stored steps.
+An **Approval** the User gives when creating a **Cron task**, covering only that task's stored steps. It expires and runs out after a set number of runs; editing the stored steps voids it.
 
 **Capability token**:
 A scoped, expiring, use-limited grant to call one **Tool** or **Connector**. The approval check consumes it at execution time.

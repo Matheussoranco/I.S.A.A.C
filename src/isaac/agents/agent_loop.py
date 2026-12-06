@@ -57,6 +57,7 @@ from isaac.agents.tool_repair import (
 from isaac.agents.trace import TraceStore
 from isaac.agents.validation import validate_args
 from isaac.memory.manager import MemoryManager
+from isaac.security.approval import Verifier, decide
 from isaac.security.redact import redact_secrets
 from isaac.tools.base import IsaacTool
 
@@ -153,6 +154,10 @@ class ToolCallRecord:
     success: bool
     duration_ms: float
     call_id: str = field(default_factory=lambda: uuid.uuid4().hex[:8])
+    #: Effect class of the call (``read``/``reversible``/``irreversible``); empty if not run.
+    effect: str = ""
+    #: SHA-256 of the exact tool name and arguments that ran (see ``ActionRequest``).
+    approval_digest: str = ""
 
 
 @dataclass
@@ -549,7 +554,9 @@ class AgentLoop:
         max_tool_calls: int = _DEFAULT_MAX_TOOL_CALLS,
         no_progress_limit: int = _NO_PROGRESS_STREAK_LIMIT,
         repeat_call_limit: int = _REPEAT_CALL_LIMIT,
+        verifier: Verifier | None = None,
     ) -> None:
+        self._verifier = verifier
         self._task_validator = task_validator
         self._structured_output_model = structured_output_model
         self._stream_callback = stream_callback
@@ -639,11 +646,11 @@ class AgentLoop:
 
     @staticmethod
     def _consume_capability(name: str) -> bool:
-        """Consume an operator-issued capability for *name*, if one exists."""
+        """Spend a scoped, use-limited, expiring operator grant for *name*, if one exists."""
         try:
             from isaac.security.capabilities import get_token_store
 
-            return get_token_store().consume_matching(name, "execute") is not None
+            return get_token_store().consume_operator_grant(name, "execute")
         except Exception:
             logger.exception("Capability store failed while authorizing '%s'", name)
             return False
@@ -690,21 +697,30 @@ class AgentLoop:
                 (time.monotonic() - start) * 1000,
             )
 
-        # A pre-issued operator token is itself a scoped approval.  Otherwise
-        # the normal risk policy decides whether a live human must approve.
-        authorized = self._consume_capability(name)
-        effective_risk = tool.effective_risk_level(**args)
-        approval_required = tool.approval_required(**args)
-        needs_approval = (
-            (approval_required or effective_risk > self.max_risk)
-            and not self.auto_approve
-            and not authorized
+        # The effect policy (isaac.security.approval, ADR 0004) decides whether a
+        # live human must approve.  Irreversible effects are never waived by
+        # auto_approve.  A scoped, use-limited, expiring operator token may stand in
+        # for that approval, and is spent only when an approval is actually needed.
+        decision = decide(
+            tool,
+            args,
+            max_risk=self.max_risk,
+            auto_approve=self.auto_approve,
+            verifier=self._verifier,
         )
+        request = decision.request
+        # From here on only copies of the frozen request are used: the human sees
+        # one, the tool runs on another, so what was approved is what runs.
+        args = request.args_copy()
+        effective_risk = request.risk
+        authorized = decision.needs_approval and self._consume_capability(name)
+        needs_approval = decision.needs_approval and not authorized
         authorization_actor = "operator_token" if authorized else ""
         if needs_approval and self._approval_callback is not None:
             callback = self._approval_callback
+            shown = request.args_copy()
             try:
-                approved = bool(await boundary.acall(lambda: callback(name, args, effective_risk)))
+                approved = bool(await boundary.acall(lambda: callback(name, shown, effective_risk)))
                 boundary.check()
             except _RunStopped:
                 raise
@@ -730,9 +746,10 @@ class AgentLoop:
                 name,
                 args,
                 (
-                    f"BLOCKED: tool '{name}' is risk level {effective_risk} and requires human "
-                    "approval; it was not executed. Continue without it or report that approval "
-                    "is needed."
+                    f"BLOCKED: this '{name}' call is {decision.effect.value} "
+                    f"(risk {effective_risk}) and requires human approval "
+                    f"({decision.reason}); it was not executed. Continue without it or "
+                    "report that approval is needed."
                 ),
                 False,
                 (time.monotonic() - start) * 1000,
@@ -791,6 +808,8 @@ class AgentLoop:
             output,
             result.success,
             (time.monotonic() - start) * 1000,
+            effect=decision.effect.value,
+            approval_digest=request.digest,
         )
 
     def _compact_messages(self, messages: list[Any]) -> None:
@@ -1399,6 +1418,7 @@ def build_default_agent[T: BaseModel](
     structured_output_model: type[T] | None = None,
     stream_callback: StreamCallback | None = None,
     max_tool_calls: int = _DEFAULT_MAX_TOOL_CALLS,
+    verifier: Verifier | None = None,
 ) -> AgentLoop:
     """Construct an :class:`AgentLoop` wired with all registered built-in tools.
 
@@ -1459,6 +1479,7 @@ def build_default_agent[T: BaseModel](
         structured_output_model=structured_output_model,
         stream_callback=stream_callback,
         max_tool_calls=max_tool_calls,
+        verifier=verifier,
     )
 
 

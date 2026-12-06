@@ -171,9 +171,13 @@ class TestCronExecutionSafety:
         run.assert_not_called()
 
     def test_approved_task_still_cannot_override_critical_rule(self, tmp_path: Path) -> None:
-        from isaac.background.cron_engine import CronTask, _execute_task
+        from isaac.background.cron_engine import (
+            CronTask,
+            _execute_task,
+            grant_unattended_approval,
+        )
 
-        task = CronTask(name="Unsafe", command="rm -rf /", approved=True)
+        task = grant_unattended_approval(CronTask(name="Unsafe", command="rm -rf /"))
         with (
             patch("isaac.background.cron_engine._isaac_home", return_value=tmp_path),
             patch("isaac.skills.connectors.registry.run_connector") as run,
@@ -185,14 +189,19 @@ class TestCronExecutionSafety:
     def test_approved_pre_run_script_is_reviewed_before_host_execution(
         self, tmp_path: Path
     ) -> None:
-        from isaac.background.cron_engine import CronTask, _execute_task
+        from isaac.background.cron_engine import (
+            CronTask,
+            _execute_task,
+            grant_unattended_approval,
+        )
 
-        task = CronTask(
-            name="Unsafe hook",
-            command="summarise",
-            pre_run_script="rm -rf /",
-            no_agent=True,
-            approved=True,
+        task = grant_unattended_approval(
+            CronTask(
+                name="Unsafe hook",
+                command="summarise",
+                pre_run_script="rm -rf /",
+                no_agent=True,
+            )
         )
         with (
             patch("isaac.background.cron_engine._isaac_home", return_value=tmp_path),

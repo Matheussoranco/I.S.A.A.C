@@ -11,11 +11,13 @@ from typing import Any
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from isaac.agents.agent_loop import AgentLoop
+from isaac.security.approval import Effect
 from isaac.tools.base import IsaacTool, ToolResult
 
 
 class SearchTool(IsaacTool):
     name = "web_search"
+    effect = Effect.READ
     description = "Search the web."
     risk_level = 1
     parameters = {

@@ -24,6 +24,7 @@ from typing import Any
 
 from PIL import ImageGrab
 
+from isaac.security.approval import Effect
 from isaac.tools.base import IsaacTool, ToolResult
 
 logger = logging.getLogger(__name__)
@@ -312,6 +313,7 @@ class ComputerViewTool(_DesktopVisualMixin, IsaacTool):
     """Capture the real desktop without sending it to a model provider."""
 
     name = "computer_view"
+    effect = Effect.READ
     description = (
         "Capture the user's real desktop and report its screenshot path, dimensions, and "
         "cursor position. The image stays on this computer and is shown in the local UI. "
@@ -351,6 +353,7 @@ class ComputerDescribeTool(_DesktopVisualMixin, IsaacTool):
     """Capture and interpret the desktop with the configured vision model."""
 
     name = "computer_describe"
+    effect = Effect.READ
     description = (
         "Capture the user's real desktop and ask the configured vision model a question "
         "about it. This may send the screenshot to the selected model provider, so it "
@@ -393,6 +396,7 @@ class ComputerControlTool(_DesktopVisualMixin, IsaacTool):
     """Perform one bounded mouse or keyboard action on the real desktop."""
 
     name = "computer_control"
+    effect = Effect.IRREVERSIBLE
     description = (
         "Control the user's real mouse and keyboard with one bounded action, then capture "
         "the resulting desktop. Every call requires human approval. The PyAutoGUI failsafe "

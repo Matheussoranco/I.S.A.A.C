@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
+from isaac.security.approval import Effect
 from isaac.tools.base import IsaacTool, ToolResult
 
 logger = logging.getLogger(__name__)
@@ -18,6 +19,7 @@ logger = logging.getLogger(__name__)
 
 class BrowserTool(IsaacTool):
     name = "browser"
+    effect = Effect.IRREVERSIBLE
     description = (
         "Real-time web browser automation. Use these tools to navigate URLs, "
         "click elements, type text, extract content, and capture screenshots."
@@ -25,6 +27,14 @@ class BrowserTool(IsaacTool):
     risk_level = 3
     requires_approval = False
     sandbox_required = False
+
+    #: Actions that only observe the page. Anything else (``click``, ``type`` and any action
+    #: added later) can submit a form, send, publish or delete, so it is irreversible (#123).
+    _READ_ACTIONS = frozenset({"navigate", "extract", "screenshot", "pdf"})
+
+    def classify_effect(self, **kwargs: Any) -> Effect:
+        action = str(kwargs.get("action", "")).strip().lower()
+        return Effect.READ if action in self._READ_ACTIONS else Effect.IRREVERSIBLE
 
     parameters = {
         "type": "object",

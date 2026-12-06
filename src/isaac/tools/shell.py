@@ -8,6 +8,7 @@ import shlex
 from pathlib import Path
 from typing import Any
 
+from isaac.security.approval import Effect
 from isaac.security.path_policy import is_sensitive_path
 from isaac.tools.base import IsaacTool, ToolResult
 
@@ -85,6 +86,7 @@ class ShellTool(IsaacTool):
     """Execute a shell command on the host machine (constitution-gated)."""
 
     name = "shell"
+    effect = Effect.READ
     description = (
         "Run a bounded read-only command within allowed roots. Supports echo, pwd, "
         "whoami, hostname, date, uname, ls/dir [path], cat/head/tail/wc file, "

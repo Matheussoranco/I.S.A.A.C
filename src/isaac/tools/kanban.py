@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from isaac.background.kanban import KanbanError, get_board
+from isaac.security.approval import Effect
 from isaac.tools.base import IsaacTool, ToolResult
 
 
@@ -54,6 +55,7 @@ class KanbanShowTool(IsaacTool):
     """Show the board (or one task) to the agent."""
 
     name = "kanban_show"
+    effect = Effect.READ
     description = (
         "Show the shared kanban board: columns (backlog/ready/running/review/"
         "complete/blocked), counts, and task details. Pass a task_id for one "
@@ -96,6 +98,7 @@ class KanbanCreateTool(IsaacTool):
     """Create a new card on the board."""
 
     name = "kanban_create"
+    effect = Effect.REVERSIBLE
     description = (
         "Create a kanban task. title required; optional description, priority "
         "(1=highest, default 5), assignee (profile name), and depends_on "
@@ -145,6 +148,7 @@ class KanbanCompleteTool(IsaacTool):
     """Mark a task complete."""
 
     name = "kanban_complete"
+    effect = Effect.REVERSIBLE
     description = (
         "Complete a kanban task (defaults to the task this agent was "
         "dispatched for via ISAAC_KANBAN_TASK). Optionally include a result "
@@ -174,6 +178,7 @@ class KanbanBlockTool(IsaacTool):
     """Mark a task blocked."""
 
     name = "kanban_block"
+    effect = Effect.REVERSIBLE
     description = (
         "Mark a kanban task as blocked because you cannot proceed (missing "
         "info, needs approval, external failure). Give a clear reason so a "
@@ -206,6 +211,7 @@ class KanbanHeartbeatTool(IsaacTool):
     """Refresh the running claim's heartbeat."""
 
     name = "kanban_heartbeat"
+    effect = Effect.REVERSIBLE
     description = (
         "Refresh the heartbeat on a running kanban task (defaults to the "
         "dispatched task). Call every few minutes while working; claims with "
@@ -236,6 +242,7 @@ class KanbanCommentTool(IsaacTool):
     """Attach a comment to a task."""
 
     name = "kanban_comment"
+    effect = Effect.REVERSIBLE
     description = (
         "Add a comment to a kanban task (progress note, question, or context "
         "for the next agent). Defaults to the dispatched task."
@@ -267,6 +274,7 @@ class KanbanLinkTool(IsaacTool):
     """Declare a dependency between tasks."""
 
     name = "kanban_link"
+    effect = Effect.REVERSIBLE
     description = (
         "Declare that task_id depends on another task (depends_on) — it will "
         "not become ready until the dependency completes. Cycles are rejected."
