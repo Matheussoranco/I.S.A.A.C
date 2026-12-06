@@ -8,7 +8,7 @@
 | ----------------- | --------- | ---------------------------------------------- |
 | Python            | ≥ 3.12    | 3.12 or 3.13                                  |
 | Docker            | ≥ 24.0    | For sandboxed code execution                   |
-| Ollama            | ≥ 0.3     | Local LLM — the **default** provider (`ollama pull qwen3.6`) |
+| Ollama            | ≥ 0.3     | Local LLM — the **default** provider (`ollama pull nemotron-3-nano:4b`) |
 | Microphone + speakers | any   | Only needed for the voice REPL                 |
 
 ## 1. Clone & Install
@@ -31,6 +31,16 @@ pip install -e ".[voice]"      # whisper + piper + sounddevice + webrtcvad
 pip install -e ".[multimodal]" # vision + voice combined
 pip install -e ".[browser,calendar]" # connectors
 ```
+
+### Memory search model
+
+Run this once to let memory find similar text and keep episodes between sessions:
+
+```bash
+isaac doctor --download-memory-model   # 83 MB
+```
+
+Without it, memory search only finds exact words.
 
 ## 2. Configuration
 
@@ -97,7 +107,7 @@ non-secret settings there, using the same nesting as the CLI’s dotted keys:
 ```yaml
 llm:
   llm_provider: ollama
-  model_name: qwen3.6
+  model_name: nemotron-3-nano:4b
 ```
 
 Keep tokens, API keys, and passwords in the environment or in the ignored
@@ -142,25 +152,27 @@ cp .env.example .env
 ### Required for local-first (default)
 
 The default install talks to **Ollama** on `http://localhost:11434` using the
-model **`qwen3.6`** — no API key of any kind. The only thing you need to do is
+model **`nemotron-3-nano:4b`** — no API key of any kind. The only thing you need to do is
 pull the model:
 
 ```bash
-ollama pull qwen3.6            # text (the default)
+ollama pull nemotron-3-nano:4b # text (the default)
 ollama pull llava:7b           # vision (optional)
 ```
 
 | Variable                    | Default                  | Purpose |
 | --------------------------- | ------------------------ | ------- |
 | `ISAAC_LLM_PROVIDER`        | `ollama`                 | `ollama` / `llamacpp` / `openai_compat` / `openai` / `anthropic` |
-| `ISAAC_MODEL_NAME`          | `qwen3.6`                | Default model tag |
+| `ISAAC_MODEL_NAME`          | `nemotron-3-nano:4b`     | Default model tag |
 | `ISAAC_OLLAMA_BASE_URL`     | `http://localhost:11434` | Ollama daemon URL |
-| `ISAAC_OLLAMA_LIGHT_MODEL`  | `qwen3.6`                | Simple / moderate tasks |
-| `ISAAC_OLLAMA_HEAVY_MODEL`  | `qwen3.6`                | Complex / reasoning tasks |
+| `ISAAC_OLLAMA_LIGHT_MODEL`  | `nemotron-3-nano:4b`     | Simple / moderate tasks |
+| `ISAAC_OLLAMA_HEAVY_MODEL`  | `nemotron-3-nano:4b`     | Complex / reasoning tasks |
+| `ISAAC_OLLAMA_NUM_CTX`      | `32768`                  | Context window in tokens; `0` leaves it to Ollama |
+| `ISAAC_OLLAMA_NUM_PREDICT`  | `8192`                   | Most tokens per response; `0` removes the limit |
 | `ISAAC_OLLAMA_PREFLIGHT`    | `true`                   | Check daemon + model before the first call |
 
 If the daemon is down or the model was never pulled, I.S.A.A.C. stops with an
-error that names the exact command to run (`ollama serve`, `ollama pull qwen3.6`)
+error that names the exact command to run (`ollama serve`, `ollama pull nemotron-3-nano:4b`)
 instead of failing cryptically — and it never silently redirects the request to
 a paid cloud API. Run `isaac doctor` to see the same diagnosis up front.
 
@@ -243,11 +255,11 @@ docker build -t isaac-ui-sandbox:latest -f sandbox_image_ui/Dockerfile sandbox_i
 
 ```bash
 ollama serve             # in one terminal
-ollama pull qwen3.6      # the default model — once
+ollama pull nemotron-3-nano:4b      # the default model — once
 ```
 
 Verify with `isaac doctor`; it reports `fail` (with the exact fix) if the daemon
-is unreachable or `qwen3.6` has not been pulled.
+is unreachable or `nemotron-3-nano:4b` has not been pulled.
 
 ## 5. Run I.S.A.A.C.
 

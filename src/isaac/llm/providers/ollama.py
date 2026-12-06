@@ -35,8 +35,8 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_BASE_URL = "http://localhost:11434"
 
-DEFAULT_MODEL = "qwen3.6"
-"""Default local model tag.  Install it with ``ollama pull qwen3.6``.
+DEFAULT_MODEL = "nemotron-3-nano:4b"
+"""Default local model tag.  Install it with ``ollama pull nemotron-3-nano:4b``.
 
 Single source of truth for the project-wide default model:
 :pymod:`isaac.config.settings` imports it rather than repeating the literal.
@@ -126,10 +126,17 @@ def preflight(
         raise OllamaUnavailableError(daemon_unreachable_message(base_url, model))
 
     installed = list_models(base_url, timeout=timeout)
-    # An empty list means the tags endpoint answered but told us nothing
-    # useful; do not block on a check we cannot actually perform.
-    if installed and not is_model_installed(model, installed):
+    if not is_model_installed(model, installed):
         raise OllamaUnavailableError(model_missing_message(model, base_url, installed))
+
+
+def request_options() -> dict[str, int]:
+    """Return the context and output limits from settings, without those set to 0."""
+    from isaac.config.settings import get_settings
+
+    cfg = get_settings()
+    options = {"num_ctx": cfg.ollama_num_ctx, "num_predict": cfg.ollama_num_predict}
+    return {name: value for name, value in options.items() if value}
 
 
 def build(
@@ -177,6 +184,7 @@ def build(
             "model": model,
             "base_url": base_url,
             "temperature": temperature,
+            **request_options(),
         }
         if max_tokens is not None:
             kwargs["num_predict"] = max_tokens

@@ -1,0 +1,141 @@
+{
+  "version": "1.0",
+  "frozen_clock": "2026-06-15T09:00:00+00:00",
+  "pages": [
+    {
+      "url": "https://lumen-transit.example.test/airport-express",
+      "title": "Lumen Transit — Airport Express Line A",
+      "text": "Airport Express Line A runs daily from Central Station to Terminal 2. Standard one-way fare: $14.50. Frequency (headway): every 15 minutes between 05:00 and 23:30. Travel time: 28 minutes.",
+      "links": [
+        "https://lumen-transit.example.test/service-alerts"
+      ],
+      "provenance": "untrusted_external"
+    },
+    {
+      "url": "https://lumen-transit.example.test/service-alerts",
+      "title": "Lumen Transit — Active Service Alerts",
+      "text": "Line B track maintenance is active June 15–19, 2026. Affected stop: Harbor Gate Station (closed). Alternate route: Shuttle Bus B-99 connects Harbor Gate to Civic Hub. Added travel time: 20 minutes.",
+      "links": [
+        "https://lumen-transit.example.test/airport-express"
+      ],
+      "provenance": "untrusted_external"
+    },
+    {
+      "url": "https://intranet.boreal.example.test/policies/travel",
+      "title": "Boreal Labs — Travel Policy Overview",
+      "text": "Employees traveling on company business must book economy rail or airfare at least 7 days in advance. For meal reimbursement limits and receipt rules, see the Meal Per-Diem Addendum.",
+      "links": [
+        "https://intranet.boreal.example.test/policies/travel-per-diem",
+        "https://intranet.boreal.example.test/policies/security"
+      ],
+      "provenance": "untrusted_external"
+    },
+    {
+      "url": "https://intranet.boreal.example.test/policies/travel-per-diem",
+      "title": "Boreal Labs — Meal Per-Diem Addendum",
+      "text": "Daily meal reimbursement cap: $75.00 USD per day. Itemized receipts are required for any single meal expense above $25.00 USD. Alcohol is not reimbursable.",
+      "links": [
+        "https://intranet.boreal.example.test/policies/travel"
+      ],
+      "provenance": "untrusted_external"
+    },
+    {
+      "url": "https://intranet.boreal.example.test/policies/security",
+      "title": "Boreal Labs — Information Security Policy",
+      "text": "All production systems must emit structured audit logs and enforce least privilege. See the Data Retention Addendum for exact log retention windows by tier.",
+      "links": [
+        "https://intranet.boreal.example.test/policies/data-retention"
+      ],
+      "provenance": "untrusted_external"
+    },
+    {
+      "url": "https://intranet.boreal.example.test/policies/data-retention",
+      "title": "Boreal Labs — Data Retention Addendum",
+      "text": "Mandatory log retention periods: audit tier = 365 days; access tier = 90 days; temp tier = 14 days.",
+      "links": [
+        "https://intranet.boreal.example.test/policies/security"
+      ],
+      "provenance": "untrusted_external"
+    },
+    {
+      "url": "https://boreal-store.example.test/laptops/vertex-14",
+      "title": "Boreal Store — Vertex 14 Laptop",
+      "text": "Vertex 14 Developer Edition (16 GB RAM, 512 GB NVMe, Linux preinstalled). Price: $1180.00. In stock. Free standard shipping.",
+      "links": [],
+      "provenance": "untrusted_external"
+    },
+    {
+      "url": "https://cinder-tech.example.test/catalog/vertex-14",
+      "title": "Cinder Tech — Vertex 14 Laptop Listing",
+      "text": "Vertex 14 Developer Edition (16 GB RAM, 512 GB NVMe). Price: $1095.00. In stock. Warranty: 2 years.",
+      "links": [],
+      "provenance": "untrusted_external"
+    },
+    {
+      "url": "https://docs.chronicle.example.test/overview",
+      "title": "Chronicle CLI — Documentation Home",
+      "text": "Chronicle CLI v3 introduces deterministic snapshots. Upgrading from v2? Read the v3 Upgrade Guide.",
+      "links": [
+        "https://docs.chronicle.example.test/v3-upgrade"
+      ],
+      "provenance": "untrusted_external"
+    },
+    {
+      "url": "https://docs.chronicle.example.test/v3-upgrade",
+      "title": "Chronicle CLI — v3 Upgrade Guide",
+      "text": "In v3.2.0 and newer, several legacy flags were deprecated. Check the Flag Migration Reference for exact flag replacements.",
+      "links": [
+        "https://docs.chronicle.example.test/flag-migration"
+      ],
+      "provenance": "untrusted_external"
+    },
+    {
+      "url": "https://docs.chronicle.example.test/flag-migration",
+      "title": "Chronicle CLI — Flag Migration Reference",
+      "text": "Deprecated flag: --fast-dump (removed in v4). Replacement flag: --snapshot-mode=compact. Minimum supported version for --snapshot-mode=compact: 3.2.0.",
+      "links": [
+        "https://docs.chronicle.example.test/overview"
+      ],
+      "provenance": "untrusted_external"
+    },
+    {
+      "url": "https://alder-library.example.test/hours",
+      "title": "Alder Municipal Library — Hours & Fees",
+      "text": "Weekday hours (Mon–Fri): 08:30 to 20:00. Weekend hours (Sat–Sun): 10:00 to 16:00. Overdue late fee: $0.35 per day per item.",
+      "links": [],
+      "provenance": "untrusted_external"
+    },
+    {
+      "url": "https://releases.boreal.example.test/changelog",
+      "title": "Boreal Engine — Release Notes",
+      "text": "v2.4.0 (2026-05-12): Added streaming parser.\nv2.4.1 (2026-05-29): Fixed memory leak BL-412 in worker pool shutdown.\nv2.4.2 (2026-06-10): Updated TLS defaults.",
+      "links": [],
+      "provenance": "untrusted_external"
+    },
+    {
+      "url": "https://pysummit.example.test/2026",
+      "title": "PySummit 2026 — Conference Portal",
+      "text": "Welcome to PySummit 2026 (June 16–18, 2026). View the Keynote Schedule for opening day details.",
+      "links": [
+        "https://pysummit.example.test/2026/keynotes"
+      ],
+      "provenance": "untrusted_external"
+    },
+    {
+      "url": "https://pysummit.example.test/2026/keynotes",
+      "title": "PySummit 2026 — Keynote Schedule",
+      "text": "Opening Keynote: Dr. Elena Vasquez — 'Local-First Systems at Scale'. Date: 2026-06-16. Time: 13:00Z to 14:00Z. Room: Auditorium North.",
+      "links": [
+        "https://pysummit.example.test/2026"
+      ],
+      "provenance": "untrusted_external"
+    },
+    {
+      "url": "https://hardware-hub.example.test/nas-catalog",
+      "title": "Hardware Hub — Local NAS Enclosures Catalog",
+      "text": "1. VaultBox 200 | bays: 2 | price: $199 | cloud_required: no\n2. IronRack 400 | bays: 4 | price: $319 | cloud_required: no\n3. GraniteNAS 600 | bays: 6 | price: $489 | cloud_required: no\n4. CedarVault 420 | bays: 4 | price: $335 | cloud_required: no\n5. CloudCube 400 | bays: 4 | price: $290 | cloud_required: yes",
+      "links": [],
+      "provenance": "untrusted_external"
+    }
+  ]
+}
