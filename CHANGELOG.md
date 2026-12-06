@@ -67,6 +67,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Extras that include `faster-whisper` (`audio`, `voice`, `multimodal`, `all`) now constrain
+  `av>=11,<19` so fresh installs do not resolve PyAV 19, which removed `metadata_errors` and
+  broke local `isaac transcribe` (`#104`).
 - Local speech-to-text (`transcribe()`, `STTManager`) and `speak(engine="auto")` no longer fall
   back silently to OpenAI when an OpenAI credential is stored; cloud audio requires explicit
   opt-in (`provider="openai"`, `engine="openai"`, or `cloud_priority=["openai"]`) (`#127`).
