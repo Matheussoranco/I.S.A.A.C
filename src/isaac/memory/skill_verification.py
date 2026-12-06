@@ -5,7 +5,6 @@ import json
 import logging
 import subprocess
 import sys
-import tempfile
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -294,13 +293,15 @@ class SkillVerifier:
     def _execute(self, code: str, example: dict | None) -> VerificationOutcome:
         """Run the harness against *code* in Docker (or an explicit dev fallback)."""
         harness = _HARNESS.replace("{marker}", _RESULT_MARKER)
-        with tempfile.TemporaryDirectory(prefix="isaac-skillverify-") as tmp:
-            root = Path(tmp)
+        from isaac.sandbox.mounts import make_container_readable, staged_input
+
+        with staged_input(prefix="isaac-skillverify-") as root:
             (root / "skill_under_test.py").write_text(code, encoding="utf-8")
             # The hardened image's entrypoint executes /input/task.py. Keeping
             # that contract avoids bypassing its startup boundary.
             harness_path = root / "task.py"
             harness_path.write_text(harness, encoding="utf-8")
+            make_container_readable(root)
             try:
                 if self.require_sandbox:
                     stdout, stderr, returncode = self._execute_in_docker(root, example)
@@ -384,6 +385,7 @@ class SkillVerifier:
         """Execute the prepared verification harness in the hardened container."""
         from isaac.config.settings import get_settings
         from isaac.sandbox.manager import SandboxManager
+        from isaac.sandbox.mounts import input_mount_mode
         from isaac.sandbox.security import default_policy
 
         manager = SandboxManager(get_settings().sandbox.image, default_policy())
@@ -393,7 +395,7 @@ class SkillVerifier:
         try:
             container = manager.create_container(
                 command=command,
-                volumes={str(root): {"bind": "/input", "mode": "ro"}},
+                volumes={str(root): {"bind": "/input", "mode": input_mount_mode("ro")}},
                 environment=environment,
             )
             manager.start(container)
