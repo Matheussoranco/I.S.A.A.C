@@ -107,6 +107,105 @@ if isinstance(_example, dict):
 else:
     _add("example", "skipped", "no example args in input_schema")
 
+
+# Behavior tests: expected values supplied from outside the skill's source.
+def _norm(value):
+    try:
+        return json.loads(json.dumps(value))
+    except (TypeError, ValueError):
+        return repr(value)
+
+
+def _matches_stdout(expected, printed, result):
+    expected = str(expected).strip()
+    if printed.strip() == expected:
+        return True
+    if result is None:
+        return False
+    if str(result).strip() == expected or repr(result).strip() == expected:
+        return True
+    try:
+        import ast as _ast
+        return _norm(_ast.literal_eval(expected)) == _norm(result)
+    except Exception:
+        return False
+
+
+_tests_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "behavior_tests.json")
+_tests = []
+if os.path.exists(_tests_path):
+    with open(_tests_path, encoding="utf-8") as _fh:
+        _tests = json.load(_fh)
+if not _tests:
+    _add("behavior_test", "skipped", "no independent behavior tests supplied")
+else:
+    import contextlib, io, tempfile
+
+    def _safe_name(name):
+        parts = str(name).replace("\\\\", "/").split("/")
+        return (
+            bool(name)
+            and not os.path.isabs(str(name))
+            and ":" not in str(name)
+            and all(p not in ("", ".", "..") for p in parts)
+        )
+
+    def _run_case(_i, _case):
+        _fn_name = _case.get("function")
+        _target = dict(_public).get(_fn_name) if _fn_name else (_public[0][1] if _public else None)
+        if _target is None:
+            return "case %d: no callable %r" % (_i, _fn_name)
+        _names = list((_case.get("files") or {}).keys()) + list(
+            (_case.get("expected_files") or {}).keys()
+        ) + list(_case.get("absent_files") or [])
+        if any(not _safe_name(n) for n in _names):
+            return "case %d: fixture path outside the test directory" % _i
+        _home = os.getcwd()
+        _work = tempfile.mkdtemp(prefix="isaac-behavior-")
+        try:
+            for _name, _text in (_case.get("files") or {}).items():
+                _path = os.path.join(_work, _name)
+                os.makedirs(os.path.dirname(_path), exist_ok=True)
+                with open(_path, "w", encoding="utf-8") as _fh:
+                    _fh.write(str(_text))
+            os.chdir(_work)
+            _buf = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(_buf):
+                    _got = _invoke(_target, dict(_case.get("args") or {}))
+            except Exception as exc:
+                return "case %d: raised %r" % (_i, exc)
+            finally:
+                os.chdir(_home)
+            if "expected" in _case and _norm(_got) != _norm(_case["expected"]):
+                return "case %d: expected %r, got %r" % (_i, _case["expected"], _got)
+            if "expected_stdout" in _case and not _matches_stdout(
+                _case["expected_stdout"], _buf.getvalue(), _got
+            ):
+                return "case %d: expected output %r, got %r (printed %r)" % (
+                    _i, _case["expected_stdout"], _got, _buf.getvalue()[:100]
+                )
+            for _name, _text in (_case.get("expected_files") or {}).items():
+                _path = os.path.join(_work, _name)
+                if not os.path.isfile(_path):
+                    return "case %d: expected file %r missing" % (_i, _name)
+                with open(_path, encoding="utf-8") as _fh:
+                    if _fh.read() != str(_text):
+                        return "case %d: file %r has the wrong content" % (_i, _name)
+            for _name in _case.get("absent_files") or []:
+                if os.path.exists(os.path.join(_work, _name)):
+                    return "case %d: file %r should not exist" % (_i, _name)
+            return None
+        finally:
+            import shutil
+            shutil.rmtree(_work, ignore_errors=True)
+
+    _failures = [f for f in (_run_case(i, c) for i, c in enumerate(_tests)) if f]
+    if _failures:
+        _add("behavior_test", "failed", "; ".join(_failures))
+    else:
+        _add("behavior_test", "passed", "%d independent cases" % len(_tests))
+
 print("{marker}" + json.dumps(_RESULT))
 """
 
@@ -137,8 +236,9 @@ class VerificationOutcome:
     checks: list[Check] = field(default_factory=list)
     callables: list[str] = field(default_factory=list)
     duration_ms: float = 0.0
-    #: Strongest evidence obtained: "behaviour" (a doctest/selftest/example ran
-    #: and passed), "import" (it merely loaded), or "static" (UI skills).
+    #: Strongest evidence obtained: "behaviour" (independent behavior tests
+    #: passed), "self_test" (only the skill's own doctest/selftest/example
+    #: passed), "import" (it merely loaded), or "static" (UI skills).
     evidence: str = "none"
 
     def to_dict(self) -> dict[str, Any]:
@@ -156,8 +256,14 @@ class VerificationOutcome:
 class SkillVerifier:
     """Re-execute a generated skill and decide whether it may be promoted."""
 
-    #: Checks that constitute behavioural (not merely structural) evidence.
-    BEHAVIOURAL = ("doctest", "selftest", "example")
+    #: Checks whose expected values come from outside the generated code.
+    #: Only these can make a skill stable (T05, #78).
+    INDEPENDENT = ("behavior_test",)
+    #: Checks the generated code wrote for itself. They still reject a skill
+    #: when they fail, but passing them proves only self-consistency.
+    SELF_REPORTED = ("doctest", "selftest", "example")
+    #: Kept for callers that predate T05; same as SELF_REPORTED + INDEPENDENT.
+    BEHAVIOURAL = SELF_REPORTED + INDEPENDENT
 
     def __init__(
         self,
@@ -262,7 +368,8 @@ class SkillVerifier:
         # 3. Dynamic: run it -------------------------------------------------
         try:
             example = _example_args(candidate)
-            run = self._execute(code, example)
+            tests = _behavior_tests(candidate)
+            run = self._execute(code, example, tests)
         except Exception as exc:
             checks.append(Check("execution", "failed", str(exc)[:400]))
             return done(False, f"verification execution failed: {exc}", checks)
@@ -275,28 +382,38 @@ class SkillVerifier:
                 callables=run.callables or defined,
             )
 
-        behavioural = [c for c in run.checks if c.name in self.BEHAVIOURAL and c.status == "passed"]
-        evidence = "behaviour" if behavioural else "import"
-        reason = (
-            "executed; " + ", ".join(f"{c.name} passed" for c in behavioural)
-            if behavioural
-            else "behavioral validation required: no doctest, _selftest, or example executed"
-        )
+        passed = {c.name for c in run.checks if c.status == "passed"}
+        independent = [n for n in self.INDEPENDENT if n in passed]
+        self_reported = [n for n in self.SELF_REPORTED if n in passed]
+        if independent:
+            evidence = "behaviour"
+            reason = "executed; " + ", ".join(f"{n} passed" for n in independent)
+        else:
+            evidence = "self_test" if self_reported else "import"
+            reason = (
+                "independent behavioral validation required: no behavior test with an "
+                "expected value from outside the generated code"
+                + (f" ({', '.join(self_reported)} are self-reported)" if self_reported else "")
+            )
         return done(
-            bool(behavioural), reason, checks, evidence=evidence, callables=run.callables or defined
+            bool(independent), reason, checks, evidence=evidence, callables=run.callables or defined
         )
 
     # ------------------------------------------------------------------
     # Subprocess execution
     # ------------------------------------------------------------------
 
-    def _execute(self, code: str, example: dict | None) -> VerificationOutcome:
+    def _execute(
+        self, code: str, example: dict | None, tests: list[dict[str, Any]] | None = None
+    ) -> VerificationOutcome:
         """Run the harness against *code* in Docker (or an explicit dev fallback)."""
         harness = _HARNESS.replace("{marker}", _RESULT_MARKER)
         from isaac.sandbox.mounts import make_container_readable, staged_input
 
         with staged_input(prefix="isaac-skillverify-") as root:
             (root / "skill_under_test.py").write_text(code, encoding="utf-8")
+            if tests:
+                (root / "behavior_tests.json").write_text(json.dumps(tests), encoding="utf-8")
             # The hardened image's entrypoint executes /input/task.py. Keeping
             # that contract avoids bypassing its startup boundary.
             harness_path = root / "task.py"
@@ -344,7 +461,7 @@ class SkillVerifier:
             )
 
         raw_checks = payload.get("checks")
-        expected = {"import", "doctest", "selftest", "example"}
+        expected = {"import", "doctest", "selftest", "example", "behavior_test"}
         if (
             not isinstance(raw_checks, list)
             or len(raw_checks) != len(expected)
@@ -450,6 +567,30 @@ def _example_args(candidate: Any) -> dict | None:
     except (TypeError, ValueError):
         return None
     return payload
+
+
+def _behavior_tests(candidate: Any) -> list[dict[str, Any]]:
+    """Return the candidate's well-formed, JSON-serialisable behavior tests.
+
+    A case needs ``args`` (a dict) and at least one expectation: ``expected``
+    (return value), ``expected_stdout``, or ``expected_files`` / ``absent_files``
+    (final state of a scratch directory seeded from ``files``). Malformed cases
+    are dropped here, so they can never count as evidence.
+    """
+    expectations = ("expected", "expected_stdout", "expected_files", "absent_files")
+    raw = getattr(candidate, "behavior_tests", None) or []
+    cases: list[dict[str, Any]] = []
+    for case in raw if isinstance(raw, list) else []:
+        if not isinstance(case, dict) or not isinstance(case.get("args", {}), dict):
+            continue
+        if not any(key in case for key in expectations):
+            continue
+        try:
+            json.dumps(case)
+        except (TypeError, ValueError):
+            continue
+        cases.append(dict(case))
+    return cases
 
 
 def _docker_available() -> bool:

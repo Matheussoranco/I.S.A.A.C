@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from unittest.mock import patch
 
-from isaac.core.state import PlanStep, SkillCandidate, make_initial_state
+from isaac.core.state import ExecutionResult, PlanStep, SkillCandidate, make_initial_state
 from isaac.nodes.skill_abstraction import skill_abstraction_node
 from tests.conftest import MockLLM
 
@@ -34,6 +34,9 @@ class TestSkillAbstractionNode:
             success_count=1,
         )
         state["plan"] = [PlanStep(id="s1", description="done", status="done")]
+        # The concrete run that succeeded printed 4: that, not the model, is
+        # the expected value of the independent behavior test (T05).
+        state["execution_logs"] = [ExecutionResult(stdout="4\n", exit_code=0)]
 
         mock = MockLLM(
             "```python\n"
@@ -43,6 +46,9 @@ class TestSkillAbstractionNode:
             "    2\n"
             '    """\n'
             "    return a + b\n"
+            "```\n"
+            "```json\n"
+            '{"reference_call": {"function": "add", "args": {"a": 2, "b": 2}}}\n'
             "```"
         )
         with (
@@ -62,6 +68,7 @@ class TestSkillAbstractionNode:
         # Verify index updated
         index = json.loads((tmp_path / "_index.json").read_text())
         assert "add_two" in index["skills"]
+        assert index["skills"]["add_two"]["status"] == "stable"
 
     def test_broken_generalisation_is_not_committed(self, tmp_path: Path) -> None:
         """The 1.5.0 gate: if the LLM's generalisation does not run, nothing

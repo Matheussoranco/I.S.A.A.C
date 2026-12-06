@@ -20,6 +20,16 @@ does not parse, does not define a callable, or blows up on import is
 **rejected** — its source is never written to the library — and the rejection
 is recorded under ``rejected`` in the manifest so promote/reject counts are
 reportable via :meth:`SkillLibrary.promotion_stats`.
+
+Stable vs candidate (T05, #78)
+------------------------------
+Every stored skill has a ``status``. Only ``stable`` skills are returned by
+:meth:`~SkillLibrary.list_names`, :meth:`~SkillLibrary.search` and
+:meth:`~SkillLibrary.get_code`, so cron, specialists, MCP and memory recall
+never reuse anything else. A skill is stable only when it passed behavior tests
+whose expected values came from outside its own source (see
+:mod:`isaac.memory.skill_verification`). Skills committed with the gate off, UI
+macros, and every skill from a manifest older than 0.3.0 are ``candidate``.
 """
 
 from __future__ import annotations
@@ -44,6 +54,22 @@ logger = logging.getLogger(__name__)
 
 #: How many rejection records to keep in the manifest.
 MAX_REJECTION_LOG = 200
+#: Manifest version that introduced ``status`` (T05).
+MANIFEST_VERSION = "0.3.0"
+STABLE = "stable"
+CANDIDATE = "candidate"
+
+
+def _has_independent_evidence(meta: dict[str, Any]) -> bool:
+    """True when the stored verification shows a passed independent behavior test."""
+    verification = meta.get("verification")
+    checks = verification.get("checks", []) if isinstance(verification, dict) else []
+    return meta.get("verification_evidence") == "behaviour" and any(
+        isinstance(c, dict) and c.get("name") == "behavior_test" and c.get("status") == "passed"
+        for c in checks
+    )
+
+
 _library_lock = RLock()
 _committing: set[Path] = set()
 
@@ -125,6 +151,10 @@ class SkillLibrary:
         with _library_lock:
             self._index: dict[str, dict[str, Any]] = self._load_index()
             self._rejected: list[dict[str, Any]] = self._load_rejections()
+            if self._index_path.exists() and self._raw_manifest().get("version") != (
+                MANIFEST_VERSION
+            ):
+                self._reclassify_legacy()
         self._collection: Any | None = None
         self._chroma_client: Any | None = None
 
@@ -198,13 +228,44 @@ class SkillLibrary:
     def _load_index(self) -> dict[str, dict[str, Any]]:
         return self._raw_manifest().get("skills", {})
 
+    def _reclassify_legacy(self) -> None:
+        """Give every pre-0.3.0 skill a status; nothing old is stable by default.
+
+        Before T05 a doctest or ``_selftest`` written by the generator counted
+        as behavioral evidence, and import-only skills were promoted too. None
+        of that is independent of the generated code, so such skills become
+        candidates: kept on disk, but not retrieved for reuse.
+        """
+        changed = 0
+        for meta in self._index.values():
+            if "status" in meta:
+                continue
+            if _has_independent_evidence(meta):
+                meta["status"] = STABLE
+            else:
+                meta["status"] = CANDIDATE
+                meta["reclassified_from"] = str(meta.get("verification_evidence", "unverified"))
+                meta["reclassified_reason"] = (
+                    "T05: promotion needs a behavior test independent of the generated code; "
+                    "the recorded evidence was self-reported or structural"
+                )
+                meta["verified"] = False
+                changed += 1
+        self._save_index()
+        if changed:
+            logger.warning(
+                "Skill library %s: %d legacy skill(s) reclassified as candidates (T05).",
+                self._dir,
+                changed,
+            )
+
     def _load_rejections(self) -> list[dict[str, Any]]:
         rejected = self._raw_manifest().get("rejected", [])
         return list(rejected) if isinstance(rejected, list) else []
 
     def _save_index(self) -> None:
         payload = {
-            "version": "0.2.0",
+            "version": MANIFEST_VERSION,
             "skills": self._index,
             "rejected": self._rejected[-MAX_REJECTION_LOG:],
         }
@@ -273,8 +334,10 @@ class SkillLibrary:
         py_path = self._dir / f"{name}.py"
         _atomic_write(py_path, candidate.code)
 
+        status = STABLE if outcome.evidence == "behaviour" else CANDIDATE
         meta = {
             "name": name,
+            "status": status,
             "input_schema": candidate.input_schema,
             "output_schema": candidate.output_schema,
             "task_context": candidate.task_context,
@@ -282,7 +345,8 @@ class SkillLibrary:
             "skill_type": getattr(candidate, "skill_type", "code"),
             "tags": list(getattr(candidate, "tags", [])),
             "file": str(py_path.name),
-            "verified": outcome.evidence == "behaviour",
+            "verified": status == STABLE,
+            "behavior_tests": list(getattr(candidate, "behavior_tests", []) or []),
             "verification_evidence": outcome.evidence,
             "verification_reason": outcome.reason,
             "verification": outcome.verification,
@@ -341,7 +405,7 @@ class SkillLibrary:
 
         evidence = str(getattr(result, "evidence", "none"))
         behavioral = any(
-            getattr(check, "name", "") in {"selftest", "doctest", "example"}
+            getattr(check, "name", "") == "behavior_test"
             and getattr(check, "status", "") == "passed"
             for check in getattr(result, "checks", [])
         )
@@ -351,7 +415,8 @@ class SkillLibrary:
         reason = str(getattr(result, "reason", ""))
         if getattr(result, "verified", False) and not promoted:
             reason = (
-                "behavioral validation required: verifier supplied no executed behavioral check"
+                "independent behavioral validation required: verifier reported no passed "
+                "behavior_test"
             )
         return PromotionOutcome(
             skill_name=name,
@@ -386,14 +451,20 @@ class SkillLibrary:
             key = str(r.get("reason", "unknown")).split(";")[0].split(":")[0].strip() or "unknown"
             reasons[key] = reasons.get(key, 0) + 1
         evidence: dict[str, int] = {}
+        status: dict[str, int] = {}
         for meta in self._index.values():
             key = str(meta.get("verification_evidence", "unverified"))
             evidence[key] = evidence.get(key, 0) + 1
-        promoted = len(self._index)
+            st = str(meta.get("status", CANDIDATE))
+            status[st] = status.get(st, 0) + 1
+        # "promoted" means promoted to stable; candidates are stored, not promoted.
+        promoted = status.get(STABLE, 0)
         rejected = len(self._rejected)
-        total = promoted + rejected
+        total = len(self._index) + rejected
         return {
             "promoted": promoted,
+            "candidates": status.get(CANDIDATE, 0),
+            "status_breakdown": status,
             "rejected": rejected,
             "considered": total,
             "promotion_rate": round(promoted / total, 4) if total else 0.0,
@@ -409,17 +480,27 @@ class SkillLibrary:
 
     # -- read ---------------------------------------------------------------
 
-    @_locked
-    def list_names(self) -> list[str]:
-        """Return all registered skill names."""
-        return list(self._index.keys())
+    def _usable(self, name: str, include_candidates: bool) -> bool:
+        meta = self._index.get(name)
+        if meta is None:
+            return False
+        return include_candidates or meta.get("status") == STABLE
 
     @_locked
-    def get_code(self, name: str) -> str | None:
-        """Return the Python source of a skill, or ``None``."""
-        entry = self._index.get(name)
-        if entry is None:
+    def list_names(self, *, include_candidates: bool = False) -> list[str]:
+        """Return stable skill names (or every stored name with *include_candidates*)."""
+        return [n for n in self._index if self._usable(n, include_candidates)]
+
+    @_locked
+    def get_code(self, name: str, *, include_candidates: bool = False) -> str | None:
+        """Return the Python source of a stable skill, or ``None``.
+
+        Candidates are only returned with *include_candidates*, for inspection;
+        nothing that executes skills should pass it.
+        """
+        if not self._usable(name, include_candidates):
             return None
+        entry = self._index[name]
         py_path = self._dir / entry["file"]
         if py_path.exists():
             return py_path.read_text(encoding="utf-8")
@@ -431,16 +512,19 @@ class SkillLibrary:
         return deepcopy(self._index.get(name))
 
     @_locked
-    def search(self, query: str, top_k: int = 5) -> list[str]:
-        """Search for skills relevant to *query*.
+    def search(self, query: str, top_k: int = 5, *, include_candidates: bool = False) -> list[str]:
+        """Search for stable skills relevant to *query*.
 
         Uses ChromaDB embedding similarity when available, falling back to
-        keyword matching otherwise.
+        keyword matching otherwise. Candidates are left out unless
+        *include_candidates* is set.
         """
         collection = self._ensure_collection()
         if collection is not None and collection.count() > 0:
-            return self._search_chromadb(collection, query, top_k)
-        return self._search_keyword(query, top_k)
+            hits = self._search_chromadb(collection, query, collection.count())
+        else:
+            hits = self._search_keyword(query, len(self._index))
+        return [n for n in hits if self._usable(n, include_candidates)][:top_k]
 
     def _search_chromadb(
         self,

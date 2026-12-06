@@ -64,6 +64,7 @@ class TestVerifierAccepts:
                 {"name": "doctest", "status": "skipped", "detail": ""},
                 {"name": "selftest", "status": "passed", "detail": ""},
                 {"name": "example", "status": "skipped", "detail": ""},
+                {"name": "behavior_test", "status": "passed", "detail": ""},
             ],
             "callables": ["ok"],
         }
@@ -83,7 +84,7 @@ class TestVerifierAccepts:
         assert outcome.evidence == "import"
         assert "add" in outcome.callables
 
-    def test_passing_doctest_counts_as_behavioural_evidence(self, verifier: SkillVerifier) -> None:
+    def test_passing_doctest_is_only_self_reported(self, verifier: SkillVerifier) -> None:
         code = '''
 def double(x):
     """Double a number.
@@ -94,14 +95,14 @@ def double(x):
     return x * 2
 '''
         outcome = verifier.verify(_candidate("doubler", code))
-        assert outcome.verified
-        assert outcome.evidence == "behaviour"
+        assert not outcome.verified
+        assert outcome.evidence == "self_test"
 
-    def test_passing_selftest_counts_as_behavioural_evidence(self, verifier: SkillVerifier) -> None:
+    def test_passing_selftest_is_only_self_reported(self, verifier: SkillVerifier) -> None:
         code = "def inc(x):\n    return x + 1\n\n\ndef _selftest():\n    assert inc(1) == 2\n"
         outcome = verifier.verify(_candidate("inc", code))
-        assert outcome.verified
-        assert outcome.evidence == "behaviour"
+        assert not outcome.verified
+        assert outcome.evidence == "self_test"
 
     def test_example_args_are_invoked(self, verifier: SkillVerifier) -> None:
         outcome = verifier.verify(
@@ -109,6 +110,20 @@ def double(x):
                 "scale",
                 "def scale(v, k):\n    return v * k\n",
                 input_schema={"example": {"v": 2, "k": 3}},
+            )
+        )
+        assert not outcome.verified
+        assert outcome.evidence == "self_test"
+        assert any(c.name == "example" and c.passed for c in outcome.checks)
+
+    def test_independent_behavior_test_is_behavioural_evidence(
+        self, verifier: SkillVerifier
+    ) -> None:
+        outcome = verifier.verify(
+            _candidate(
+                "scale",
+                "def scale(v, k):\n    return v * k\n",
+                behavior_tests=[{"args": {"v": 2, "k": 3}, "expected": 6, "source": "curated"}],
             )
         )
         assert outcome.verified
@@ -182,7 +197,13 @@ class TestLibraryGate:
 
     def test_rejection_is_recorded_and_counted(self, tmp_path: Path) -> None:
         lib = SkillLibrary(tmp_path)
-        lib.commit(_candidate("good", "def ok():\n    return 1\n", input_schema={"example": {}}))
+        lib.commit(
+            _candidate(
+                "good",
+                "def ok():\n    return 1\n",
+                behavior_tests=[{"args": {}, "expected": 1}],
+            )
+        )
         lib.commit(_candidate("bad", "def f(:\n    pass"))
 
         stats = lib.promotion_stats()
@@ -208,7 +229,11 @@ class TestLibraryGate:
     def test_promoted_metadata_records_the_evidence(self, tmp_path: Path) -> None:
         lib = SkillLibrary(tmp_path)
         lib.commit(
-            _candidate("inc", "def inc(x):\n    return x + 1\n", input_schema={"example": {"x": 1}})
+            _candidate(
+                "inc",
+                "def inc(x):\n    return x + 1\n",
+                behavior_tests=[{"args": {"x": 1}, "expected": 2}],
+            )
         )
 
         meta = lib.get_metadata("inc")

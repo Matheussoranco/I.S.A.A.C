@@ -22,11 +22,53 @@ logger = logging.getLogger(__name__)
 _CODE_FENCE_RE = re.compile(r"```(?:python)?\s*\n(.*?)```", re.DOTALL)
 
 
+_PYTHON_FENCE_RE = re.compile(r"```python\s*\n(.*?)```", re.DOTALL)
+
+
 def _extract_code(text: str) -> str:
-    match = _CODE_FENCE_RE.search(text)
+    match = _PYTHON_FENCE_RE.search(text) or _CODE_FENCE_RE.search(text)
     if match:
         return match.group(1).strip()
     return text.strip()
+
+
+_JSON_FENCE_RE = re.compile(r"```json\s*\n(.*?)```", re.DOTALL)
+
+
+def _observed_reference_test(content: str, state: IsaacState) -> list[dict[str, Any]]:
+    """Build the independent behavior test for a generalised code skill (T05).
+
+    The model only proposes *how to call* the skill to redo the original task
+    (``reference_call``). The expected value is the stdout of the sandbox run
+    that actually succeeded, never anything the model wrote, so the test is
+    independent of the generated code. No successful run, no test.
+    """
+    match = _JSON_FENCE_RE.search(content)
+    if not match:
+        return []
+    try:
+        payload = json.loads(match.group(1))
+    except (json.JSONDecodeError, TypeError):
+        return []
+    call = payload.get("reference_call") if isinstance(payload, dict) else None
+    if not isinstance(call, dict) or not isinstance(call.get("args", {}), dict):
+        return []
+    logs = state.get("execution_logs") or []
+    last = logs[-1] if logs else None
+    observed = str(getattr(last, "stdout", "") or "").strip()
+    if last is None or getattr(last, "exit_code", -1) != 0 or not observed:
+        return []
+    case: dict[str, Any] = {}
+    if call.get("function"):
+        case["function"] = str(call["function"])
+    case["args"] = dict(call.get("args") or {})
+    case["expected_stdout"] = observed
+    case["source"] = "observed_run"
+    try:
+        json.dumps(case)
+    except (TypeError, ValueError):
+        return []
+    return [case]
 
 
 def _has_pending_steps(plan: list[PlanStep]) -> bool:
@@ -187,11 +229,16 @@ def skill_abstraction_node(state: IsaacState) -> dict[str, Any]:
         generalised_code = _extract_code(content)
         candidate.code = generalised_code
         candidate.success_count += 1
+        candidate.behavior_tests = list(candidate.behavior_tests or []) + (
+            _observed_reference_test(content, state)
+        )
 
     # ── Promotion gate ───────────────────────────────────────────────────
     # Since 1.5.0 the library re-executes the generalised skill before
     # accepting it; a candidate that does not run is rejected and logged
-    # rather than written to disk unverified.
+    # rather than written to disk unverified. Since T05 (#78) only the
+    # observed-run behavior test can make it stable. UI macros cannot be
+    # replayed offline, so they are stored as candidates and never reused.
     outcome = skill_lib.commit(candidate, verify=False if candidate.skill_type == "ui" else None)
     if getattr(outcome, "promoted", True):
         logger.info(
