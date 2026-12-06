@@ -1960,7 +1960,9 @@ if TYPE_CHECKING or typer is not None:
                 rec = pm.get_record(sname)
                 uses = rec.total_invocations if rec else 0
                 ver = f" v{rec.current_version}" if rec else ""
-                typer.echo(f"  {sname:32s} success={rate:.0%} uses={uses}{ver}")
+                meta = pm.base_library.get_metadata(sname) or {}
+                status = meta.get("status", "candidate")
+                typer.echo(f"  {sname:32s} {status:9s} success={rate:.0%} uses={uses}{ver}")
             return
 
         if act == "stats":
@@ -1976,7 +1978,8 @@ if TYPE_CHECKING or typer is not None:
             if not name:
                 typer.echo("'show' needs a skill name.")
                 raise typer.Exit(2)
-            code = pm.base_library.get_code(name)
+            # Inspection shows candidates too; only stable skills are ever executed.
+            code = pm.base_library.get_code(name, include_candidates=True)
             if code is None:
                 typer.echo(f"No such skill: {name}")
                 raise typer.Exit(2)

@@ -1,0 +1,181 @@
+{
+  "ticket": "T05 #78",
+  "source": "evals/results/skill_gate.json",
+  "generated_at": "2026-12-06T13:40:36Z",
+  "environment": {
+    "verifier": "host (dev fallback, --host)",
+    "python": "3.12.16",
+    "platform": "Linux-7.3.6-300.fc45.x86_64-x86_64-with-glibc2.44"
+  },
+  "before": {
+    "promoted": 8,
+    "rejected": 2,
+    "considered": 10,
+    "promotion_rate": 0.8,
+    "evidence_breakdown": {
+      "import": 6,
+      "behaviour": 2
+    },
+    "top_rejection_reasons": [
+      [
+        "doctest",
+        2
+      ]
+    ]
+  },
+  "after": {
+    "promoted": 7,
+    "candidates": 0,
+    "status_breakdown": {
+      "stable": 7
+    },
+    "rejected": 3,
+    "considered": 10,
+    "promotion_rate": 0.7,
+    "evidence_breakdown": {
+      "behaviour": 7
+    },
+    "top_rejection_reasons": [
+      [
+        "doctest",
+        2
+      ],
+      [
+        "independent behavioral validation required",
+        1
+      ]
+    ]
+  },
+  "candidates": [
+    {
+      "name": "count_words",
+      "before": {
+        "promoted": false,
+        "evidence": "none"
+      },
+      "after": {
+        "status": "rejected",
+        "evidence": "none",
+        "reason": "doctest: 2 of 3 doctests failed; execution: harness did not confirm success"
+      },
+      "independent_tests": 2
+    },
+    {
+      "name": "sum_csv_column",
+      "before": {
+        "promoted": true,
+        "evidence": "import"
+      },
+      "after": {
+        "status": "stable",
+        "evidence": "behaviour",
+        "reason": "executed; behavior_test passed"
+      },
+      "independent_tests": 1
+    },
+    {
+      "name": "rotate_grid",
+      "before": {
+        "promoted": true,
+        "evidence": "import"
+      },
+      "after": {
+        "status": "stable",
+        "evidence": "behaviour",
+        "reason": "executed; behavior_test passed"
+      },
+      "independent_tests": 2
+    },
+    {
+      "name": "dedupe_lines",
+      "before": {
+        "promoted": true,
+        "evidence": "import"
+      },
+      "after": {
+        "status": "stable",
+        "evidence": "behaviour",
+        "reason": "executed; behavior_test passed"
+      },
+      "independent_tests": 1
+    },
+    {
+      "name": "fizzbuzz",
+      "before": {
+        "promoted": false,
+        "evidence": "none"
+      },
+      "after": {
+        "status": "rejected",
+        "evidence": "none",
+        "reason": "doctest: 2 of 2 doctests failed; execution: harness did not confirm success"
+      },
+      "independent_tests": 1
+    },
+    {
+      "name": "parse_iso_dates",
+      "before": {
+        "promoted": true,
+        "evidence": "behaviour"
+      },
+      "after": {
+        "status": "stable",
+        "evidence": "behaviour",
+        "reason": "executed; behavior_test passed"
+      },
+      "independent_tests": 2
+    },
+    {
+      "name": "flatten_json",
+      "before": {
+        "promoted": true,
+        "evidence": "behaviour"
+      },
+      "after": {
+        "status": "stable",
+        "evidence": "behaviour",
+        "reason": "executed; behavior_test passed"
+      },
+      "independent_tests": 1
+    },
+    {
+      "name": "top_n_frequent",
+      "before": {
+        "promoted": true,
+        "evidence": "import"
+      },
+      "after": {
+        "status": "stable",
+        "evidence": "behaviour",
+        "reason": "executed; behavior_test passed"
+      },
+      "independent_tests": 1
+    },
+    {
+      "name": "rename_by_extension",
+      "before": {
+        "promoted": true,
+        "evidence": "import"
+      },
+      "after": {
+        "status": "stable",
+        "evidence": "behaviour",
+        "reason": "executed; behavior_test passed"
+      },
+      "independent_tests": 1
+    },
+    {
+      "name": "http_status_check",
+      "before": {
+        "promoted": true,
+        "evidence": "import"
+      },
+      "after": {
+        "status": "rejected",
+        "evidence": "import",
+        "reason": "independent behavioral validation required: no behavior test with an expected value from outside the generated code"
+      },
+      "independent_tests": 0
+    }
+  ]
+}

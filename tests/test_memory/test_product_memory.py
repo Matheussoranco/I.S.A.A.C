@@ -310,22 +310,24 @@ def test_cycle_reentrancy_is_process_wide_and_releases_on_failure(maintenance):
 
 
 @pytest.mark.parametrize(
-    ("code", "schema", "verified"),
+    ("code", "schema", "evidence"),
     [
-        ("async def run():\n    raise RuntimeError('executed')", {"example": {}}, False),
-        ("async def run():\n    return 42", {"example": {}}, True),
-        ("def run(): return 1\nasync def _selftest():\n    assert run() == 2", {}, False),
-        ("def run(): return 1\nasync def _selftest():\n    assert run() == 1", {}, True),
-        ("def run():\n    raise RuntimeError('executed')", {"example": {}}, False),
-        ("def run(): return 1", {"example": {}, "function": "missing"}, False),
-        ("def run():\n    yield 1", {"example": {}}, False),
-        ("def _selftest(): pass", {}, False),
+        ("async def run():\n    raise RuntimeError('executed')", {"example": {}}, "none"),
+        ("async def run():\n    return 42", {"example": {}}, "self_test"),
+        ("def run(): return 1\nasync def _selftest():\n    assert run() == 2", {}, "none"),
+        ("def run(): return 1\nasync def _selftest():\n    assert run() == 1", {}, "self_test"),
+        ("def run():\n    raise RuntimeError('executed')", {"example": {}}, "none"),
+        ("def run(): return 1", {"example": {}, "function": "missing"}, "none"),
+        ("def run():\n    yield 1", {"example": {}}, "none"),
+        ("def _selftest(): pass", {}, "none"),
     ],
 )
-def test_verifier_executes_async_and_empty_examples(code, schema, verified):
+def test_verifier_executes_async_and_empty_examples(code, schema, evidence):
+    """Self-written checks run (async too) but never verify a skill on their own (T05)."""
     candidate = SkillCandidate(name="candidate", code=code, input_schema=schema)
     result = SkillVerifier(require_sandbox=False).verify(candidate)
-    assert result.verified is verified
+    assert result.verified is False
+    assert result.evidence == evidence
 
 
 @pytest.mark.parametrize(
@@ -402,7 +404,7 @@ def test_library_concurrent_instances_and_reentrant_verifier(tmp_path, monkeypat
             "outer",
             True,
             evidence="behaviour",
-            checks=[Check("selftest", "passed")],
+            checks=[Check("behavior_test", "passed")],
         )
 
     assert library.commit(candidate, verify=True, verifier=SimpleNamespace(verify=verify))

@@ -3,7 +3,7 @@
 I.S.A.A.C. is designed as a modular, local-first framework where capabilities are decoupled from the specific LLM driving the loop. For the full per-capability verification status (working, mock-tested, or currently broken), see `docs/evidence/T00/EVIDENCE.md` and [LIMITATIONS.md](../LIMITATIONS.md).
 
 ## 1. Multi-modal (Vision / Voice)
-- **Voice**: Speech-to-text via `faster-whisper` (`isaac transcribe`) and selectable TTS backends (`pyttsx3` offline, `edge-tts` remote service, OpenAI, ElevenLabs, Kokoro, Piper). Hands-free voice REPL code exists in `src/isaac/interfaces/voice_repl.py`. Note: `isaac[voice]` currently fails to build `webrtcvad` on Windows without a C++ compiler (#97), and fresh-install STT has a PyAV/faster-whisper compatibility issue (#104).
+- **Voice**: Speech-to-text via `faster-whisper` (`isaac transcribe`) and selectable TTS backends (`pyttsx3` offline, `edge-tts` remote service, OpenAI, ElevenLabs, Kokoro, Piper). Hands-free voice REPL code exists in `src/isaac/interfaces/voice_repl.py`. Note: fresh-install STT has a PyAV/faster-whisper compatibility issue (#104).
 - **Vision**: VLM integration via Ollama (e.g., `llava:7b`) and optional cloud providers (`isaac vision`), plus desktop screen capture tools (`computer_view`, `computer_describe`, `computer_control`) with human approval on vision disclosure and input actions.
 
 ## 2. Model Context Protocol (MCP)

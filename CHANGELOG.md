@@ -20,9 +20,27 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   28 dev / 42 test across files, email, calendar, web, code, scheduling, and multi-step)
   with SHA-256 frozen manifest, `FakePersonalWorld` + `SimulatedApprover` +
   `OfflineNetworkGuard`, deterministic final-state checkers, and 3-repetition runner (`#76`).
+- `CONTEXT.md` (domain glossary), six ADRs under `docs/adr/` and a threat model in
+  `docs/THREAT_MODEL.md` with assets, attackers, trust boundaries and 30 threats. Each threat links
+  to the test that covers it or the issue that owns the gap, and `tests/test_threat_model.py`
+  fails when a link breaks (`#75`).
+- Skill behavior tests (`SkillCandidate.behavior_tests`): cases with an expected return value,
+  printed output or final file state that come from outside the generated code. The skill
+  abstraction node builds one from the stdout of the run that succeeded (`#78`).
+- `evals/reclassify_skill_gate.py` and `evals/results/skill_gate_t05.json`: the 10 saved
+  generated skills re-verified under the new gate (`#78`).
 
 ### Changed
 
+- A skill is promoted to stable only when independent behavior tests pass. A doctest,
+  `_selftest()` or example call in the skill's own source is now `self_test` evidence: it
+  still rejects the skill when it fails, but it no longer promotes it (`#78`).
+- The skill library keeps a `status` per skill (`stable` or `candidate`). Search, listing and
+  `get_code` return only stable skills, so cron, specialists, MCP and memory recall never reuse
+  a candidate. Gate-disabled commits and UI macros are stored as candidates. Libraries written
+  before this change are migrated on first open: every existing skill becomes a candidate,
+  with the reason recorded in `_index.json` (`#78`).
+- `isaac skills list` shows each skill's status, and `isaac skills show` can display candidates.
 - Sync `PRODUCT_ROADMAP.md`, `docs/CAPABILITIES.md`, `LIMITATIONS.md`, `README.md`,
   `SETUP.md`, `CONTRIBUTING.md`, `.github/PULL_REQUEST_TEMPLATE.md`, and
   `.github/workflows/ci.yml` with v1.6.4 code, T00 findings, and a single `main`-based
@@ -44,6 +62,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - Local speech-to-text (`transcribe()`, `STTManager`) and `speak(engine="auto")` no longer fall
   back silently to OpenAI when an OpenAI credential is stored; cloud audio requires explicit
   opt-in (`provider="openai"`, `engine="openai"`, or `cloud_priority=["openai"]`) (`#127`).
+- The sandbox works on Linux hosts (#128). Code is now staged in a 0755 directory inside a
+  private 0700 parent, so the container's `nobody` user can read `/input`. The mount gets a
+  private SELinux label (`Z`) when SELinux is enforcing. The container itself is unchanged:
+  it still runs as `nobody`, read-only, with no network.
+- `isaac[voice]` and `isaac[all]` now depend on `webrtcvad-wheels` instead of `webrtcvad` so they
+  install on Windows without a C++ compiler (and skip it on Windows ARM64 where `audio_io.py`
+  falls back to the energy gate) (`#97`).
 - Web search retries when it gets no results, and no longer reports an empty answer as a success.
 - `isaac doctor` and other install hints no longer name `isaac` on PyPI, which is a different
   project.
