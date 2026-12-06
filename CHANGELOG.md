@@ -23,6 +23,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Web search sends each query to DuckDuckGo and other public search engines, not only DuckDuckGo.
 - Memory no longer downloads its 83 MB search model without asking. To get similarity search and
   keep episodes between sessions, run `isaac doctor --download-memory-model`. If you already have
   the model, nothing changes.
@@ -36,6 +37,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Web search retries when it gets no results, and no longer reports an empty answer as a success.
 - `isaac doctor` and other install hints no longer name `isaac` on PyPI, which is a different
   project.
 - The REPL history and the local calendar file follow `ISAAC_HOME` and the active profile.

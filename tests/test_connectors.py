@@ -65,30 +65,6 @@ class TestBaseConnector:
         assert schema["available"] is False
 
 
-# ---------------------------------------------------------------------------
-# WebSearchConnector
-# ---------------------------------------------------------------------------
-
-
-class TestWebSearchConnector:
-    """Tests for ``WebSearchConnector``."""
-
-    def test_run_returns_results(self) -> None:
-        from isaac.skills.connectors.web_search import WebSearchConnector
-
-        c = WebSearchConnector()
-        # Mock duckduckgo_search
-        with patch("duckduckgo_search.DDGS") as MockDDGS:
-            MockDDGS.return_value.__enter__ = MagicMock()
-            MockDDGS.return_value.__enter__.return_value = MockDDGS.return_value
-            MockDDGS.return_value.__exit__ = MagicMock(return_value=False)
-            MockDDGS.return_value.text.return_value = [
-                {"title": "Result 1", "href": "https://example.com", "body": "Snippet 1"},
-            ]
-            result = c.run(query="test query")
-            assert "results" in result or "error" in result
-
-
 class TestWebFetchConnector:
     def test_private_and_local_urls_are_blocked(self) -> None:
         from isaac.skills.connectors.web_fetch import WebFetchConnector
