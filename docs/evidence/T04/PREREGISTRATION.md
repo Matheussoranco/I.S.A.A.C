@@ -125,3 +125,26 @@ S6 "not met" is not read as "no effect" without it.
   79 runs) was seen. Nothing in the analysis or the systems was changed in response to it.
 - **If run 2 is also interrupted,** the same rule applies (restart from scratch). The progress
   file then preserves the partial run in full instead of only its console log.
+
+### D2: run 2 interrupted; Ollama's host-RAM prompt cache capped at 1 GiB
+
+- **What happened.** Run 2 started at 12:32 at `0014126` and was stopped by the host for low
+  memory at 14:18, after 121 of 252 runs (repetition 1 complete, repetition 2 at task 19).
+  Every finished run is kept in `docs/evidence/T04/run2_partial_killed.progress.jsonl`, with
+  its console log next to it. As the rule requires, it is reported as partial and not
+  analysed.
+- **Root cause.** The memory belonged to Ollama's own runner for the model under test
+  (`llama-server`, child of `ollama serve`). Ollama 0.40.21 leaves llama.cpp's host-RAM prompt
+  cache at its default cap of 8,192 MiB. The runner's anonymous RSS grew to about 5.5 GB on a
+  15 GiB host, although the weights sit entirely in VRAM. (After run 1 this process was wrongly
+  described as unrelated to the eval.)
+- **Change before run 3 (applied by the Engineering Lead).** Host setting
+  `LLAMA_ARG_CACHE_RAM=1024` in the systemd drop-in
+  `/etc/systemd/system/ollama.service.d/cache-ram.conf`, and Ollama restarted. Verified in the
+  Ollama log ("prompt cache is enabled, size limit: 1024 MiB") and on a dev-split check
+  (`smoke3`, 8 dev tasks; cache at 720 MiB of 1,024).
+- **Effect on the measurement.** The prompt cache stores KV state for reuse. It changes latency,
+  not the model's weights, sampling settings or prompts. Latency can matter through the 180 s
+  budget, which is why runs are not mixed across settings: run 3 starts from scratch, and every
+  analysed run uses the 1 GiB cap.
+- **Analysed run.** Run 3, at the commit that adds this section, in full (all 252 runs).
