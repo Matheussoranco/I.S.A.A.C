@@ -24,11 +24,13 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import sys
 import tempfile
 import time
 import urllib.request
 import uuid
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -50,6 +52,19 @@ def _ollama_details(model: str) -> dict[str, Any]:
             return dict(json.load(resp).get("details") or {})
     except Exception:
         return {}
+
+
+def _append_progress(path: Path, record: dict[str, Any]) -> None:
+    """Append one JSON line and flush it to disk before the next run starts.
+
+    Added after run 1 was killed by the host with results held only in memory
+    (deviation D1 in docs/evidence/T04/PREREGISTRATION.md). Recording only: the
+    analysis still reads the final ``.isaac.json`` and ``.react.json`` files.
+    """
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(record) + "\n")
+        fh.flush()
+        os.fsync(fh.fileno())
 
 
 def _run_both(args: argparse.Namespace) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -79,6 +94,20 @@ def _run_both(args: argparse.Namespace) -> tuple[dict[str, Any], dict[str, Any]]
     print(f"model={model} quantization={quantization} tasks={len(tasks)} reps={args.repetitions}")
 
     runners = {"isaac": personal_agent_runner(llm=llm), "react": react_baseline_runner(llm=llm)}
+    progress = Path(args.progress) if getattr(args, "progress", "") else None
+    if progress is not None:
+        progress.parent.mkdir(parents=True, exist_ok=True)
+        _append_progress(
+            progress,
+            {
+                "event": "start",
+                "split": args.split,
+                "repetitions": args.repetitions,
+                "tasks": [t.id for t in tasks],
+                "model": model,
+                "git_rev": _git_rev(),
+            },
+        )
     outcomes: dict[str, list[Any]] = {"isaac": [], "react": []}
     started = time.time()
     with tempfile.TemporaryDirectory(prefix="isaac-s5s6-", ignore_cleanup_errors=True) as tmp:
@@ -93,6 +122,11 @@ def _run_both(args: argparse.Namespace) -> tuple[dict[str, Any], dict[str, Any]]
                         rep=rep,
                     )
                     outcomes[system].append(o)
+                    if progress is not None:
+                        _append_progress(
+                            progress,
+                            {"system": system, "rep": rep, "task_index": i, "outcome": asdict(o)},
+                        )
                     print(
                         f"  r{rep} {i:>2}/{len(tasks)} {task.id:22s} {system:5s} {o.status:7s} "
                         f"{o.stopped_reason:16s} {o.duration_ms / 1000:6.1f}s",
@@ -190,9 +224,10 @@ def main() -> int:
         isaac = json.loads(stem.with_suffix(".isaac.json").read_text(encoding="utf-8"))
         react = json.loads(stem.with_suffix(".react.json").read_text(encoding="utf-8"))
     else:
-        isaac, react = _run_both(args)
         name = args.stem or f"s5_s6_{args.split}_{time.strftime('%Y%m%d')}"
         stem = Path(args.out_dir) / name
+        args.progress = str(stem.with_suffix(".progress.jsonl"))
+        isaac, react = _run_both(args)
         stem.parent.mkdir(parents=True, exist_ok=True)
         for system, payload in (("isaac", isaac), ("react", react)):
             stem.with_suffix(f".{system}.json").write_text(

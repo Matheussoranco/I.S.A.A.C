@@ -101,3 +101,27 @@ With n = 42 tasks and a paired-difference SD of about 0.4, typical for binary-is
 rates, the minimum detectable effect is about 2.8 × 0.4 / √42 ≈ 17 points. S6's +10-point
 target may therefore be **underpowered** at n = 42. The report gives the observed power, and an
 S6 "not met" is not read as "no effect" without it.
+
+## Deviations (appended after the pre-registration; the rules above are unchanged)
+
+### D1: run 1 interrupted, and per-run saving added to the harness
+
+- **What happened.** Run 1 started at 11:04 local time on 2026-12-06 at `14dbff9`. At 12:13 the
+  host ran critically low on RAM (about 620 MiB free of 15 GiB, mostly other processes on the
+  machine), and Claude Code stopped the background process. It had completed 79 of 252 runs,
+  all in repetition 1, up to task 40 of 42, with 0 `NOT_RUN`. `evals/run_s5_s6.py` held
+  results in memory until the end, so only the console log survives:
+  `docs/evidence/T04/run1_partial_killed.log`.
+- **Rule applied.** "If the run dies from infrastructure failure … the whole run is restarted
+  from scratch." Run 1 is reported as partial and is **not** analysed. Run 2 starts from task
+  1, repetition 1.
+- **Change before run 2 (approved by the Engineering Lead).** `evals/run_s5_s6.py` now appends
+  each finished run to `<stem>.progress.jsonl` and fsyncs it before the next run starts. The
+  first line is a header with the task list and the git revision. This is **recording only**:
+  no prompt, model, budget, approval rule, task, checker or statistic changed, and the analysis
+  still reads the final `.isaac.json` and `.react.json`. Test:
+  `tests/test_eval/test_run_s5_s6_progress.py`.
+- **Looked at before the change.** The run-1 console log (per-run PASS/FAIL and stop reason for
+  79 runs) was seen. Nothing in the analysis or the systems was changed in response to it.
+- **If run 2 is also interrupted,** the same rule applies (restart from scratch). The progress
+  file then preserves the partial run in full instead of only its console log.
