@@ -438,14 +438,15 @@ def _run_script(script: str, timeout: int) -> str:
 
     from isaac.security.egress import managed_subprocess_egress
 
-    with managed_subprocess_egress(["sh", "-c", script], surface="subprocess") as (
-        _cmd,
+    base_cmd = ["cmd", "/c", script] if os.name == "nt" else ["sh", "-c", script]
+    with managed_subprocess_egress(base_cmd, surface="subprocess") as (
+        cmd,
         env,
         _mode,
     ):
         proc = subprocess.run(
-            script,
-            shell=True,
+            cmd,
+            shell=False,
             capture_output=True,
             text=True,
             timeout=timeout,
@@ -785,6 +786,9 @@ def start_cron_daemon(poll_seconds: int = 30) -> None:
     Uses an atomically-created PID file to prevent multiple daemons.
     """
     global _daemon_thread
+    from isaac.security.egress import activate_runtime_egress_guard
+
+    activate_runtime_egress_guard()
 
     if _daemon_thread is not None and _daemon_thread.is_alive():
         logger.warning("Cron daemon thread is already running.")
@@ -811,6 +815,9 @@ def start_cron_daemon(poll_seconds: int = 30) -> None:
 def run_cron_daemon(poll_seconds: int = 30) -> None:
     """Run the cron daemon in the foreground until stopped or signalled."""
     global _daemon_thread
+    from isaac.security.egress import activate_runtime_egress_guard
+
+    activate_runtime_egress_guard()
 
     if not _claim_pid_file(_pid_path()):
         return

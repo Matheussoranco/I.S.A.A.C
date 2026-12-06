@@ -59,14 +59,23 @@ class EgressBlockedError(PermissionError):
     """Raised when outbound network access is denied by :class:`EgressPolicy`."""
 
 
+class InvalidHostError(ValueError):
+    """Raised when a host value contains undecodable bytes or control characters."""
+
+
 def normalize_host(host: str | bytes | bytearray | None) -> str:
-    """Normalize a hostname or IP literal (including ``bytes`` hosts such as ``b'localhost'``)."""
+    """Normalize a hostname or IP literal strictly; reject undecodable bytes or control chars."""
     if host is None:
         return ""
     if isinstance(host, (bytes, bytearray)):
-        text = host.decode("ascii", errors="ignore")
+        try:
+            text = host.decode("ascii")
+        except UnicodeDecodeError as exc:
+            raise InvalidHostError("Host contains non-ASCII or undecodable bytes") from exc
     else:
         text = str(host)
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in text):
+        raise InvalidHostError("Host contains control characters")
     text = text.strip().lower().rstrip(".")
     if text.startswith("[") and text.endswith("]"):
         text = text[1:-1]
@@ -75,12 +84,23 @@ def normalize_host(host: str | bytes | bytearray | None) -> str:
     return text
 
 
+def _safe_display_host(host: str | bytes | bytearray | None) -> str:
+    """Best-effort printable host string for audit/ledger entries (never used for allow checks)."""
+    try:
+        return normalize_host(host) or str(host or "")
+    except InvalidHostError:
+        return repr(host)
+
+
 def is_loopback_host(host: str | bytes | bytearray | None) -> bool:
-    """Return True if *host* refers to a local loopback address or ``localhost``."""
-    norm = normalize_host(host)
+    """Return True if *host* is exact ``localhost`` or a literal loopback IP address."""
+    try:
+        norm = normalize_host(host)
+    except InvalidHostError:
+        return False
     if not norm:
         return True
-    if norm == "localhost" or norm.endswith(".localhost"):
+    if norm == "localhost":
         return True
     try:
         return ipaddress.ip_address(norm).is_loopback
@@ -90,7 +110,10 @@ def is_loopback_host(host: str | bytes | bytearray | None) -> bool:
 
 def _match_allowlist_entry(host: str, pattern: str) -> bool:
     """Match normalized *host* against a single allowlist pattern (domain, wildcard, IP, CIDR)."""
-    pat = normalize_host(pattern)
+    try:
+        pat = normalize_host(pattern)
+    except InvalidHostError:
+        return False
     if not pat:
         return False
     if pat == "*":
@@ -123,8 +146,11 @@ class EgressPolicy:
         return self.offline_mode or self.default_deny or bool(self.allowlist)
 
     def is_host_allowed(self, host: str | bytes | bytearray | None) -> tuple[bool, str]:
-        """Return ``(allowed, reason)`` for *host*."""
-        norm = normalize_host(host)
+        """Return ``(allowed, reason)`` for *host* (fails closed on invalid host encoding)."""
+        try:
+            norm = normalize_host(host)
+        except InvalidHostError:
+            return (False, "invalid_host_encoding")
         if not norm:
             return (True, "empty_host")
         if self.allow_loopback and is_loopback_host(norm):
@@ -196,6 +222,7 @@ class NetworkLedgerEntry:
     decision: Literal["allow", "block"]
     bytes_sent: int
     reason: str
+    byte_accounting: Literal["measured", "estimated", "none"] = "none"
     run_id: str = ""
     detail: str = ""
 
@@ -209,6 +236,7 @@ class NetworkLedgerEntry:
             "protocol": self.protocol,
             "decision": self.decision,
             "bytes_sent": self.bytes_sent,
+            "byte_accounting": self.byte_accounting,
             "reason": self.reason,
             "run_id": self.run_id,
             "detail": self.detail,
@@ -216,7 +244,7 @@ class NetworkLedgerEntry:
 
 
 class NetworkLedger:
-    """Append-only JSONL ledger of outbound network decisions and byte counts."""
+    """Append-only JSONL ledger of outbound network decisions and recorded bytes."""
 
     def __init__(self, path: Path | str | None = None) -> None:
         if path is None:
@@ -228,11 +256,12 @@ class NetworkLedger:
         self,
         *,
         surface: str,
-        host: str,
+        host: str | bytes | bytearray,
         port: int | None,
         protocol: str,
         decision: Literal["allow", "block"],
         bytes_sent: int = 0,
+        byte_accounting: Literal["measured", "estimated", "none"] = "none",
         reason: str = "",
         run_id: str | None = None,
         detail: str = "",
@@ -241,11 +270,12 @@ class NetworkLedger:
         entry = NetworkLedgerEntry(
             timestamp=datetime.now(tz=UTC).isoformat(),
             surface=surface,
-            host=normalize_host(host) or str(host),
+            host=_safe_display_host(host),
             port=port,
             protocol=protocol,
             decision=decision,
             bytes_sent=max(0, int(bytes_sent)),
+            byte_accounting=byte_accounting,
             reason=reason,
             run_id=_ACTIVE_RUN_ID.get() if run_id is None else run_id,
             detail=detail[:240],
@@ -287,33 +317,42 @@ class NetworkLedger:
         return entries
 
     def summary(self) -> dict[str, Any]:
-        """Compute aggregate counts and outbound bytes per surface and host."""
+        """Compute aggregate counts and honestly categorized byte totals."""
         entries = self.read_entries()
         by_surface: dict[str, dict[str, int]] = {}
         by_host: dict[str, dict[str, int]] = {}
         allowed = 0
         blocked = 0
-        total_bytes = 0
-        unauthorized_bytes = 0
+        measured_bytes = 0
+        estimated_bytes = 0
 
         for item in entries:
             surf = str(item.get("surface", "unknown"))
             host = str(item.get("host", ""))
             dec = str(item.get("decision", "block"))
             sent = int(item.get("bytes_sent", 0) or 0)
+            accounting = str(item.get("byte_accounting", "none"))
 
-            s_stats = by_surface.setdefault(surf, {"allowed": 0, "blocked": 0, "bytes_sent": 0})
-            h_stats = by_host.setdefault(host, {"allowed": 0, "blocked": 0, "bytes_sent": 0})
+            s_stats = by_surface.setdefault(
+                surf, {"allowed": 0, "blocked": 0, "measured_bytes": 0, "estimated_bytes": 0}
+            )
+            h_stats = by_host.setdefault(
+                host, {"allowed": 0, "blocked": 0, "measured_bytes": 0, "estimated_bytes": 0}
+            )
             if dec == "allow":
                 allowed += 1
-                total_bytes += sent
                 s_stats["allowed"] += 1
-                s_stats["bytes_sent"] += sent
                 h_stats["allowed"] += 1
-                h_stats["bytes_sent"] += sent
+                if accounting == "measured":
+                    measured_bytes += sent
+                    s_stats["measured_bytes"] += sent
+                    h_stats["measured_bytes"] += sent
+                elif accounting == "estimated":
+                    estimated_bytes += sent
+                    s_stats["estimated_bytes"] += sent
+                    h_stats["estimated_bytes"] += sent
             else:
                 blocked += 1
-                unauthorized_bytes += sent
                 s_stats["blocked"] += 1
                 h_stats["blocked"] += 1
 
@@ -322,8 +361,13 @@ class NetworkLedger:
             "total_events": len(entries),
             "allowed_events": allowed,
             "blocked_events": blocked,
-            "total_bytes_sent": total_bytes,
-            "unauthorized_bytes_sent": unauthorized_bytes,
+            "measured_bytes_sent": measured_bytes,
+            "estimated_bytes_sent": estimated_bytes,
+            "accounting_note": (
+                "Wire bytes are measured only for socket-guarded and proxied transfers; "
+                "preflight checks record destination/decision (and optional payload estimates). "
+                "Blocked attempts are not wire-measured."
+            ),
             "by_surface": by_surface,
             "by_host": by_host,
         }
@@ -398,6 +442,7 @@ def check_egress(
     port: int | None = None,
     protocol: str | None = None,
     bytes_sent: int = 0,
+    byte_accounting: Literal["measured", "estimated", "none"] | None = None,
     policy: EgressPolicy | None = None,
     ledger: NetworkLedger | None = None,
     detail: str = "",
@@ -405,12 +450,23 @@ def check_egress(
     """Evaluate *host_or_url* against :class:`EgressPolicy`, log it, and raise on block."""
     active_policy = policy if policy is not None else EgressPolicy.from_settings()
     active_ledger = ledger if ledger is not None else get_network_ledger()
-    parsed_host, parsed_port, parsed_proto = parse_host_port(host_or_url, default_port=port)
-    effective_port = port if port is not None else parsed_port
-    effective_proto = protocol or parsed_proto
+    try:
+        parsed_host, parsed_port, parsed_proto = parse_host_port(host_or_url, default_port=port)
+        effective_port = port if port is not None else parsed_port
+        effective_proto = protocol or parsed_proto
+        allowed, reason = active_policy.is_host_allowed(parsed_host)
+    except InvalidHostError:
+        parsed_host = _safe_display_host(host_or_url)
+        effective_port = port
+        effective_proto = protocol or "tcp"
+        allowed, reason = (False, "invalid_host_encoding")
 
-    allowed, reason = active_policy.is_host_allowed(parsed_host)
     decision: Literal["allow", "block"] = "allow" if allowed else "block"
+    accounting: Literal["measured", "estimated", "none"] = (
+        byte_accounting
+        if byte_accounting is not None
+        else ("estimated" if (allowed and bytes_sent > 0) else "none")
+    )
     entry = active_ledger.record(
         surface=surface,
         host=parsed_host or host_or_url,
@@ -418,6 +474,7 @@ def check_egress(
         protocol=effective_proto,
         decision=decision,
         bytes_sent=bytes_sent if allowed else 0,
+        byte_accounting=accounting if allowed else "none",
         reason=reason,
         detail=detail,
     )
@@ -468,8 +525,8 @@ class EgressGuard:
         elif isinstance(port_raw, str) and port_raw.isdigit():
             port = int(port_raw)
 
-        norm_host = normalize_host(host)
-        allowed, reason = self.policy.is_host_allowed(norm_host)
+        allowed, reason = self.policy.is_host_allowed(host)
+        display_host = _safe_display_host(host)
         surface = self._current_surface()
         self._in_ledger_write.busy = True
         try:
@@ -479,23 +536,24 @@ class EgressGuard:
                         {
                             "surface": surface,
                             "protocol": protocol,
-                            "host": norm_host,
+                            "host": display_host,
                             "port": port,
                             "reason": reason,
                         }
                     )
                 self.ledger.record(
                     surface=surface,
-                    host=norm_host or str(host),
+                    host=display_host,
                     port=port,
                     protocol=protocol,
                     decision="block",
                     bytes_sent=0,
+                    byte_accounting="none",
                     reason=reason,
                 )
                 raise EgressBlockedError(
                     f"Egress guard blocked {protocol.upper()} access ({reason}) to "
-                    f"{norm_host!r}:{port}"
+                    f"{display_host!r}:{port}"
                 )
 
             if nbytes > 0:
@@ -504,11 +562,12 @@ class EgressGuard:
             if record_allow and (nbytes > 0 or protocol != "send"):
                 self.ledger.record(
                     surface=surface,
-                    host=norm_host,
+                    host=display_host,
                     port=port,
                     protocol=protocol,
                     decision="allow",
                     bytes_sent=max(0, int(nbytes)),
+                    byte_accounting="measured" if nbytes > 0 else "none",
                     reason=reason,
                 )
         finally:
@@ -868,6 +927,7 @@ class EgressProxyServer:
                     protocol=proto,
                     decision="allow",
                     bytes_sent=sent,
+                    byte_accounting="measured",
                     reason=reason,
                     detail=f"proxy {method}",
                 )
@@ -901,15 +961,38 @@ class EgressProxyServer:
             path = f"{path}?{parsed.query}"
         version = parts[2] if len(parts) > 2 else "HTTP/1.1"
         rewritten = [f"{parts[0]} {path} {version}".encode("latin-1")]
+        content_length = 0
         for line in lines[1:]:
             lower = line.lower()
             if lower.startswith(b"proxy-connection:") or lower.startswith(b"connection:"):
                 continue
+            if lower.startswith(b"content-length:"):
+                raw_len = line.split(b":", 1)[1].strip()
+                with contextlib.suppress(ValueError):
+                    content_length = max(0, int(raw_len))
             rewritten.append(line)
         rewritten.append(b"Connection: close")
-        payload = b"\r\n".join(rewritten) + b"\r\n\r\n" + remainder
-        upstream.sendall(payload)
-        sent = len(payload)
+        head_payload = b"\r\n".join(rewritten) + b"\r\n\r\n"
+        upstream.sendall(head_payload)
+        sent = len(head_payload)
+
+        body_sent = 0
+        if remainder:
+            to_send = remainder[:content_length] if content_length else remainder
+            if to_send:
+                upstream.sendall(to_send)
+                sent += len(to_send)
+                body_sent += len(to_send)
+
+        while body_sent < content_length:
+            need = min(16_384, content_length - body_sent)
+            chunk = client.recv(need)
+            if not chunk:
+                break
+            upstream.sendall(chunk)
+            sent += len(chunk)
+            body_sent += len(chunk)
+
         while True:
             chunk = upstream.recv(16_384)
             if not chunk:
@@ -964,10 +1047,119 @@ def supports_linux_netns_isolation() -> bool:
     return _UNSHARE_NETNS_SUPPORTED
 
 
+_RUNTIME_GUARD_LOCK = threading.Lock()
+_RUNTIME_GUARD_CTX: Any = None
+_RUNTIME_GUARD: EgressGuard | None = None
+_RUNTIME_GUARD_POLICY: EgressPolicy | None = None
+
+
+def _read_settings_without_side_effects() -> Any:
+    """Load active profile settings without creating ``~/.isaac`` directories."""
+    from isaac.config.profiles import get_active_profile
+    from isaac.config.settings import load_profile_settings
+
+    return load_profile_settings(get_active_profile())
+
+
+def activate_runtime_egress_guard(
+    settings: Any | None = None,
+    *,
+    policy: EgressPolicy | None = None,
+    ledger: NetworkLedger | None = None,
+) -> EgressGuard | None:
+    """Activate a process-wide :class:`EgressGuard` when the active policy restricts egress.
+
+    Safe to call repeatedly at CLI, web, desktop, gateway, MCP, cron, and agent
+    entry points: idempotent when already active for the same policy, and
+    re-arms if the policy changed. Returns ``None`` when the active policy is
+    not restricting (default-allow mode).
+    """
+    global _RUNTIME_GUARD_CTX, _RUNTIME_GUARD, _RUNTIME_GUARD_POLICY
+    if policy is not None:
+        active_policy = policy
+        resolved_settings = settings
+    else:
+        resolved_settings = (
+            settings if settings is not None else _read_settings_without_side_effects()
+        )
+        active_policy = EgressPolicy.from_settings(resolved_settings)
+    with _RUNTIME_GUARD_LOCK:
+        if not active_policy.restricting:
+            if _RUNTIME_GUARD_CTX is not None:
+                with contextlib.suppress(Exception):
+                    _RUNTIME_GUARD_CTX.__exit__(None, None, None)
+                _RUNTIME_GUARD_CTX = None
+                _RUNTIME_GUARD = None
+                _RUNTIME_GUARD_POLICY = None
+            return None
+        if _RUNTIME_GUARD is not None and active_policy == _RUNTIME_GUARD_POLICY:
+            return _RUNTIME_GUARD
+        if _RUNTIME_GUARD_CTX is not None:
+            with contextlib.suppress(Exception):
+                _RUNTIME_GUARD_CTX.__exit__(None, None, None)
+            _RUNTIME_GUARD_CTX = None
+            _RUNTIME_GUARD = None
+            _RUNTIME_GUARD_POLICY = None
+        active_ledger = ledger if ledger is not None else get_network_ledger(resolved_settings)
+        guard = EgressGuard(active_policy, active_ledger, default_surface="socket")
+        ctx = guard.activate()
+        ctx.__enter__()
+        _RUNTIME_GUARD = guard
+        _RUNTIME_GUARD_CTX = ctx
+        _RUNTIME_GUARD_POLICY = active_policy
+        return guard
+
+
+def deactivate_runtime_egress_guard() -> None:
+    """Tear down the process-wide runtime :class:`EgressGuard`, if active."""
+    global _RUNTIME_GUARD_CTX, _RUNTIME_GUARD, _RUNTIME_GUARD_POLICY
+    with _RUNTIME_GUARD_LOCK:
+        if _RUNTIME_GUARD_CTX is not None:
+            with contextlib.suppress(Exception):
+                _RUNTIME_GUARD_CTX.__exit__(None, None, None)
+        _RUNTIME_GUARD_CTX = None
+        _RUNTIME_GUARD = None
+        _RUNTIME_GUARD_POLICY = None
+
+
+def runtime_egress_guard_active() -> bool:
+    """Return True if the process-wide runtime :class:`EgressGuard` is installed."""
+    with _RUNTIME_GUARD_LOCK:
+        return _RUNTIME_GUARD is not None
+
+
+def subprocess_isolation_status(policy: EgressPolicy | None = None) -> dict[str, Any]:
+    """Describe honestly whether subprocess isolation is OS-enforced or cooperative."""
+    active_policy = policy if policy is not None else EgressPolicy.from_settings()
+    netns_available = supports_linux_netns_isolation()
+    if active_policy.offline_mode and netns_available:
+        return {
+            "mode": "netns",
+            "os_enforced": True,
+            "detail": "Linux user+network namespace (`unshare -rn`) isolates offline subprocesses.",
+        }
+    if os.name == "nt":
+        reason = (
+            "Windows has no kernel network namespace wrapper; proxy+sitecustomize is cooperative."
+        )
+    elif not netns_available:
+        reason = "`unshare -rn` is unavailable on this host; proxy+sitecustomize is cooperative."
+    else:
+        reason = (
+            "Allowlist/default-deny mode uses cooperative proxy+sitecustomize for subprocesses."
+        )
+    return {
+        "mode": "cooperative",
+        "os_enforced": False,
+        "detail": reason,
+    }
+
+
 _SITECUSTOMIZE_BODY = """\
-import json, os, sys
+import ipaddress, json, os, socket
 _policy_raw = os.environ.get("ISAAC_EGRESS_POLICY_JSON", "")
 if _policy_raw:
+    _installed = False
     try:
         from isaac.security.egress import EgressGuard, EgressPolicy, NetworkLedger
         _policy = EgressPolicy.from_dict(json.loads(_policy_raw))
@@ -980,8 +1172,83 @@ if _policy_raw:
         )
         _ctx = _guard.activate()
         _ctx.__enter__()
+        _installed = True
     except Exception:
-        pass
+        _installed = False
+
+    if not _installed:
+        # Fail closed using stdlib only when `isaac` cannot be imported (e.g. system python).
+        try:
+            _cfg = json.loads(_policy_raw)
+        except Exception:
+            _cfg = {"offline_mode": True, "allow_loopback": False, "allowlist": []}
+        _offline = bool(_cfg.get("offline_mode", True))
+        _allow_lo = bool(_cfg.get("allow_loopback", False))
+        _allowlist = [str(x).strip().lower().rstrip(".") for x in (_cfg.get("allowlist") or [])]
+
+        def _check(addr):
+            host = addr[0] if isinstance(addr, tuple) and addr else addr
+            if isinstance(host, (bytes, bytearray)):
+                try:
+                    host = host.decode("ascii")
+                except UnicodeDecodeError as err:
+                    raise PermissionError("Egress blocked (invalid_host_encoding)") from err
+            norm = str(host or "").strip().lower().rstrip(".")
+            if norm.startswith("[") and norm.endswith("]"):
+                norm = norm[1:-1]
+            if "%" in norm:
+                norm = norm.split("%", 1)[0]
+            if _allow_lo and (norm == "localhost" or _is_lo(norm)):
+                return
+            if _offline:
+                raise PermissionError(f"Egress blocked (offline_mode, fail-closed): {norm}")
+            for pat in _allowlist:
+                if pat == "*" or norm == pat or (
+                    pat.startswith("*.") and (norm == pat[2:] or norm.endswith("." + pat[2:]))
+                ):
+                    return
+            raise PermissionError(f"Egress blocked (fail-closed sitecustomize): {norm}")
+
+        def _is_lo(val):
+            try:
+                return ipaddress.ip_address(val).is_loopback
+            except ValueError:
+                return False
+
+        _orig_connect = socket.socket.connect
+        _orig_connect_ex = socket.socket.connect_ex
+        _orig_sendto = socket.socket.sendto
+        _orig_create_conn = socket.create_connection
+        _orig_getaddrinfo = socket.getaddrinfo
+
+        def _g_connect(sock, addr):
+            if sock.family in (socket.AF_INET, socket.AF_INET6):
+                _check(addr)
+            return _orig_connect(sock, addr)
+
+        def _g_connect_ex(sock, addr):
+            if sock.family in (socket.AF_INET, socket.AF_INET6):
+                _check(addr)
+            return _orig_connect_ex(sock, addr)
+
+        def _g_sendto(sock, data, *args):
+            if sock.family in (socket.AF_INET, socket.AF_INET6) and args:
+                _check(args[-1])
+            return _orig_sendto(sock, data, *args)
+
+        def _g_create_conn(addr, *args, **kwargs):
+            _check(addr)
+            return _orig_create_conn(addr, *args, **kwargs)
+
+        def _g_getaddrinfo(host, port, *args, **kwargs):
+            _check((host, port))
+            return _orig_getaddrinfo(host, port, *args, **kwargs)
+
+        socket.socket.connect = _g_connect
+        socket.socket.connect_ex = _g_connect_ex
+        socket.socket.sendto = _g_sendto
+        socket.create_connection = _g_create_conn
+        socket.getaddrinfo = _g_getaddrinfo
 """
 
 
@@ -1006,9 +1273,9 @@ def prepare_subprocess_egress(
 ) -> tuple[list[str], dict[str, str], str]:
     """Harden a child subprocess command and environment under :class:`EgressPolicy`.
 
-    Returns ``(command, env, isolation_mode)`` where *isolation_mode* describes
-    the active enforcement layers (e.g. ``"netns+proxy+sitecustomize"``,
-    ``"proxy+sitecustomize"``, or ``"ledger-only"``).
+    Returns ``(command, env, isolation_mode)`` where *isolation_mode* honestly
+    reports OS-enforced ``"netns+..."`` when Linux ``unshare -rn`` is active or
+    ``"cooperative:..."`` when enforcement relies on proxy env + ``sitecustomize``.
     """
     active_policy = policy if policy is not None else EgressPolicy.from_settings()
     active_ledger = ledger if ledger is not None else get_network_ledger()
@@ -1045,16 +1312,19 @@ def prepare_subprocess_egress(
             modes.append("sitecustomize")
 
     final_cmd = list(command)
-    if (
-        enable_netns
-        and active_policy.offline_mode
-        and not active_policy.allow_loopback
-        and supports_linux_netns_isolation()
-    ):
+    used_netns = False
+    if enable_netns and active_policy.offline_mode and supports_linux_netns_isolation():
         final_cmd = ["unshare", "-rn", "--", *final_cmd]
         modes.insert(0, "netns")
+        used_netns = True
 
-    isolation_mode = "+".join(modes) if modes else "ledger-only"
+    if not modes:
+        isolation_mode = "ledger-only"
+    elif used_netns:
+        isolation_mode = "+".join(modes)
+    else:
+        isolation_mode = "cooperative:" + "+".join(modes)
+
     exe_name = Path(command[0]).name if command else "unknown"
     active_ledger.record(
         surface=surface,
@@ -1063,6 +1333,7 @@ def prepare_subprocess_egress(
         protocol="subprocess",
         decision="allow",
         bytes_sent=0,
+        byte_accounting="none",
         reason=isolation_mode,
         detail=exe_name,
     )

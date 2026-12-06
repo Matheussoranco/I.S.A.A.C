@@ -17,12 +17,21 @@ def network_status(
     as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
 ) -> None:
     """Show active egress policy and aggregate traffic ledger totals."""
-    from isaac.security.egress import EgressPolicy, get_network_ledger
+    from isaac.security.egress import (
+        EgressPolicy,
+        get_network_ledger,
+        subprocess_isolation_status,
+    )
 
     policy = EgressPolicy.from_settings()
     ledger = get_network_ledger()
     summary = ledger.summary()
-    payload = {"policy": policy.to_dict(), "ledger": summary}
+    subprocess_iso = subprocess_isolation_status(policy)
+    payload = {
+        "policy": policy.to_dict(),
+        "subprocess_isolation": subprocess_iso,
+        "ledger": summary,
+    }
 
     if as_json:
         typer.echo(json.dumps(payload, indent=2))
@@ -37,20 +46,21 @@ def network_status(
             else "ledger-recording (default allow)"
         )
     )
-    typer.echo(f"Egress mode:        {mode}")
-    typer.echo(f"Offline mode:       {policy.offline_mode}")
-    typer.echo(f"Default deny:       {policy.default_deny}")
+    typer.echo(f"Egress mode:          {mode}")
+    typer.echo(f"Offline mode:         {policy.offline_mode}")
+    typer.echo(f"Default deny:         {policy.default_deny}")
     typer.echo(
-        f"Allowlist:          {', '.join(policy.allowlist) if policy.allowlist else '(empty)'}"
+        f"Allowlist:            {', '.join(policy.allowlist) if policy.allowlist else '(empty)'}"
     )
-    typer.echo(f"Ledger path:        {summary['ledger_path']}")
+    typer.echo(f"Subprocess isolation: {subprocess_iso['mode']} ({subprocess_iso['detail']})")
+    typer.echo(f"Ledger path:          {summary['ledger_path']}")
     typer.echo(
-        f"Events:             {summary['total_events']} total "
+        f"Events:               {summary['total_events']} total "
         f"({summary['allowed_events']} allowed, {summary['blocked_events']} blocked)"
     )
     typer.echo(
-        f"Outbound bytes:     {summary['total_bytes_sent']} allowed, "
-        f"{summary['unauthorized_bytes_sent']} unauthorized"
+        f"Outbound bytes:       {summary['measured_bytes_sent']} measured (socket/proxy), "
+        f"{summary['estimated_bytes_sent']} estimated (preflight)"
     )
 
 
@@ -87,5 +97,7 @@ def network_ledger(
         port = item.get("port")
         target = f"{host}:{port}" if port is not None else host
         sent = int(item.get("bytes_sent", 0) or 0)
+        acct = str(item.get("byte_accounting", "none"))
+        acct_label = "decision" if acct == "none" else acct
         reason = str(item.get("reason", ""))
-        typer.echo(f"{ts}  [{dec:5}]  {surf:10}  {target}  ({sent} B)  {reason}")
+        typer.echo(f"{ts}  [{dec:5}]  {surf:10}  {target}  ({sent} B {acct_label})  {reason}")

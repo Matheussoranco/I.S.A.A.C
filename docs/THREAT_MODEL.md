@@ -62,7 +62,7 @@ flowchart LR
 | B2 | ISAAC ↔ model | Context out, proposed **Tool calls** back. With a **Cloud provider**, content leaves the machine | Local default ([ADR-0001](adr/0001-local-first-no-silent-cloud-fallback.md)); model output is a proposal, never an order |
 | B3 | ISAAC ↔ host tools | File, shell and desktop **Tool calls** | **Approval** ([ADR-0004](adr/0004-approval-is-per-action-and-never-widens.md)), **Allowed paths**, **Protected paths**, **Constitution** |
 | B4 | ISAAC ↔ Sandbox | Generated code and **Skills** | Docker with no network ([ADR-0003](adr/0003-generated-code-runs-only-in-the-sandbox.md)) |
-| B5 | ISAAC → network | Requests to web, search, email, calendar, MCP servers | **Capability tokens**, private-address blocking; egress allowlist planned in T08 (#81) |
+| B5 | ISAAC → network | Requests to web, search, email, calendar, MCP servers | **Capability tokens**, private-address blocking, runtime egress allowlist/offline mode and network ledger (#81; Windows/non-netns subprocess isolation in #134) |
 | B6 | Content → ISAAC | **External content** entering the context | **Provenance** tags ([ADR-0005](adr/0005-external-content-is-data.md)); the approval check is the real boundary |
 | B7 | Run → persistent state | What one **Run** writes that later Runs read or trust | Hash-chained **Audit log**, **Skill** promotion gate, content-free **Traces** |
 

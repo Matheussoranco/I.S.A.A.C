@@ -99,6 +99,9 @@ class TelegramGateway(Gateway):
     async def start(self) -> None:
         """Start the Telegram bot polling loop until stopped."""
         global _application
+        from isaac.security.egress import activate_runtime_egress_guard
+
+        activate_runtime_egress_guard()
 
         try:
             from telegram import Update

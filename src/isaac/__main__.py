@@ -25,7 +25,9 @@ def main() -> int:
     """Bootstrap and run the I.S.A.A.C. CLI."""
     _ensure_utf8_streams()
     from isaac.cli import main as cli_main
+    from isaac.security.egress import activate_runtime_egress_guard
 
+    activate_runtime_egress_guard()
     return cli_main()
 
 
