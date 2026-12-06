@@ -61,14 +61,14 @@ def _make_prompt_session() -> Any:
                 "prompt_bracket": "#00d7ff bold",  # cyan ❯
             }
         )
-        import os
+        from isaac.config.settings import get_settings
 
-        history_path = os.path.expanduser("~/.isaac/history.txt")
-        os.makedirs(os.path.dirname(history_path), exist_ok=True)
+        history_path = get_settings().isaac_home / "history.txt"
+        history_path.parent.mkdir(parents=True, exist_ok=True)
 
         return PromptSession(
             style=style,
-            history=FileHistory(history_path),
+            history=FileHistory(str(history_path)),
             multiline=False,
         )
     except Exception:
