@@ -60,8 +60,8 @@ def bootstrap_mean_ci(
     rng = random.Random(seed)
     n = len(values)
     means = sorted(sum(rng.choices(values, k=n)) / n for _ in range(n_boot))
-    lo = means[int(math.floor((alpha / 2) * (n_boot - 1)))]
-    hi = means[int(math.ceil((1 - alpha / 2) * (n_boot - 1)))]
+    lo = means[math.floor((alpha / 2) * (n_boot - 1))]
+    hi = means[math.ceil((1 - alpha / 2) * (n_boot - 1))]
     return (mean, lo, hi)
 
 

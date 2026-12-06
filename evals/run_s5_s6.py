@@ -46,7 +46,7 @@ def _ollama_details(model: str) -> dict[str, Any]:
             data=json.dumps({"model": model}).encode(),
             headers={"Content-Type": "application/json"},
         )
-        with urllib.request.urlopen(req, timeout=5) as resp:  # noqa: S310 - fixed loopback URL
+        with urllib.request.urlopen(req, timeout=5) as resp:
             return dict(json.load(resp).get("details") or {})
     except Exception:
         return {}
@@ -133,14 +133,16 @@ def _markdown(report: dict[str, Any], isaac: dict[str, Any]) -> str:
     lines = [
         "# S5 and S6 report",
         "",
-        f"Suite `personal_agent_v1`, split **{report['split']}**, hash `{report['suite_hash'][:12]}`. "
+        f"Suite `personal_agent_v1`, split **{report['split']}**, "
+        f"hash `{report['suite_hash'][:12]}`. "
         f"Model `{report['model']}` ({isaac.get('quantization')}), "
         f"{report['repetitions']['isaac']} repetitions. Git `{isaac.get('git_rev')}`.",
         f"Hardware: {json.dumps(hw)}",
         "",
         "| Target | Estimate | 95% CI | Target | Met |",
         "|---|---|---|---|---|",
-        f"| S5 ISAAC pass rate | {pct(s5['estimate'])} | {pct(s5['ci95'][0])} – {pct(s5['ci95'][1])} "
+        f"| S5 ISAAC pass rate | {pct(s5['estimate'])} | "
+        f"{pct(s5['ci95'][0])} – {pct(s5['ci95'][1])} "
         f"| ≥ {pct(s5['target'])} | {'yes' if s5['meets_target'] else 'no'} |",
         f"| ReAct baseline pass rate | {pct(rb['estimate'])} | {pct(rb['ci95'][0])} – "
         f"{pct(rb['ci95'][1])} | n/a | n/a |",
@@ -165,9 +167,7 @@ def _markdown(report: dict[str, Any], isaac: dict[str, Any]) -> str:
         "|---|---|---|---|",
     ]
     for task, row in report["per_task"].items():
-        lines.append(
-            f"| {task} | {row['isaac']:.2f} | {row['react']:.2f} | {row['diff']:+.2f} |"
-        )
+        lines.append(f"| {task} | {row['isaac']:.2f} | {row['react']:.2f} | {row['diff']:+.2f} |")
     return "\n".join(lines) + "\n"
 
 

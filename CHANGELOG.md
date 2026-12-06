@@ -11,6 +11,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A minimal ReAct baseline (`isaac.eval.react_baseline`) and the S5/S6 statistics
+  (`isaac.eval.stats`): per-task pass rates, bootstrap CIs over tasks, a paired sign-flip test
+  and a power analysis. `evals/run_s5_s6.py` runs ISAAC and the baseline on the same frozen
+  tasks and writes the JSON and Markdown report in one command (#77).
 - The agent can use tools from external MCP servers. List them in `~/.isaac/mcp.json`. Each call
   needs approval.
 - Baseline audit of every advertised capability (`docs/evidence/T00/EVIDENCE.md`).
@@ -41,6 +45,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The personal-suite offline network guard no longer blocks the local model. httpx resolves
+  hosts as bytes (`b"localhost"`), which the guard treated as external, so no real-model suite
+  run could reach Ollama (#77).
 - The sandbox works on Linux hosts (#128). Code is now staged in a 0755 directory inside a
   private 0700 parent, so the container's `nobody` user can read `/input`. The mount gets a
   private SELinux label (`Z`) when SELinux is enforcing. The container itself is unchanged:

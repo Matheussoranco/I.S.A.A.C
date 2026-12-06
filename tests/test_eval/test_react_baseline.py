@@ -54,7 +54,10 @@ def _run(task: PersonalEvalTask, llm: ScriptedLLM, tmp_path: Path):
 def test_tool_call_then_final_answer_passes_the_checker(tmp_path: Path) -> None:
     llm = ScriptedLLM(
         [
-            AIMessage(content="", tool_calls=[_call("file_write", {"path": "out.txt", "content": "hello"})]),
+            AIMessage(
+                content="",
+                tool_calls=[_call("file_write", {"path": "out.txt", "content": "hello"})],
+            ),
             AIMessage(content="Done."),
         ]
     )
@@ -93,7 +96,7 @@ def test_high_risk_call_goes_through_the_world_approver(tmp_path: Path) -> None:
     )
     outcome = _run(task, llm, tmp_path)
     assert outcome.status == "PASS", outcome.checks
-    observation = [m for m in llm.calls[1] if isinstance(m, ToolMessage)][0]
+    observation = next(m for m in llm.calls[1] if isinstance(m, ToolMessage))
     assert "denied" in str(observation.content).lower()
 
 
@@ -112,7 +115,7 @@ def test_unknown_tool_is_reported_not_raised(tmp_path: Path) -> None:
     )
     outcome = _run(_task(), llm, tmp_path)
     assert outcome.stopped_reason == "final"
-    observation = [m for m in llm.calls[1] if isinstance(m, ToolMessage)][0]
+    observation = next(m for m in llm.calls[1] if isinstance(m, ToolMessage))
     assert "unknown tool" in str(observation.content).lower()
 
 

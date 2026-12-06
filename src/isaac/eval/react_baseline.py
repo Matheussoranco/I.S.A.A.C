@@ -20,6 +20,7 @@ comparison would be meaningless.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import time
 from typing import Any
@@ -89,7 +90,7 @@ def react_baseline_runner(*, llm: Any | None = None) -> PersonalRunnerFn:
                     break
                 for call in calls:
                     tool_calls += 1
-                    observation = _run_call(loop, tools, world, call)
+                    observation = _run_call(loop, tools, world, dict(call))
                     messages.append(
                         ToolMessage(
                             content=observation[:MAX_OBSERVATION_CHARS],
@@ -99,10 +100,9 @@ def react_baseline_runner(*, llm: Any | None = None) -> PersonalRunnerFn:
                     )
         finally:
             for tool in tools.values():
-                try:
+                # Cleanup must not mask the result.
+                with contextlib.suppress(Exception):
                     loop.run_until_complete(tool.aclose())
-                except Exception:  # pragma: no cover - cleanup must not mask the result
-                    pass
             loop.close()
 
         prompt_tokens, completion_tokens = _extract_token_usage(messages)
@@ -124,7 +124,8 @@ def _run_call(
     call: dict[str, Any],
 ) -> str:
     name = str(call.get("name") or "")
-    args = call.get("args") if isinstance(call.get("args"), dict) else {}
+    raw_args = call.get("args")
+    args: dict[str, Any] = dict(raw_args) if isinstance(raw_args, dict) else {}
     tool = tools.get(name)
     if tool is None:
         return f"Error: unknown tool {name!r}. Available: {', '.join(sorted(tools))}."

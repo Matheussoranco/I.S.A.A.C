@@ -78,7 +78,13 @@ def test_power_analysis_matches_the_normal_approximation() -> None:
 
 def _report(rates: dict[str, list[str]], **kw) -> dict:
     outcomes = [_outcome(t, i, s) for t, seq in rates.items() for i, s in enumerate(seq)]
-    base = {"suite_hash": "h", "split": "test", "repetitions": 3, "model": "m", "outcomes": outcomes}
+    base = {
+        "suite_hash": "h",
+        "split": "test",
+        "repetitions": 3,
+        "model": "m",
+        "outcomes": outcomes,
+    }
     base.update(kw)
     return base
 
