@@ -418,7 +418,10 @@ def test_cloud_stt_and_availability_use_the_same_profile_credential(
     audio.write_bytes(b"test audio")
     assert get_credential("openai") == expected
     assert credential_available("openai") is bool(expected)
-    stt = STTManager()
+    # Default STTManager never attaches cloud providers silently (#127).
+    assert STTManager().providers == []
+    # Explicit cloud opt-in resolves the active profile's OpenAI credential.
+    stt = STTManager(cloud_priority=["openai"])
     if expected:
         assert stt.transcribe(audio) == "heard"
     else:

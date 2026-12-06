@@ -332,6 +332,9 @@ if TYPE_CHECKING or typer is not None:
         audio_file: str = typer.Argument(..., help="Path to audio file (.wav/.mp3/etc.)"),
         model: str = typer.Option("", "--model", "-m", help="Whisper model size."),
         language: str = typer.Option("", "--lang", "-l", help="Language code (e.g. 'en')."),
+        provider: str = typer.Option(
+            "local", "--provider", "-p", help="STT provider: local (default) or openai."
+        ),
     ) -> None:
         """Transcribe an audio file to text using local Whisper (faster-whisper)."""
         _setup_logging()
@@ -343,6 +346,7 @@ if TYPE_CHECKING or typer is not None:
             audio_file,
             model=model or settings.voice_stt_model,  # type: ignore[arg-type]
             language=language or settings.voice_stt_language or None,
+            provider=provider,  # type: ignore[arg-type]
         )
         typer.echo(text)
 

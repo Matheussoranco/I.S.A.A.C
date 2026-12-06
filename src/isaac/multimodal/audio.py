@@ -1,7 +1,7 @@
 """Multimodal Audio — local-first Speech-to-Text and Text-to-Speech.
 
-STT: faster-whisper (local, no API key needed) → OpenAI Whisper API fallback
-TTS: pyttsx3 (local, offline) → kokoro (local neural) → OpenAI TTS fallback
+STT: faster-whisper (local, default); OpenAI Whisper API only when explicitly selected.
+TTS: pyttsx3 (local, offline) → kokoro (local neural); OpenAI TTS only when engine="openai".
 
 Both paths are lazy-imported so the module loads even without optional deps.
 
@@ -36,10 +36,13 @@ def transcribe(
     audio_path: str | Path,
     model: WhisperModel = "base",
     language: str | None = None,
+    provider: Literal["local", "openai"] = "local",
 ) -> str:
     """Transcribe audio to text.
 
-    Tries faster-whisper (local) first, then falls back to OpenAI Whisper API.
+    Runs local ``faster-whisper`` by default and never falls back silently to
+    a cloud provider. Pass ``provider="openai"`` to opt into the OpenAI
+    Whisper API explicitly.
 
     Parameters
     ----------
@@ -49,27 +52,35 @@ def transcribe(
         Whisper model size. Larger = slower but more accurate.
     language:
         ISO 639-1 language code (e.g. 'en', 'pt'). ``None`` = auto-detect.
+    provider:
+        ``"local"`` (default, ``faster-whisper`` only) or ``"openai"``
+        (explicit cloud opt-in).
     """
     path = Path(audio_path)
     if not path.exists():
         raise FileNotFoundError(f"Audio file not found: {path}")
 
-    # 1. Try faster-whisper (local)
-    try:
-        return _transcribe_faster_whisper(path, model, language)
-    except ImportError:
-        logger.info("faster-whisper not installed; falling back to OpenAI API")
-    except Exception as exc:
-        logger.warning("faster-whisper failed (%s); falling back to OpenAI API", exc)
+    if provider == "local":
+        try:
+            return _transcribe_faster_whisper(path, model, language)
+        except ImportError as exc:
+            raise RuntimeError(
+                "No local speech-to-text backend available: install the audio extra "
+                "(pip install -e '.[audio]') or explicitly select provider='openai'."
+            ) from exc
+        except Exception as exc:
+            raise RuntimeError(
+                f"Local speech-to-text (faster-whisper) failed: {exc}. "
+                "Fix the local installation or explicitly select provider='openai'."
+            ) from exc
 
-    # 2. Fallback: OpenAI Whisper API (requires a configured credential)
-    api_key = _openai_credential()
-    if not api_key:
-        raise RuntimeError(
-            "No speech-to-text backend available: install faster-whisper or configure "
-            "an OpenAI API key."
-        )
-    return _transcribe_openai(path, language, api_key)
+    if provider == "openai":
+        api_key = _openai_credential()
+        if not api_key:
+            raise RuntimeError("OPENAI_API_KEY is not configured for the openai STT provider.")
+        return _transcribe_openai(path, language, api_key)
+
+    raise ValueError(f"Unknown STT provider: {provider!r}")
 
 
 _WHISPER_MODELS: dict[str, object] = {}
@@ -128,7 +139,9 @@ def speak(
     output_path:
         Save audio to this file. If ``None``, plays directly (pyttsx3 only).
     engine:
-        TTS engine. ``'auto'`` tries pyttsx3 → kokoro → openai in order.
+        TTS engine. ``'auto'`` tries local engines only (pyttsx3 → kokoro) and
+        never falls back silently to cloud. Pass ``'openai'`` to opt into
+        OpenAI TTS explicitly.
     voice:
         Voice name/ID (engine-specific).
     speed:
@@ -141,14 +154,18 @@ def speak(
         when no path is supplied; pyttsx3 plays directly and returns ``None``.
     """
     if engine == "auto":
-        for _engine in ("pyttsx3", "kokoro", "openai"):
+        for _engine in ("pyttsx3", "kokoro"):
             try:
                 return _speak_dispatch(text, output_path, _engine, voice, speed)
             except ImportError:
                 continue
             except Exception as exc:
                 logger.warning("TTS engine %r failed: %s", _engine, exc)
-        raise RuntimeError("No TTS engine available")
+        raise RuntimeError(
+            "No local TTS engine available (tried pyttsx3, kokoro). "
+            "Install the audio extra (pip install -e '.[audio]') or explicitly select "
+            "engine='openai'."
+        )
 
     return _speak_dispatch(text, output_path, engine, voice, speed)
 

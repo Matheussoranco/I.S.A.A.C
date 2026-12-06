@@ -41,6 +41,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Local speech-to-text (`transcribe()`, `STTManager`) and `speak(engine="auto")` no longer fall
+  back silently to OpenAI when an OpenAI credential is stored; cloud audio requires explicit
+  opt-in (`provider="openai"`, `engine="openai"`, or `cloud_priority=["openai"]`) (`#127`).
 - Web search retries when it gets no results, and no longer reports an empty answer as a success.
 - `isaac doctor` and other install hints no longer name `isaac` on PyPI, which is a different
   project.
