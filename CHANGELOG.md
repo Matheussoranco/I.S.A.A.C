@@ -14,7 +14,11 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - A minimal ReAct baseline (`isaac.eval.react_baseline`) and the S5/S6 statistics
   (`isaac.eval.stats`): per-task pass rates, bootstrap CIs over tasks, a paired sign-flip test
   and a power analysis. `evals/run_s5_s6.py` runs ISAAC and the baseline on the same frozen
-  tasks and writes the JSON and Markdown report in one command (#77).
+  tasks and writes the JSON and Markdown report in one command (#77). It saves each run to
+  disk as it finishes.
+- First pre-registered S5/S6 measurement (#77), on the default local model: ISAAC 34.9% on the
+  personal-agent test split, the ReAct baseline 27.8%, a difference of +7.1 points (95% CI
+  −1.6 to +15.9). Neither target is met. See `LIMITATIONS.md`.
 - The agent can use tools from external MCP servers. List them in `~/.isaac/mcp.json`. Each call
   needs approval.
 - Baseline audit of every advertised capability (`docs/evidence/T00/EVIDENCE.md`).

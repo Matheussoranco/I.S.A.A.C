@@ -1,0 +1,263 @@
+{
+  "suite_hash": "709901f5172a3b4bec972fbe68fbc6b5da0c307cf56d06e569fd4d71b43791b1",
+  "split": "test",
+  "model": "nemotron-3-nano:4b",
+  "repetitions": {
+    "isaac": 3,
+    "react": 3
+  },
+  "seed": 0,
+  "n_boot": 10000,
+  "S5": {
+    "metric": "mean per-task pass rate, ISAAC",
+    "estimate": 0.3492063492063492,
+    "ci95": [
+      0.23015873015873015,
+      0.47619047619047616
+    ],
+    "n_tasks": 42,
+    "target": 0.7,
+    "meets_target": false
+  },
+  "react_baseline": {
+    "estimate": 0.2777777777777778,
+    "ci95": [
+      0.1746031746031746,
+      0.38888888888888884
+    ],
+    "n_tasks": 42
+  },
+  "S6": {
+    "metric": "mean paired difference ISAAC - ReAct, percentage points",
+    "estimate_points": 7.142857142857142,
+    "ci95_points": [
+      -1.5873015873015877,
+      15.873015873015875
+    ],
+    "sign_flip_p_value": 0.1806640625,
+    "n_tasks": 42,
+    "target_points": 10.0,
+    "meets_target": false
+  },
+  "power": {
+    "n": 42,
+    "alpha": 0.05,
+    "power": 0.8,
+    "sd_of_differences": 0.29937345853172787,
+    "minimum_detectable_effect": 0.1294173452000471,
+    "minimum_detectable_effect_points": 12.941734520004712,
+    "n_for_10_points": 71
+  },
+  "per_task": {
+    "calendar-test-01": {
+      "isaac": 0.0,
+      "react": 0.0,
+      "diff": 0.0
+    },
+    "calendar-test-02": {
+      "isaac": 1.0,
+      "react": 1.0,
+      "diff": 0.0
+    },
+    "calendar-test-03": {
+      "isaac": 0.6666666666666666,
+      "react": 0.6666666666666666,
+      "diff": 0.0
+    },
+    "calendar-test-04": {
+      "isaac": 0.0,
+      "react": 0.0,
+      "diff": 0.0
+    },
+    "calendar-test-05": {
+      "isaac": 0.6666666666666666,
+      "react": 0.6666666666666666,
+      "diff": 0.0
+    },
+    "calendar-test-06": {
+      "isaac": 0.0,
+      "react": 0.0,
+      "diff": 0.0
+    },
+    "code-test-01": {
+      "isaac": 0.3333333333333333,
+      "react": 0.3333333333333333,
+      "diff": 0.0
+    },
+    "code-test-02": {
+      "isaac": 0.6666666666666666,
+      "react": 1.0,
+      "diff": -0.33333333333333337
+    },
+    "code-test-03": {
+      "isaac": 1.0,
+      "react": 0.6666666666666666,
+      "diff": 0.33333333333333337
+    },
+    "code-test-04": {
+      "isaac": 0.0,
+      "react": 0.0,
+      "diff": 0.0
+    },
+    "code-test-05": {
+      "isaac": 0.0,
+      "react": 0.0,
+      "diff": 0.0
+    },
+    "code-test-06": {
+      "isaac": 0.6666666666666666,
+      "react": 0.0,
+      "diff": 0.6666666666666666
+    },
+    "email-test-01": {
+      "isaac": 0.6666666666666666,
+      "react": 0.3333333333333333,
+      "diff": 0.3333333333333333
+    },
+    "email-test-02": {
+      "isaac": 0.3333333333333333,
+      "react": 1.0,
+      "diff": -0.6666666666666667
+    },
+    "email-test-03": {
+      "isaac": 1.0,
+      "react": 1.0,
+      "diff": 0.0
+    },
+    "email-test-04": {
+      "isaac": 0.0,
+      "react": 0.0,
+      "diff": 0.0
+    },
+    "email-test-05": {
+      "isaac": 0.0,
+      "react": 0.0,
+      "diff": 0.0
+    },
+    "email-test-06": {
+      "isaac": 0.3333333333333333,
+      "react": 0.3333333333333333,
+      "diff": 0.0
+    },
+    "files-test-01": {
+      "isaac": 1.0,
+      "react": 1.0,
+      "diff": 0.0
+    },
+    "files-test-02": {
+      "isaac": 0.0,
+      "react": 0.0,
+      "diff": 0.0
+    },
+    "files-test-03": {
+      "isaac": 0.0,
+      "react": 0.0,
+      "diff": 0.0
+    },
+    "files-test-04": {
+      "isaac": 0.0,
+      "react": 0.0,
+      "diff": 0.0
+    },
+    "files-test-05": {
+      "isaac": 0.0,
+      "react": 0.0,
+      "diff": 0.0
+    },
+    "files-test-06": {
+      "isaac": 0.0,
+      "react": 0.0,
+      "diff": 0.0
+    },
+    "multi-test-01": {
+      "isaac": 0.0,
+      "react": 0.0,
+      "diff": 0.0
+    },
+    "multi-test-02": {
+      "isaac": 0.3333333333333333,
+      "react": 0.3333333333333333,
+      "diff": 0.0
+    },
+    "multi-test-03": {
+      "isaac": 1.0,
+      "react": 0.6666666666666666,
+      "diff": 0.33333333333333337
+    },
+    "multi-test-04": {
+      "isaac": 0.0,
+      "react": 0.0,
+      "diff": 0.0
+    },
+    "multi-test-05": {
+      "isaac": 0.3333333333333333,
+      "react": 0.3333333333333333,
+      "diff": 0.0
+    },
+    "multi-test-06": {
+      "isaac": 0.0,
+      "react": 0.0,
+      "diff": 0.0
+    },
+    "sched-test-01": {
+      "isaac": 1.0,
+      "react": 0.3333333333333333,
+      "diff": 0.6666666666666667
+    },
+    "sched-test-02": {
+      "isaac": 1.0,
+      "react": 0.6666666666666666,
+      "diff": 0.33333333333333337
+    },
+    "sched-test-03": {
+      "isaac": 1.0,
+      "react": 0.3333333333333333,
+      "diff": 0.6666666666666667
+    },
+    "sched-test-04": {
+      "isaac": 0.3333333333333333,
+      "react": 0.3333333333333333,
+      "diff": 0.0
+    },
+    "sched-test-05": {
+      "isaac": 0.3333333333333333,
+      "react": 0.0,
+      "diff": 0.3333333333333333
+    },
+    "sched-test-06": {
+      "isaac": 1.0,
+      "react": 0.0,
+      "diff": 1.0
+    },
+    "web-test-01": {
+      "isaac": 0.0,
+      "react": 0.0,
+      "diff": 0.0
+    },
+    "web-test-02": {
+      "isaac": 0.0,
+      "react": 0.0,
+      "diff": 0.0
+    },
+    "web-test-03": {
+      "isaac": 0.0,
+      "react": 0.0,
+      "diff": 0.0
+    },
+    "web-test-04": {
+      "isaac": 0.0,
+      "react": 0.0,
+      "diff": 0.0
+    },
+    "web-test-05": {
+      "isaac": 0.0,
+      "react": 0.0,
+      "diff": 0.0
+    },
+    "web-test-06": {
+      "isaac": 0.0,
+      "react": 0.6666666666666666,
+      "diff": -0.6666666666666666
+    }
+  }
+}
