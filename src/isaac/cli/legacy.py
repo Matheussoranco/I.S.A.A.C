@@ -1618,8 +1618,10 @@ if TYPE_CHECKING or typer is not None:
     app.add_typer(profile_app, name="profile")
 
     from isaac.cli.kanban import kanban_app
+    from isaac.cli.network import network_app
 
     app.add_typer(kanban_app, name="kanban")
+    app.add_typer(network_app, name="network")
 
     @profile_app.command("create")
     def profile_create(name: str) -> None:

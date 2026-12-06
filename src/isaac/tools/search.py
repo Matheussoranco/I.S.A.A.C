@@ -27,6 +27,16 @@ def search_web(query: str, max_results: int) -> list[dict[str, str]]:
     answer does not mean that nothing exists. The last attempt also asks encyclopedias,
     which ``ddgs`` ranks above better web pages.
     """
+    from isaac.security.egress import check_egress
+
+    check_egress(
+        "https://duckduckgo.com",
+        surface="web_search",
+        port=443,
+        protocol="https",
+        bytes_sent=len(query.encode("utf-8")),
+        detail="ddgs",
+    )
     from ddgs import DDGS
 
     error: Exception = RuntimeError("No results found.")
@@ -121,6 +131,14 @@ class WebSearchTool(IsaacTool):
 
             params = urllib.parse.urlencode({"q": query, "format": "json", "categories": "general"})
             url = f"{searx_url.rstrip('/')}/search?{params}"
+            from isaac.security.egress import check_egress
+
+            check_egress(
+                url,
+                surface="web_search",
+                bytes_sent=len(query.encode("utf-8")),
+                detail="searx",
+            )
             request = urllib.request.Request(url, headers={"User-Agent": "ISAAC/1.0"})
             with urllib.request.urlopen(request, timeout=10) as response:
                 data = json.loads(response.read().decode())

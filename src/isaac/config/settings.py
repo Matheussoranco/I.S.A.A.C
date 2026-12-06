@@ -416,6 +416,14 @@ class Settings(BaseSettings):
     """Deprecated compatibility flag; no host child processes are launched."""
     connector_audit_log: str = ""
     """Path for connector audit log (default: ~/.isaac/connector_audit.log)."""
+    egress_offline_mode: bool = False
+    """Block all non-loopback outbound network traffic across tools, MCP, TTS, and subprocesses."""
+    egress_default_deny: bool = False
+    """Block non-loopback outbound hosts unless explicitly matched by ``egress_allowlist``."""
+    egress_allowlist: list[str] = Field(default_factory=list)
+    """Permitted outbound hosts/domains/CIDRs (e.g. ``['api.github.com', '*.wikipedia.org']``)."""
+    egress_ledger_path: str = ""
+    """Append-only network traffic ledger JSONL path (default: ~/.isaac/network_ledger.jsonl)."""
     searx_url: str = ""
     """Self-hosted Searx base URL used as the web-search fallback."""
 

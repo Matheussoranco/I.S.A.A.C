@@ -433,16 +433,24 @@ def run_agent_job(
 
 
 def _run_script(script: str, timeout: int) -> str:
-    """Run the pre-run script / script-only job with a hard timeout."""
+    """Run the pre-run script / script-only job with a hard timeout and egress controls."""
     import subprocess
 
-    proc = subprocess.run(
-        script,
-        shell=True,
-        capture_output=True,
-        text=True,
-        timeout=timeout,
-    )
+    from isaac.security.egress import managed_subprocess_egress
+
+    with managed_subprocess_egress(["sh", "-c", script], surface="subprocess") as (
+        _cmd,
+        env,
+        _mode,
+    ):
+        proc = subprocess.run(
+            script,
+            shell=True,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            env=env,
+        )
     out = (proc.stdout or "") + (proc.stderr or "")
     if proc.returncode != 0:
         raise RuntimeError(f"script exited {proc.returncode}: {out[:300]}")

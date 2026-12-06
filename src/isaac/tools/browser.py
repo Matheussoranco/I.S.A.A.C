@@ -128,7 +128,7 @@ class BrowserTool(IsaacTool):
             ip = ipaddress.ip_address(str(address[4][0]).split("%", 1)[0])
             if not ip.is_global:
                 raise ValueError(f"private or local address is blocked: {ip}")
-        return urlunsplit(
+        normalized = urlunsplit(
             (
                 parsed.scheme.lower(),
                 parsed.netloc,
@@ -137,6 +137,16 @@ class BrowserTool(IsaacTool):
                 parsed.fragment,
             )
         )
+        from isaac.security.egress import check_egress
+
+        check_egress(
+            normalized,
+            surface="browser",
+            port=port,
+            protocol=parsed.scheme.lower(),
+            detail="navigate",
+        )
+        return normalized
 
     async def _route_request(self, route: Any) -> None:
         try:
@@ -144,12 +154,26 @@ class BrowserTool(IsaacTool):
             response = await route.fetch(max_redirects=0)
             await route.fulfill(response=response)
             await response.dispose()
-        except ValueError:
+        except (ValueError, PermissionError):
             await route.abort("blockedbyclient")
         except Exception:
             await route.abort("failed")
 
     async def _block_websocket(self, route: Any) -> None:
+        from isaac.security.egress import get_network_ledger, parse_host_port
+
+        ws_url = str(getattr(route, "url", "") or "")
+        host, port, _proto = parse_host_port(ws_url) if ws_url else ("unknown", None, "ws")
+        get_network_ledger().record(
+            surface="browser",
+            host=host or "unknown",
+            port=port,
+            protocol="ws",
+            decision="block",
+            bytes_sent=0,
+            reason="websocket_blocked",
+            detail=ws_url,
+        )
         await route.close()
 
     async def aclose(self) -> None:
