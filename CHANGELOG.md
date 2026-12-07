@@ -11,6 +11,14 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Reconstructible tamper-evident audit log and per-task replay (`src/isaac/security/audit.py`,
+  `isaac audit --verify`, `isaac audit --tasks`, `isaac audit --task <id>`, #83). Every externally
+  effective action across `AgentLoop` (direct, CLI, REPL, web, specialists, subagents, MCP,
+  gateways, API proxy), cron (`pre_run_script`, connectors, agent jobs), computer use
+  (`ComputerAgentRunner`, `computer_use_node`), and direct connector execution records exact
+  secret-redacted arguments, effect, approval actor + SHA-256 digest, and outcome. Monotonic
+  checkpoints (`checkpoint.json`, `prev_hash` sidecar, and optional `ISAAC_AUDIT_ANCHOR_PATH`)
+  detect both in-place edits and tail truncation or log wiping (T-21, T-22).
 - Deterministic effect-based approval policy (`isaac.security.approval`, ADR 0004, #79). Every
   tool declares the effect of a call (read, reversible, irreversible); tools whose effect depends
   on the arguments classify per call. Irreversible calls always need a live approval or a

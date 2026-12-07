@@ -424,33 +424,82 @@ if TYPE_CHECKING or typer is not None:
 
     @app.command()
     def audit(
-        verify: bool = typer.Option(False, "--verify", help="Verify audit chain integrity."),
+        verify: bool = typer.Option(
+            False, "--verify", help="Verify audit chain and truncation anchors."
+        ),
         last: int = typer.Option(10, "--last", "-n", help="Show last N entries."),
+        task: str = typer.Option(
+            "", "--task", "-t", help="Replay all audited actions for one task ID."
+        ),
+        tasks: bool = typer.Option(
+            False, "--tasks", help="List recent task IDs recorded in the audit log."
+        ),
+        as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
     ) -> None:
-        """View or verify the audit log."""
+        """View, verify, or replay the tamper-evident audit log (T10, #83)."""
         _setup_logging()
-        from isaac.security.audit import get_audit_log
+        import json
+
+        from isaac.security.audit import format_task_replay, get_audit_log
 
         log = get_audit_log()
 
         if verify:
-            valid, count = log.verify_chain()
-            status = "VALID" if valid else "BROKEN"
-            typer.echo(f"Audit chain: {status} ({count} entries verified)")
-            if not valid:
+            integrity = log.verify_integrity()
+            if as_json:
+                typer.echo(json.dumps(integrity.to_dict(), indent=2))
+            else:
+                status = "VALID" if integrity.valid else f"BROKEN ({integrity.reason})"
+                typer.echo(f"Audit chain: {status} ({integrity.count} entries verified)")
+                if integrity.detail:
+                    typer.echo(f"  detail: {integrity.detail}")
+            if not integrity.valid:
                 raise typer.Exit(1)
-        else:
-            entries = log.recent(last)
-            if not entries:
-                typer.echo("No audit entries.")
+            return
+
+        if task:
+            replay = log.replay_task(task)
+            if as_json:
+                typer.echo(json.dumps(replay.to_dict(), indent=2))
+            else:
+                typer.echo(format_task_replay(replay))
+            if not replay.integrity.valid or not replay.actions:
+                raise typer.Exit(1)
+            return
+
+        if tasks:
+            rows = log.list_tasks(limit=last)
+            if as_json:
+                typer.echo(json.dumps(rows, indent=2))
                 return
-            for entry in entries:
+            if not rows:
+                typer.echo("No audited tasks recorded.")
+                return
+            for row in rows:
                 typer.echo(
-                    f"[{entry.timestamp}] {entry.category}/{entry.action} "
-                    f"actor={entry.actor} hash={entry.entry_hash[:12]}..."
+                    f"{row['task_id']}  actions={row['total_actions']}  "
+                    f"effective={row['externally_effective']}  "
+                    f"denied={row['denied_or_blocked']}  "
+                    f"last={str(row['last_timestamp'])[:19]}"
                 )
-                if entry.details:
-                    typer.echo(f"  details: {entry.details}")
+            return
+
+        entries = log.recent(last)
+        if as_json:
+            from dataclasses import asdict
+
+            typer.echo(json.dumps([asdict(e) for e in entries], indent=2))
+            return
+        if not entries:
+            typer.echo("No audit entries.")
+            return
+        for entry in entries:
+            typer.echo(
+                f"[{entry.timestamp}] {entry.category}/{entry.action} "
+                f"actor={entry.actor} hash={entry.entry_hash[:12]}..."
+            )
+            if entry.details:
+                typer.echo(f"  details: {entry.details}")
 
     @app.command()
     def memory(

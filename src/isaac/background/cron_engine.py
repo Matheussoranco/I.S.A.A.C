@@ -600,11 +600,34 @@ def _deliver(task: CronTask, status: str, output: str) -> None:
 
 def _execute_task(task: CronTask) -> str:
     """Execute a single cron task.  Returns status string."""
-    logger.info("Cron executing: %s (%s)", task.id, task.name)
+    from isaac.security.audit import audit_task_context, record_action
 
+    logger.info("Cron executing: %s (%s)", task.id, task.name)
+    cron_task_id = f"cron:{task.id}"
+
+    with audit_task_context(cron_task_id, preserve_outer=False):
+        return _execute_task_audited(task, cron_task_id, record_action)
+
+
+def _execute_task_audited(task: CronTask, cron_task_id: str, record_action: Any) -> str:
     problem = _spend_unattended_run(task)
     if problem:
         _append_log(task.id, "approval_required", problem)
+        record_action(
+            tool="cron:task",
+            effect="irreversible",
+            arguments={"task_id": task.id, "name": task.name, "command": task.command},
+            outcome="blocked",
+            path="cron_engine",
+            approval_required=True,
+            approval_granted=False,
+            approval_actor="blocked:unattended_approval",
+            approval_reason=problem,
+            approval_digest=task.approval_digest,
+            risk=4,
+            result_summary=problem,
+            task_id=cron_task_id,
+        )
         return "approval_required"
 
     # --- Phase 4.2: context chaining -------------------------------------
@@ -625,11 +648,28 @@ def _execute_task(task: CronTask) -> str:
     decision = review("shell", task.command, context={"cron_task": task.id}, use_llm=False)
     if not decision.allow or decision.requires_approval:
         _append_log(task.id, "blocked", decision.reason)
+        record_action(
+            tool="cron:task",
+            effect="irreversible",
+            arguments={"task_id": task.id, "name": task.name, "command": task.command},
+            outcome="blocked",
+            path="cron_engine",
+            approval_required=True,
+            approval_granted=False,
+            approval_actor="blocked:constitution",
+            approval_reason=decision.reason,
+            approval_digest=task.approval_digest,
+            risk=5,
+            result_summary=decision.reason,
+            task_id=cron_task_id,
+        )
         return "blocked"
 
     # --- Phase 4.2: pre-run script / script-only jobs ---------------------
     script_out = ""
     if task.pre_run_script:
+        import time
+
         decision = review(
             "shell",
             task.pre_run_script,
@@ -638,14 +678,62 @@ def _execute_task(task: CronTask) -> str:
         )
         if not decision.allow or decision.requires_approval:
             _append_log(task.id, "blocked", decision.reason)
+            record_action(
+                tool="cron:pre_run_script",
+                effect="irreversible",
+                arguments={"task_id": task.id, "script": task.pre_run_script},
+                outcome="blocked",
+                path="cron_script",
+                approval_required=True,
+                approval_granted=False,
+                approval_actor="blocked:constitution",
+                approval_reason=decision.reason,
+                approval_digest=task.approval_digest,
+                risk=5,
+                result_summary=decision.reason,
+                task_id=cron_task_id,
+            )
             return "blocked"
+        script_started = time.monotonic()
         try:
             _step(task.id, "pre_run_script:start")
             script_out = _run_script(task.pre_run_script, timeout=timeout)
             _step(task.id, "pre_run_script:ok")
+            record_action(
+                tool="cron:pre_run_script",
+                effect="irreversible",
+                arguments={"task_id": task.id, "script": task.pre_run_script},
+                outcome="success",
+                path="cron_script",
+                approval_required=True,
+                approval_granted=True,
+                approval_actor=f"cron_unattended:{task.id}",
+                approval_reason="unattended_approval",
+                approval_digest=task.approval_digest,
+                risk=4,
+                result_summary=script_out,
+                duration_ms=(time.monotonic() - script_started) * 1000,
+                task_id=cron_task_id,
+            )
         except Exception as exc:
             _append_log(task.id, "error", f"pre_run_script failed: {exc}")
             record_run_output(task.id, task.name, f"pre_run_script error: {exc}")
+            record_action(
+                tool="cron:pre_run_script",
+                effect="irreversible",
+                arguments={"task_id": task.id, "script": task.pre_run_script},
+                outcome="error",
+                path="cron_script",
+                approval_required=True,
+                approval_granted=True,
+                approval_actor=f"cron_unattended:{task.id}",
+                approval_reason="unattended_approval",
+                approval_digest=task.approval_digest,
+                risk=4,
+                result_summary=f"pre_run_script failed: {exc}",
+                duration_ms=(time.monotonic() - script_started) * 1000,
+                task_id=cron_task_id,
+            )
             return "error"
         if task.no_agent:
             record_run_output(task.id, task.name, script_out)
