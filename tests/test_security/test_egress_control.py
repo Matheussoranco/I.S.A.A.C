@@ -484,8 +484,14 @@ def test_subprocess_sitecustomize_fails_closed_without_isaac_on_pythonpath(tmp_p
             ledger=ledger,
             sitecustomize_dir=site_dir,
         )
-        # Strip everything except site_dir from PYTHONPATH so `import isaac` fails.
-        env["PYTHONPATH"] = str(site_dir)
+        # Place a shadow `isaac` package ahead of site-packages so `import isaac`
+        # deterministically fails even in editable (`pip install -e .`) environments.
+        shadow_pkg = tmp_path / "shadow" / "isaac"
+        shadow_pkg.mkdir(parents=True)
+        (shadow_pkg / "__init__.py").write_text(
+            "raise ImportError('shadowed for test')\n", encoding="utf-8"
+        )
+        env["PYTHONPATH"] = os.pathsep.join([str(site_dir), str(tmp_path / "shadow")])
         probe = (
             "import socket\n"
             "results = []\n"
