@@ -40,6 +40,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   28 dev / 42 test across files, email, calendar, web, code, scheduling, and multi-step)
   with SHA-256 frozen manifest, `FakePersonalWorld` + `SimulatedApprover` +
   `OfflineNetworkGuard`, deterministic final-state checkers, and 3-repetition runner (`#76`).
+- Runtime egress control, offline mode, and append-only network traffic ledger
+  (`src/isaac/security/egress.py`, `isaac network status` / `isaac network ledger`) with
+  process-wide socket/DNS activation across CLI, web, desktop, Telegram gateway, MCP server,
+  cron daemon, and agent entry points, plus surface wiring for browser, MCP (SSE and stdio),
+  remote TTS (`edge-tts`, OpenAI, ElevenLabs), web fetch/search, and host subprocesses via
+  Linux `unshare -rn` (when supported) or cooperative loopback HTTP/CONNECT proxy + fail-closed
+  `sitecustomize` enforcement (`#81`).
 - `CONTEXT.md` (domain glossary), six ADRs under `docs/adr/` and a threat model in
   `docs/THREAT_MODEL.md` with assets, attackers, trust boundaries and 30 threats. Each threat links
   to the test that covers it or the issue that owns the gap, and `tests/test_threat_model.py`

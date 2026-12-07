@@ -148,6 +148,9 @@ def create_app(
     ``agent_builder`` is injectable so the transport can be tested without a
     live model or provider credentials.
     """
+    from isaac.security.egress import activate_runtime_egress_guard
+
+    activate_runtime_egress_guard()
 
     return _create_app(
         agent_builder=agent_builder,

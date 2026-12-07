@@ -83,9 +83,19 @@ class TTSProvider(ABC):
 
 
 class EdgeTTSProvider(TTSProvider):
-    """Free, streaming TTS using edge-tts."""
+    """Free, streaming TTS using edge-tts (remote Microsoft service)."""
 
     async def synthesize(self, text: str, output_path: Path) -> Path:
+        from isaac.security.egress import check_egress
+
+        check_egress(
+            "https://speech.platform.bing.com",
+            surface="tts",
+            port=443,
+            protocol="wss",
+            bytes_sent=len(text.encode("utf-8")),
+            detail="edge-tts",
+        )
         try:
             import edge_tts
         except ImportError as err:
@@ -108,10 +118,20 @@ class OpenAIProvider(TTSProvider):
 
         from isaac.config.settings import settings
         from isaac.security.credentials import get_credential
+        from isaac.security.egress import check_egress
 
         api_key = get_credential("openai") or settings.openai_api_key.strip()
         if not api_key:
             raise RuntimeError("OPENAI_API_KEY is not configured for the openai TTS provider.")
+
+        check_egress(
+            "https://api.openai.com",
+            surface="tts",
+            port=443,
+            protocol="https",
+            bytes_sent=len(text.encode("utf-8")),
+            detail="openai-tts",
+        )
 
         request: dict[str, Any] = {"model": "tts-1", "voice": "alloy", "input": text}
         audio_format = output_path.suffix.lstrip(".").lower()
@@ -136,11 +156,21 @@ class ElevenLabsProvider(TTSProvider):
             raise RuntimeError("httpx not installed.") from err
 
         from isaac.config.settings import settings
+        from isaac.security.egress import check_egress
 
         if not settings.elevenlabs_api_key:
             raise RuntimeError(
                 "ELEVENLABS_API_KEY is not configured for the elevenlabs TTS provider."
             )
+
+        check_egress(
+            "https://api.elevenlabs.io",
+            surface="tts",
+            port=443,
+            protocol="https",
+            bytes_sent=len(text.encode("utf-8")),
+            detail="elevenlabs-tts",
+        )
 
         audio_format = output_path.suffix.lstrip(".").lower() or "mp3"
         params: dict[str, str] = {}

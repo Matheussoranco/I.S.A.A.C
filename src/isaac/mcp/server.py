@@ -125,6 +125,9 @@ _DISPATCH = {
 
 def run_server() -> None:
     """Run the MCP stdio server until EOF."""
+    from isaac.security.egress import activate_runtime_egress_guard
+
+    activate_runtime_egress_guard()
     logging.basicConfig(
         level=logging.WARNING,
         format="%(asctime)s %(name)s %(levelname)s %(message)s",

@@ -58,6 +58,15 @@ def _setup_logging(verbose: bool = False) -> None:
 if TYPE_CHECKING or typer is not None:
     assert app is not None
 
+    @app.callback()
+    def _cli_startup(ctx: typer.Context) -> None:
+        """Install process-wide egress enforcement when the active policy restricts traffic."""
+        if ctx.invoked_subcommand in {"config", "profile"}:
+            return
+        from isaac.security.egress import activate_runtime_egress_guard
+
+        activate_runtime_egress_guard()
+
     @app.command()
     def run(
         verbose: bool = typer.Option(False, "--verbose", "-v", help="Enable debug logging."),
@@ -1669,8 +1678,10 @@ if TYPE_CHECKING or typer is not None:
     app.add_typer(profile_app, name="profile")
 
     from isaac.cli.kanban import kanban_app
+    from isaac.cli.network import network_app
 
     app.add_typer(kanban_app, name="kanban")
+    app.add_typer(network_app, name="network")
 
     @profile_app.command("create")
     def profile_create(name: str) -> None:
@@ -2161,6 +2172,9 @@ def main() -> int:
                 file=sys.stderr,
             )
             return 1
+    from isaac.security.egress import activate_runtime_egress_guard
+
+    activate_runtime_egress_guard()
     if app is not None:
         from isaac.llm.providers.ollama import OllamaUnavailableError
 

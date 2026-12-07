@@ -38,6 +38,9 @@ class NativeAppServer:
         import uvicorn
 
         from isaac.interfaces.web_app import create_app
+        from isaac.security.egress import activate_runtime_egress_guard
+
+        activate_runtime_egress_guard()
 
         config = uvicorn.Config(
             create_app(),
@@ -82,6 +85,9 @@ def run_desktop_app(*, verbose: bool = False) -> int:
         ) from exc
 
     pin_active_profile()
+    from isaac.security.egress import activate_runtime_egress_guard
+
+    activate_runtime_egress_guard()
     server = NativeAppServer(verbose=verbose)
     server.start()
     try:

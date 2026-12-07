@@ -60,6 +60,16 @@ class WebFetchConnector(BaseConnector):
             ):
                 raise ValueError("Requests to private or local network addresses are blocked.")
 
+        from isaac.security.egress import check_egress
+
+        check_egress(
+            url,
+            surface="web_fetch",
+            port=parsed.port or (443 if parsed.scheme == "https" else 80),
+            protocol=parsed.scheme,
+            detail="fetch",
+        )
+
     @classmethod
     def _read_limited(cls, response: Any) -> bytes:
         content_length = response.headers.get("content-length")

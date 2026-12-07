@@ -60,10 +60,30 @@ async def _serve(name: str, config: dict[str, Any], ready: Future[list[IsaacTool
         from mcp.client.sse import sse_client
         from mcp.client.stdio import stdio_client
 
+        from isaac.security.egress import check_egress, prepare_subprocess_egress
+
         if "url" in config:
+            check_egress(
+                str(config["url"]),
+                surface="mcp",
+                protocol="sse",
+                detail=f"mcp:{name}",
+            )
             transport = sse_client(config["url"])
         else:
-            transport = stdio_client(StdioServerParameters(**config))
+            stdio_cfg = dict(config)
+            cmd = [str(stdio_cfg["command"]), *(str(a) for a in stdio_cfg.get("args") or ())]
+            runtime_dir = get_settings().isaac_home / "egress_runtime"
+            hardened_cmd, hardened_env, _mode = prepare_subprocess_egress(
+                cmd,
+                stdio_cfg.get("env"),
+                surface="mcp",
+                sitecustomize_dir=runtime_dir,
+            )
+            stdio_cfg["command"] = hardened_cmd[0]
+            stdio_cfg["args"] = hardened_cmd[1:]
+            stdio_cfg["env"] = hardened_env
+            transport = stdio_client(StdioServerParameters(**stdio_cfg))
         async with transport as (read, write), ClientSession(read, write) as session:
             await session.initialize()
             listed = await session.list_tools()

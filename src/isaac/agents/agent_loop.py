@@ -1315,6 +1315,9 @@ class AgentLoop:
     def run(
         self, task: str, context: str = "", *, attachments: list[dict] | None = None
     ) -> AgentRunResult:
+        from isaac.security.egress import activate_runtime_egress_guard
+
+        activate_runtime_egress_guard()
         parent = _active_boundary.get()
         boundary = _RunBoundary(parent=parent)
         try:
@@ -1332,6 +1335,9 @@ class AgentLoop:
         self, task: str, context: str = "", *, attachments: list[dict] | None = None
     ) -> AsyncIterator[str]:
         """Stream the agent's response token by token (for direct response mode)."""
+        from isaac.security.egress import activate_runtime_egress_guard
+
+        activate_runtime_egress_guard()
         parent = _active_boundary.get()
         boundary = _RunBoundary(self.max_wall_seconds, self._should_stop, parent=parent)
         token = _active_boundary.set(boundary)
