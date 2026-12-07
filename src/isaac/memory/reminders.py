@@ -150,6 +150,9 @@ def _reminder(row: sqlite3.Row) -> Reminder:
 
 
 def add_reminder(text: str, due_at: str = "", *, isaac_home: Path | None = None) -> Reminder:
+    from isaac.security.secret_broker import scrub
+
+    text = scrub(text)  # T09: memory never stores a configured secret
     reminder = Reminder(
         id=uuid.uuid4().hex,
         text=_nonempty(text, "text"),
