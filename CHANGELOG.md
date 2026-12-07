@@ -15,10 +15,19 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   `isaac audit --verify`, `isaac audit --tasks`, `isaac audit --task <id>`, #83). Every externally
   effective action across `AgentLoop` (direct, CLI, REPL, web, specialists, subagents, MCP,
   gateways, API proxy), cron (`pre_run_script`, connectors, agent jobs), computer use
-  (`ComputerAgentRunner`, `computer_use_node`), and direct connector execution records exact
-  secret-redacted arguments, effect, approval actor + SHA-256 digest, and outcome. Monotonic
-  checkpoints (`checkpoint.json`, `prev_hash` sidecar, and optional `ISAAC_AUDIT_ANCHOR_PATH`)
-  detect both in-place edits and tail truncation or log wiping (T-21, T-22).
+  (`ComputerAgentRunner`, `computer_use_node`), and direct connector execution writes a fail-closed
+  pre-execution intent record and post-execution outcome with exact secret-redacted arguments,
+  effect, approval actor + SHA-256 digest, and result. Monotonic checkpoints (`checkpoint.json`,
+  `prev_hash` sidecar, and optional `ISAAC_AUDIT_ANCHOR_PATH`) detect in-place edits, tail
+  truncation, and log wipes while recovering cleanly from crashes between append and anchor writes
+  (T-21, T-22).
+- Secrets broker (`isaac.security.secret_broker`, #82). Every configured credential (each
+  `*_password`, `*_token` and `*api_key` setting, keyring provider keys, and secret `env` and
+  `headers` values in `mcp.json`) is replaced by its reference `secret://<name>` wherever text
+  reaches the model, logs, traces, memory, the audit log or a connector result. Before this,
+  only provider-style tokens were redacted, so a plain SMTP, IMAP or CalDAV password or a
+  Telegram bot token passed through. Every model call, every log record (tracebacks included)
+  and the memory writers are scrubbed. Canary tests cover each sink.
 - Deterministic effect-based approval policy (`isaac.security.approval`, ADR 0004, #79). Every
   tool declares the effect of a call (read, reversible, irreversible); tools whose effect depends
   on the arguments classify per call. Irreversible calls always need a live approval or a
@@ -67,6 +76,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- File tools can no longer read ISAAC's own data directory (profile `.env` files, `mcp.json`,
+  memory, tokens, audit) even when `allowed_paths` includes it; only the workspace inside it
+  stays reachable. `/proc/*/environ` and `/proc/*/cmdline` are protected paths (#82).
 - **Behavior change:** irreversible calls ask for approval even with `--auto-approve`:
   `email_send`, `calendar_write`, `file_delete`, `computer_control`, external MCP tools,
   `browser` `click`/`type` (#123), and writes that replace an existing file. `file_write`,

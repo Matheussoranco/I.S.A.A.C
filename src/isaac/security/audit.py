@@ -59,7 +59,7 @@ AuditCategory = Literal[
     "system",
 ]
 
-ActionOutcome = Literal["success", "error", "denied", "blocked"]
+ActionOutcome = Literal["intent", "success", "error", "denied", "blocked"]
 
 _GENESIS_HASH = "0" * 64
 _ACTION_SCHEMA = "action_v1"
@@ -252,7 +252,7 @@ class ReconstructedAction:
             and isinstance(self.arguments, dict)
             and len(self.approval_digest) == 64
             and self.approval_actor
-            and self.outcome in {"success", "error", "denied", "blocked"}
+            and self.outcome in {"intent", "success", "error", "denied", "blocked"}
             and isinstance(self.result_summary, str)
             and self.entry_hash
         )
@@ -432,14 +432,21 @@ class AuditLog:
                     count += 1
         return count
 
-    def _check_anchors_against(
-        self, actual_count: int, actual_hash: str
-    ) -> AuditVerificationResult | None:
-        """Compare observed ``(actual_count, actual_hash)`` against stored anchors."""
+    def _check_anchors_against(self, entry_hashes: list[str]) -> AuditVerificationResult | None:
+        """Compare observed verified *entry_hashes* against stored anchors.
+
+        Truncation means an anchored entry disappeared or changed — NOT that the
+        log grew by valid hash-chained appends before an anchor file was updated
+        (crash between fsync of ``audit.jsonl`` and anchor writes).
+        """
+        actual_count = len(entry_hashes)
+        actual_hash = entry_hashes[-1] if entry_hashes else _GENESIS_HASH
+
         anchor_files: list[tuple[str, Path]] = [("checkpoint", self._checkpoint_path)]
         if self._anchor_path is not None:
             anchor_files.append(("external_anchor", self._anchor_path))
 
+        has_checkpoint = False
         for label, path in anchor_files:
             cp, err = _read_checkpoint_file(path)
             if err:
@@ -452,6 +459,8 @@ class AuditLog:
                 )
             if cp is None:
                 continue
+            if label == "checkpoint":
+                has_checkpoint = True
             exp_count = int(cp["entry_count"])
             exp_hash = str(cp["last_hash"])
             if actual_count == 0 and exp_count > 0:
@@ -480,22 +489,24 @@ class AuditLog:
                         f"(tail truncated by {exp_count - actual_count} entries)"
                     ),
                 )
-            if actual_count == exp_count and actual_hash != exp_hash:
+            if exp_count > 0 and entry_hashes[exp_count - 1] != exp_hash:
                 return AuditVerificationResult(
                     valid=False,
                     count=actual_count,
                     reason="anchor_mismatch",
                     expected_count=exp_count,
                     expected_hash=exp_hash,
-                    actual_hash=actual_hash,
+                    actual_hash=entry_hashes[exp_count - 1],
                     detail=(
-                        f"{label} last_hash mismatch: expected {exp_hash[:12]}, "
-                        f"got {actual_hash[:12]}"
+                        f"{label} hash mismatch at entry {exp_count - 1}: "
+                        f"expected {exp_hash[:12]}, got {entry_hashes[exp_count - 1][:12]}"
                     ),
                 )
 
-        # Fallback: legacy prev_hash sidecar still catches truncation if checkpoint.json is deleted.
-        if self._prev_hash_path.exists():
+        # Fallback: legacy prev_hash sidecar catches truncation when checkpoint.json is absent.
+        # When checkpoint.json exists, skip prev_hash so a crash between checkpoint.json and
+        # prev_hash writes never locks the audit log.
+        if not has_checkpoint and self._prev_hash_path.exists():
             try:
                 sidecar = self._prev_hash_path.read_text(encoding="utf-8").strip()
             except OSError as exc:
@@ -518,7 +529,7 @@ class AuditLog:
                             f"audit log empty/missing but prev_hash sidecar expects {sidecar[:12]}"
                         ),
                     )
-                if actual_hash != sidecar:
+                if sidecar not in entry_hashes:
                     return AuditVerificationResult(
                         valid=False,
                         count=actual_count,
@@ -527,20 +538,107 @@ class AuditLog:
                         actual_hash=actual_hash,
                         detail=(
                             f"prev_hash sidecar expects {sidecar[:12]}, "
-                            f"log tail is {actual_hash[:12]}"
+                            f"not found in audit chain (tail is {actual_hash[:12]})"
                         ),
                     )
         return None
 
-    def _resume_chain(self) -> None:
-        """Read the last line of the log to get the previous hash and check anchors.
+    def _scan_verified_hashes(self) -> tuple[AuditVerificationResult | None, list[str]]:
+        """Walk ``audit.jsonl`` and return ``(error_or_None, verified_entry_hashes)``."""
+        if not self._log_path.exists():
+            return None, []
+        try:
+            raw_bytes = self._log_path.read_bytes()
+        except OSError as exc:
+            return AuditVerificationResult(
+                valid=False, count=0, reason="io_error", detail=str(exc)
+            ), []
+        if not raw_bytes:
+            return None, []
+        if not raw_bytes.endswith(b"\n"):
+            return AuditVerificationResult(
+                valid=False,
+                count=0,
+                reason="incomplete_tail",
+                detail="final audit record is missing a trailing newline",
+            ), []
 
-        Reverse block scan until a complete line is found (handles records
-        larger than 4KB); never resets to genesis on corruption or tail
-        truncation — fail-closed.
+        prev = _GENESIS_HASH
+        hashes: list[str] = []
+        try:
+            for line in raw_bytes.decode("utf-8").splitlines():
+                line = line.strip()
+                if not line:
+                    continue
+                data = json.loads(line)
+                entry = _decode_entry(data)
+                if entry.prev_hash != prev:
+                    idx = len(hashes)
+                    logger.error(
+                        "Audit chain broken at entry %d: expected prev=%s, got prev=%s.",
+                        idx,
+                        prev[:16],
+                        entry.prev_hash[:16],
+                    )
+                    return (
+                        AuditVerificationResult(
+                            valid=False,
+                            count=idx,
+                            reason="chain_link_mismatch",
+                            broken_index=idx,
+                            expected_hash=prev,
+                            actual_hash=entry.prev_hash,
+                            detail=f"entry {idx} prev_hash mismatch",
+                        ),
+                        hashes,
+                    )
+                recomputed = entry.compute_hash()
+                if recomputed != entry.entry_hash:
+                    idx = len(hashes)
+                    logger.error(
+                        "Audit hash mismatch at entry %d: expected %s, got %s.",
+                        idx,
+                        recomputed[:16],
+                        entry.entry_hash[:16],
+                    )
+                    return (
+                        AuditVerificationResult(
+                            valid=False,
+                            count=idx,
+                            reason="entry_hash_mismatch",
+                            broken_index=idx,
+                            expected_hash=recomputed,
+                            actual_hash=entry.entry_hash,
+                            detail=f"entry {idx} hash mismatch",
+                        ),
+                        hashes,
+                    )
+                prev = entry.entry_hash
+                hashes.append(entry.entry_hash)
+        except Exception as exc:
+            logger.error("Audit chain verification failed: %s", exc)
+            return (
+                AuditVerificationResult(
+                    valid=False,
+                    count=len(hashes),
+                    reason="parse_error",
+                    broken_index=len(hashes),
+                    detail=str(exc),
+                ),
+                hashes,
+            )
+        return None, hashes
+
+    def _resume_chain(self) -> None:
+        """Read the last line of the log to get the previous hash and verify/heal anchors.
+
+        Fast-paths when ``checkpoint.json`` (and external anchor, if any) already
+        matches the tail hash.  If a crash left the log ahead of an anchor,
+        verifies the full chain and re-anchors cleanly.  Never resets to genesis
+        on corruption or tail truncation — fail-closed.
         """
         if not self._log_path.exists():
-            anchor_err = self._check_anchors_against(0, _GENESIS_HASH)
+            anchor_err = self._check_anchors_against([])
             if anchor_err is not None:
                 raise ValueError(f"Cannot append to corrupt audit log: {anchor_err.detail}")
             self._prev_hash = _GENESIS_HASH
@@ -551,7 +649,7 @@ class AuditLog:
                 f.seek(0, 2)
                 size = f.tell()
                 if size == 0:
-                    anchor_err = self._check_anchors_against(0, _GENESIS_HASH)
+                    anchor_err = self._check_anchors_against([])
                     if anchor_err is not None:
                         raise ValueError(anchor_err.detail)
                     self._prev_hash = _GENESIS_HASH
@@ -576,17 +674,31 @@ class AuditLog:
             cp, cp_err = _read_checkpoint_file(self._checkpoint_path)
             if cp_err:
                 raise ValueError(cp_err)
-            if cp is not None and cp["last_hash"] == last.entry_hash:
-                observed_count = int(cp["entry_count"])
-            else:
-                observed_count = self._count_log_lines()
+            ext_matches = True
+            if self._anchor_path is not None:
+                ext_cp, ext_err = _read_checkpoint_file(self._anchor_path)
+                if ext_err:
+                    raise ValueError(ext_err)
+                ext_matches = ext_cp is not None and ext_cp["last_hash"] == last.entry_hash
 
-            anchor_err = self._check_anchors_against(observed_count, last.entry_hash)
+            if cp is not None and cp["last_hash"] == last.entry_hash and ext_matches:
+                self._prev_hash = last.entry_hash
+                self._entry_count = int(cp["entry_count"])
+                # Heal prev_hash if a crash happened between checkpoint.json and prev_hash.
+                self._write_anchors()
+                return
+
+            # Anchors are missing or behind the log (crash window or legacy file):
+            # walk and verify the chain, check anchors, and re-anchor if valid.
+            scan_err, hashes = self._scan_verified_hashes()
+            if scan_err is not None:
+                raise ValueError(scan_err.detail)
+            anchor_err = self._check_anchors_against(hashes)
             if anchor_err is not None:
                 raise ValueError(anchor_err.detail)
 
-            self._prev_hash = last.entry_hash
-            self._entry_count = observed_count
+            self._prev_hash = hashes[-1] if hashes else _GENESIS_HASH
+            self._entry_count = len(hashes)
             self._write_anchors()
         except Exception as exc:
             logger.error("Audit log corrupt, refusing to reset to genesis: %s", exc)
@@ -625,12 +737,15 @@ class AuditLog:
 
         Returns the entry with its computed hash.
         """
+        from isaac.security.secret_broker import scrub, scrub_obj
+
+        # T09: the audit log records references to credentials, never their values.
         entry = AuditEntry(
             timestamp=datetime.now(UTC).isoformat(),
             category=category,
-            action=action,
-            actor=actor,
-            details=details or {},
+            action=scrub(action),
+            actor=scrub(actor),
+            details=scrub_obj(details or {}),
             hash_version=2,
         )
 
@@ -718,93 +833,14 @@ class AuditLog:
 
     def verify_integrity(self) -> AuditVerificationResult:
         """Verify full hash-chain integrity, trailing record completeness, and tail anchors."""
-        if not self._log_path.exists():
-            anchor_err = self._check_anchors_against(0, _GENESIS_HASH)
-            if anchor_err is not None:
-                return anchor_err
-            return AuditVerificationResult(valid=True, count=0, actual_hash=_GENESIS_HASH)
-
-        try:
-            raw_bytes = self._log_path.read_bytes()
-        except OSError as exc:
-            return AuditVerificationResult(valid=False, count=0, reason="io_error", detail=str(exc))
-
-        if not raw_bytes:
-            anchor_err = self._check_anchors_against(0, _GENESIS_HASH)
-            if anchor_err is not None:
-                return anchor_err
-            return AuditVerificationResult(valid=True, count=0, actual_hash=_GENESIS_HASH)
-
-        if not raw_bytes.endswith(b"\n"):
-            return AuditVerificationResult(
-                valid=False,
-                count=0,
-                reason="incomplete_tail",
-                detail="final audit record is missing a trailing newline",
-            )
-
-        prev = _GENESIS_HASH
-        count = 0
-        try:
-            for line in raw_bytes.decode("utf-8").splitlines():
-                line = line.strip()
-                if not line:
-                    continue
-                data = json.loads(line)
-                entry = _decode_entry(data)
-
-                if entry.prev_hash != prev:
-                    logger.error(
-                        "Audit chain broken at entry %d: expected prev=%s, got prev=%s.",
-                        count,
-                        prev[:16],
-                        entry.prev_hash[:16],
-                    )
-                    return AuditVerificationResult(
-                        valid=False,
-                        count=count,
-                        reason="chain_link_mismatch",
-                        broken_index=count,
-                        expected_hash=prev,
-                        actual_hash=entry.prev_hash,
-                        detail=f"entry {count} prev_hash mismatch",
-                    )
-
-                recomputed = entry.compute_hash()
-                if recomputed != entry.entry_hash:
-                    logger.error(
-                        "Audit hash mismatch at entry %d: expected %s, got %s.",
-                        count,
-                        recomputed[:16],
-                        entry.entry_hash[:16],
-                    )
-                    return AuditVerificationResult(
-                        valid=False,
-                        count=count,
-                        reason="entry_hash_mismatch",
-                        broken_index=count,
-                        expected_hash=recomputed,
-                        actual_hash=entry.entry_hash,
-                        detail=f"entry {count} hash mismatch",
-                    )
-
-                prev = entry.entry_hash
-                count += 1
-        except Exception as exc:
-            logger.error("Audit chain verification failed: %s", exc)
-            return AuditVerificationResult(
-                valid=False,
-                count=count,
-                reason="parse_error",
-                broken_index=count,
-                detail=str(exc),
-            )
-
-        anchor_err = self._check_anchors_against(count, prev)
+        scan_err, hashes = self._scan_verified_hashes()
+        if scan_err is not None:
+            return scan_err
+        anchor_err = self._check_anchors_against(hashes)
         if anchor_err is not None:
             return anchor_err
-
-        return AuditVerificationResult(valid=True, count=count, actual_hash=prev)
+        actual_hash = hashes[-1] if hashes else _GENESIS_HASH
+        return AuditVerificationResult(valid=True, count=len(hashes), actual_hash=actual_hash)
 
     def verify_chain(self) -> tuple[bool, int]:
         """Verify the chain integrity of the entire log (including tail truncation)."""
@@ -978,6 +1014,45 @@ def audit(
 ) -> AuditEntry:
     """Module-level shortcut for logging an audit event."""
     return get_audit_log().log(category, action, actor=actor, details=details)
+
+
+def record_action_intent(
+    *,
+    tool: str,
+    effect: str,
+    arguments: dict[str, Any],
+    path: str,
+    approval_required: bool,
+    approval_granted: bool,
+    approval_actor: str,
+    approval_reason: str = "",
+    approval_digest: str = "",
+    risk: int = 1,
+    task_id: str = "",
+    run_id: str = "",
+) -> AuditEntry:
+    """Fail-closed pre-execution audit intent for externally effective actions (S4).
+
+    Raises if the audit log is corrupt, locked, or unwritable so callers can
+    block the externally effective action before any side effect occurs.
+    """
+    return get_audit_log().record_action(
+        tool=tool,
+        effect=effect,
+        arguments=arguments,
+        outcome="intent",
+        path=path,
+        approval_required=approval_required,
+        approval_granted=approval_granted,
+        approval_actor=approval_actor,
+        approval_reason=approval_reason,
+        approval_digest=approval_digest,
+        risk=risk,
+        result_summary="intent recorded before execution",
+        duration_ms=0.0,
+        task_id=task_id,
+        run_id=run_id,
+    )
 
 
 def record_action(

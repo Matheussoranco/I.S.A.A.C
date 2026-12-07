@@ -278,6 +278,30 @@ def computer_use_node(state: IsaacState) -> dict[str, Any]:
             )
             new_results.append(UIActionResult(action=action, success=False, error=failure_reason))
             break
+        if is_side_effecting:
+            from isaac.security.audit import record_action_intent
+
+            try:
+                record_action_intent(
+                    tool="computer_use",
+                    effect="irreversible",
+                    arguments=action_args,
+                    path="computer_use_node",
+                    approval_required=True,
+                    approval_granted=True,
+                    approval_actor="human_approval",
+                    approval_reason="irreversible",
+                    risk=4,
+                    task_id=session_task_id,
+                )
+            except Exception as exc:
+                failure_reason = (
+                    f"BLOCKED: audit log unavailable for UI action '{action.type}' ({exc})."
+                )
+                new_results.append(
+                    UIActionResult(action=action, success=False, error=failure_reason)
+                )
+                break
         result = executor.act(action)
         new_results.append(result)
         if is_side_effecting:

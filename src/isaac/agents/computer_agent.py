@@ -141,6 +141,35 @@ class ComputerAgentRunner:
                         run_id=run_id,
                     )
 
+                if actionable:
+                    from isaac.security.audit import record_action_intent
+
+                    try:
+                        record_action_intent(
+                            tool="computer_batch",
+                            effect="irreversible",
+                            arguments={"actions": actions, "cycle": cycle},
+                            path="computer_agent",
+                            approval_required=True,
+                            approval_granted=True,
+                            approval_actor="human_approval",
+                            approval_reason="irreversible",
+                            risk=4,
+                        )
+                    except Exception as exc:
+                        message = (
+                            f"BLOCKED: audit log unavailable for computer_batch ({exc}); "
+                            "actions were not executed."
+                        )
+                        self._emit("error", message=message)
+                        return AgentRunResult(
+                            output=message,
+                            iterations=cycle - 1,
+                            tool_calls=records,
+                            stopped_reason="audit_unavailable",
+                            run_id=run_id,
+                        )
+
                 backend = self._backend or get_desktop_backend()
                 if frame is None:
                     frame = backend.capture()

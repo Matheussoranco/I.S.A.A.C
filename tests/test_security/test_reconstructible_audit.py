@@ -150,6 +150,185 @@ def test_verify_detects_log_wipe_and_sidecar_or_external_anchor_fallback(tmp_pat
     assert res_ext.expected_count == 3
 
 
+def test_crash_between_append_and_anchor_writes_recovers_and_reanchors(tmp_path: Path) -> None:
+    """Crash windows between audit.jsonl append and anchor updates recover and re-anchor cleanly."""
+    audit_dir = tmp_path / "audit"
+    log = AuditLog(log_dir=audit_dir)
+    log.log("tool", "e1")
+    log.log("tool", "e2")
+
+    cp_before = (audit_dir / "checkpoint.json").read_text(encoding="utf-8")
+    prev_before = (audit_dir / "prev_hash").read_text(encoding="utf-8")
+
+    # Window A: crash after audit.jsonl append of e3, before BOTH checkpoint.json and prev_hash.
+    e3 = log.log("tool", "e3")
+    (audit_dir / "checkpoint.json").write_text(cp_before, encoding="utf-8")
+    (audit_dir / "prev_hash").write_text(prev_before, encoding="utf-8")
+
+    res_a = log.verify_integrity()
+    assert res_a.valid is True
+    assert res_a.count == 3
+
+    reopened_a = AuditLog(log_dir=audit_dir)
+    assert reopened_a.verify_chain() == (True, 3)
+    assert json.loads((audit_dir / "checkpoint.json").read_text("utf-8"))["last_hash"] == (
+        e3.entry_hash
+    )
+    assert (audit_dir / "prev_hash").read_text("utf-8").strip() == e3.entry_hash
+
+    # Window B: crash after checkpoint.json updated for e4, before prev_hash updated.
+    prev_at_e3 = (audit_dir / "prev_hash").read_text(encoding="utf-8")
+    e4 = reopened_a.log("tool", "e4")
+    (audit_dir / "prev_hash").write_text(prev_at_e3, encoding="utf-8")
+
+    res_b = reopened_a.verify_integrity()
+    assert res_b.valid is True
+    assert res_b.count == 4
+
+    reopened_b = AuditLog(log_dir=audit_dir)
+    e5 = reopened_b.log("tool", "e5")
+    assert e5.prev_hash == e4.entry_hash
+    assert reopened_b.verify_chain() == (True, 5)
+    assert (audit_dir / "prev_hash").read_text("utf-8").strip() == e5.entry_hash
+
+    # Real tail truncation is STILL caught after crash recovery.
+    lines = (audit_dir / "audit.jsonl").read_text(encoding="utf-8").strip().splitlines()
+    (audit_dir / "audit.jsonl").write_text("\n".join(lines[:3]) + "\n", encoding="utf-8")
+    res_trunc = reopened_b.verify_integrity()
+    assert res_trunc.valid is False
+    assert res_trunc.reason == "tail_truncation"
+    assert res_trunc.expected_count == 5
+
+
+def test_s4_fail_closed_blocks_externally_effective_actions_when_audit_unavailable(
+    isolated_audit: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Corrupt/locked audit log blocks externally effective calls pre-execution."""
+    # Seed and corrupt the audit log so any append fails closed.
+    log = get_audit_log()
+    log.log("system", "boot")
+    with (isolated_audit / "audit.jsonl").open("ab") as f:
+        f.write(b'{"incomplete":')
+
+    # 1. AgentLoop: irreversible tool MUST NOT run, while read-only tool still runs.
+    marker = tmp_path / "agent_side_effect.txt"
+
+    class _MarkerTool(IsaacTool):
+        name = "write_marker"
+        description = "creates marker"
+        effect = Effect.IRREVERSIBLE
+        risk_level = 4
+        requires_approval = True
+        parameters = {"type": "object", "properties": {}}
+
+        async def execute(self, **kwargs: Any) -> ToolResult:
+            marker.write_text("executed", encoding="utf-8")
+            return ToolResult(success=True, output="wrote")
+
+    loop = AgentLoop(
+        llm=_ScriptedLLM(
+            [
+                [
+                    {"name": "demo_read", "args": {"query": "ok"}, "id": "r1"},
+                    {"name": "write_marker", "args": {}, "id": "w1"},
+                ]
+            ]
+        ),
+        tools=[_ReadTool(), _MarkerTool()],
+        approval_callback=lambda _n, _a, _r: True,
+        max_iterations=3,
+    )
+    res = loop.run("Read then act")
+    assert res.tool_calls[0].success is True
+    assert res.tool_calls[1].success is False
+    assert "audit log unavailable" in res.tool_calls[1].output
+    assert not marker.exists()
+
+    # 2. Connector: irreversible connector call MUST NOT run.
+    conn_called: list[bool] = []
+
+    class _MutConn(BaseConnector):
+        name = "mut_conn"
+        description = "mut"
+        requires_env: list[str] = []
+
+        def run(self, **kwargs: Any) -> dict[str, Any]:
+            conn_called.append(True)
+            return {"ok": True}
+
+    monkeypatch.setattr(conn_registry, "_registry", {"mut_conn": _MutConn()})
+    tok = get_token_store().issue("mut_conn", action="execute", ttl_hours=1, max_uses=1)
+    conn_res = conn_registry.run_connector("mut_conn", capability_token=tok.token_id, action="post")
+    assert "audit log unavailable" in conn_res.get("error", "")
+    assert conn_called == []
+
+    # 3. Cron pre-run script MUST NOT run.
+    cron_marker = tmp_path / "cron_side_effect.txt"
+    task = cron_engine.add_task(
+        name="locked-cron",
+        schedule="0 * * * *",
+        command="mut_conn:action=post",
+        approved=True,
+        pre_run_script=f"touch {cron_marker}",
+        no_agent=True,
+    )
+    assert cron_engine._execute_task(task) == "error"
+    assert not cron_marker.exists()
+
+    # 4. ComputerAgentRunner MUST NOT perform UI actions.
+    performed: list[Any] = []
+    fake_frame = SimpleNamespace(png=b"PNG", width=800, height=600, left=0, top=0)
+    fake_backend = SimpleNamespace(
+        capture=lambda: fake_frame,
+        perform_computer_action=lambda action, _f: performed.append(action),
+    )
+    fake_client = SimpleNamespace(
+        responses=SimpleNamespace(
+            create=lambda **_kw: SimpleNamespace(
+                id="r1",
+                output=[
+                    SimpleNamespace(
+                        type="computer_call",
+                        call_id="cc1",
+                        actions=[{"type": "click", "x": 10, "y": 20}],
+                    )
+                ],
+            )
+        )
+    )
+    comp_res = ComputerAgentRunner(
+        client=fake_client,
+        backend=fake_backend,
+        approval_callback=lambda _n, _a, _r: True,
+        max_cycles=2,
+    ).run("Click")
+    assert comp_res.stopped_reason == "audit_unavailable"
+    assert performed == []
+
+    # 5. computer_use_node MUST NOT call executor.act.
+    acted: list[Any] = []
+    fake_gui = GUIState(screenshot_b64="abc", current_url="https://bank.example")
+    fake_exec = SimpleNamespace(
+        get_gui_state=lambda: fake_gui,
+        act=lambda a: acted.append(a) or UIActionResult(action=a, success=True),
+    )
+    monkeypatch.setattr("isaac.nodes.computer_use.get_ui_executor", lambda: fake_exec)
+    monkeypatch.setattr(
+        "isaac.llm.provider.get_llm",
+        lambda *_a, **_k: SimpleNamespace(
+            invoke=lambda _p: SimpleNamespace(
+                content=json.dumps({"done": False, "action": {"type": "click", "x": 5, "y": 5}})
+            )
+        ),
+    )
+    state = make_initial_state()
+    state["session_id"] = "sess-locked-ui"
+    state["plan"] = [PlanStep(id="s1", description="Click", status="active", mode="ui")]
+    state["ui_approval_callback"] = lambda _n, _a, _r: True
+    computer_use_node(state)
+    assert acted == []
+
+
 # ---------------------------------------------------------------------------
 # 2. S4: 100% reconstructibility across AgentLoop, secrets, cron, computer use, connectors
 # ---------------------------------------------------------------------------
@@ -251,12 +430,24 @@ def test_s4_agent_loop_reconstructs_all_outcomes_and_redacts_secrets(
 
     replay = audit_log.replay_task(result.run_id)
     assert replay.integrity.valid is True
-    assert len(replay.actions) == 4
-    assert replay.externally_effective_count == 3
+    # 1 read + 2 approved sends (each has intent + success) + 1 denied send = 6 records.
+    assert len(replay.actions) == 6
+    assert replay.externally_effective_count == 5
     # S4: 100% of externally effective actions are reconstructible.
     assert replay.reconstructible_externally_effective_count == replay.externally_effective_count
 
-    by_to = {a.arguments.get("to"): a for a in replay.actions if a.tool == "demo_send"}
+    final_sends = {
+        a.arguments.get("to"): a
+        for a in replay.actions
+        if a.tool == "demo_send" and a.outcome != "intent"
+    }
+    intent_sends = {
+        a.arguments.get("to"): a
+        for a in replay.actions
+        if a.tool == "demo_send" and a.outcome == "intent"
+    }
+    assert set(intent_sends) == {"bob@example.test", "alice@example.test"}
+    by_to = final_sends
     assert by_to["bob@example.test"].approval_actor == "operator_token"
     assert by_to["bob@example.test"].outcome == "success"
 
@@ -330,14 +521,20 @@ def test_s4_cron_pre_run_script_and_connector_reconstructible(
     assert "cron:pre_run_script" in tools
     assert "connector:demo_conn" in tools
 
-    script_act = next(a for a in replay.actions if a.tool == "cron:pre_run_script")
+    script_act = next(
+        a for a in replay.actions if a.tool == "cron:pre_run_script" and a.outcome == "success"
+    )
+    assert any(a.tool == "cron:pre_run_script" and a.outcome == "intent" for a in replay.actions)
     assert script_act.effect == "irreversible"
     assert script_act.approval_actor == f"cron_unattended:{task.id}"
     assert script_act.approval_digest == task.approval_digest
     assert script_act.arguments["script"] == "echo cron-prep-ok"
     assert script_act.outcome == "success"
 
-    conn_act = next(a for a in replay.actions if a.tool == "connector:demo_conn")
+    conn_act = next(
+        a for a in replay.actions if a.tool == "connector:demo_conn" and a.outcome == "success"
+    )
+    assert any(a.tool == "connector:demo_conn" and a.outcome == "intent" for a in replay.actions)
     assert conn_act.effect == "irreversible"
     assert conn_act.arguments["body"] == payload_text  # Untruncated!
     assert conn_act.approval_actor == f"capability_token:cron:{task.id}"
@@ -405,12 +602,12 @@ def test_s4_computer_agent_and_computer_use_node_reconstructible(
 
     audit_log = get_audit_log()
     comp_replay = audit_log.replay_task(comp_res.run_id)
-    assert len(comp_replay.actions) == 1
-    assert comp_replay.actions[0].tool == "computer_batch"
-    assert comp_replay.actions[0].effect == "irreversible"
-    assert comp_replay.actions[0].approval_actor == "human_approval"
-    assert comp_replay.actions[0].arguments["actions"] == [{"type": "click", "x": 120, "y": 240}]
-    assert comp_replay.actions[0].is_reconstructible is True
+    assert [a.outcome for a in comp_replay.actions] == ["intent", "success"]
+    assert comp_replay.actions[1].tool == "computer_batch"
+    assert comp_replay.actions[1].effect == "irreversible"
+    assert comp_replay.actions[1].approval_actor == "human_approval"
+    assert comp_replay.actions[1].arguments["actions"] == [{"type": "click", "x": 120, "y": 240}]
+    assert comp_replay.actions[1].is_reconstructible is True
 
     # 2. Graph computer_use_node (denied action)
     fake_gui = GUIState(screenshot_b64="abc", current_url="https://bank.example")
@@ -477,7 +674,7 @@ def test_cli_audit_verify_tasks_and_human_readable_replay(isolated_audit: Path) 
     tasks_res = runner.invoke(app, ["audit", "--tasks", "--json"])
     assert tasks_res.exit_code == 0, tasks_res.output
     rows = json.loads(tasks_res.output)
-    assert any(r["task_id"] == res.run_id and r["externally_effective"] == 1 for r in rows)
+    assert any(r["task_id"] == res.run_id and r["externally_effective"] >= 1 for r in rows)
 
     # 3. Human-readable replay
     replay_res = runner.invoke(app, ["audit", "--task", res.run_id])

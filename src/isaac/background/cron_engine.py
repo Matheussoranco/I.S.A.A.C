@@ -694,6 +694,26 @@ def _execute_task_audited(task: CronTask, cron_task_id: str, record_action: Any)
                 task_id=cron_task_id,
             )
             return "blocked"
+        from isaac.security.audit import record_action_intent
+
+        try:
+            record_action_intent(
+                tool="cron:pre_run_script",
+                effect="irreversible",
+                arguments={"task_id": task.id, "script": task.pre_run_script},
+                path="cron_script",
+                approval_required=True,
+                approval_granted=True,
+                approval_actor=f"cron_unattended:{task.id}",
+                approval_reason="unattended_approval",
+                approval_digest=task.approval_digest,
+                risk=4,
+                task_id=cron_task_id,
+            )
+        except Exception as exc:
+            _append_log(task.id, "error", f"pre_run_script blocked (audit unavailable): {exc}")
+            record_run_output(task.id, task.name, f"pre_run_script audit error: {exc}")
+            return "error"
         script_started = time.monotonic()
         try:
             _step(task.id, "pre_run_script:start")

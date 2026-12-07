@@ -18,6 +18,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from isaac.security.secret_broker import scrub, scrub_obj
 from isaac.skills.connectors.base import BaseConnector
 
 logger = logging.getLogger(__name__)
@@ -177,9 +178,28 @@ def run_connector(
         logger.error("Capability validation failed for connector %s: %s", name, exc)
         return {"error": f"Connector '{name}' authorization failed."}
 
+    from isaac.security.audit import record_action_intent
+
+    if effect != "read":
+        try:
+            record_action_intent(
+                tool=tool_label,
+                effect=effect,
+                arguments=kwargs,
+                path="connector",
+                approval_required=True,
+                approval_granted=True,
+                approval_actor=token_actor,
+                approval_reason="capability_token",
+                risk=4 if effect == "irreversible" else 2,
+            )
+        except Exception as exc:
+            return {"error": f"BLOCKED: audit log unavailable for connector '{name}' ({exc})."}
+
     audit_connector(name, "invoke", str(kwargs)[:200])
     try:
-        result = connector.run(**kwargs)
+        # T09: connector output reaches the model and memory; scrub credentials first.
+        result = scrub_obj(connector.run(**kwargs))
         audit_connector(name, "success", str(result)[:200])
         is_error = isinstance(result, dict) and bool(result.get("error"))
         record_action(
@@ -198,7 +218,8 @@ def run_connector(
         )
         return result
     except Exception as exc:
-        audit_connector(name, "error", str(exc)[:200])
+        message = scrub(str(exc))
+        audit_connector(name, "error", message[:200])
         record_action(
             tool=tool_label,
             effect=effect,
@@ -210,7 +231,7 @@ def run_connector(
             approval_actor=token_actor,
             approval_reason="capability_token",
             risk=4 if effect == "irreversible" else 2,
-            result_summary=str(exc),
+            result_summary=message,
             duration_ms=(time.monotonic() - started) * 1000,
         )
-        return {"error": str(exc)}
+        return {"error": message}

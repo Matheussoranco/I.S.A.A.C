@@ -48,6 +48,10 @@ DENIED_FILE_NAMES = frozenset(
 
 DENIED_SUFFIXES = frozenset({".pem", ".key", ".pfx", ".p12", ".kdbx"})
 
+#: Files under ``/proc`` that expose a process's environment or arguments, where API keys
+#: and tokens live (T09).
+DENIED_PROC_FILES = frozenset({"environ", "cmdline"})
+
 
 def is_sensitive_path(path: Path) -> bool:
     """Return whether *path* is, or is inside, a credential location."""
@@ -57,6 +61,8 @@ def is_sensitive_path(path: Path) -> bool:
     if any(part in DENIED_DIR_NAMES for part in resolved_parts[:-1]):
         return True
     name = path.name.lower().rstrip(" .")
+    if len(resolved_parts) > 1 and resolved_parts[1] == "proc" and name in DENIED_PROC_FILES:
+        return True
     return (
         name in DENIED_DIR_NAMES
         or name in DENIED_FILE_NAMES

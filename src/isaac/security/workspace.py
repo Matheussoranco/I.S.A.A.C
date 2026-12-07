@@ -35,6 +35,27 @@ def allowed_roots() -> list[Path]:
     return [Path(p).expanduser().resolve() for p in get_settings().allowed_paths]
 
 
+def is_isaac_private(target: Path) -> bool:
+    """Whether *target* is ISAAC's own data rather than the shared workspace (T09).
+
+    ISAAC's data directories hold profile ``.env`` files, ``mcp.json`` server tokens,
+    memory, capability tokens and the audit log. Even when a user adds their home
+    directory to ``allowed_paths``, file tools may reach only the workspace inside it.
+    """
+    from isaac.config.profiles import isaac_root
+    from isaac.config.settings import get_settings
+
+    home = Path(get_settings().isaac_home).expanduser().resolve()
+    shared = [home / "workspace"]
+    scoped = current_workspace()
+    if scoped is not None:
+        shared.append(scoped)
+    if any(target.is_relative_to(root) for root in shared):
+        return False
+    private = {home, isaac_root().expanduser().resolve()}
+    return any(target.is_relative_to(root) for root in private)
+
+
 def resolve_allowed(path: str | Path) -> Path | None:
     from isaac.security.path_policy import is_sensitive_path
 
@@ -43,7 +64,7 @@ def resolve_allowed(path: str | Path) -> Path | None:
         if not str(path) or not raw.is_absolute():
             return None
         target = raw.resolve()
-        if is_sensitive_path(raw) or is_sensitive_path(target):
+        if is_sensitive_path(raw) or is_sensitive_path(target) or is_isaac_private(target):
             return None
         if any(target.is_relative_to(root) for root in allowed_roots()):
             return target
@@ -61,7 +82,7 @@ def resolve_allowed_link(path: str | Path) -> Path | None:
         if not str(path) or not raw.is_absolute() or raw.name in ("", ".", ".."):
             return None
         candidate = raw.parent.resolve() / raw.name
-        if is_sensitive_path(raw) or is_sensitive_path(candidate):
+        if is_sensitive_path(raw) or is_sensitive_path(candidate) or is_isaac_private(candidate):
             return None
         if any(candidate.parent.is_relative_to(root) for root in allowed_roots()):
             return candidate

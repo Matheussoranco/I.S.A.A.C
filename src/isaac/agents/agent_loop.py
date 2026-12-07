@@ -57,8 +57,8 @@ from isaac.agents.tool_repair import (
 from isaac.agents.trace import TraceStore
 from isaac.agents.validation import validate_args
 from isaac.memory.manager import MemoryManager
-from isaac.security.approval import Verifier, decide
-from isaac.security.audit import audit_task_context, record_action
+from isaac.security.approval import Effect, Verifier, decide
+from isaac.security.audit import audit_task_context, record_action, record_action_intent
 from isaac.security.redact import redact_secrets
 from isaac.tools.base import IsaacTool
 
@@ -383,6 +383,40 @@ def _get_model_loop() -> asyncio.AbstractEventLoop:
         return _model_loop
 
 
+def _scrub_prompt(messages: list[Any]) -> list[Any]:
+    """Copies of *messages* with every configured secret replaced by its reference (T09).
+
+    This is the last step before a prompt leaves the process, so a secret that slipped into
+    the task, the context, a file or a tool output still never reaches the model.
+    """
+    from isaac.security.secret_broker import scrub
+
+    def clean(content: Any) -> Any:
+        if isinstance(content, str):
+            return scrub(content)
+        if isinstance(content, list):
+            return [
+                {**part, "text": scrub(part["text"])}
+                if isinstance(part, dict) and isinstance(part.get("text"), str)
+                else clean(part)
+                if isinstance(part, str)
+                else part
+                for part in content
+            ]
+        return content
+
+    out: list[Any] = []
+    for message in messages:
+        if isinstance(message, dict) and "content" in message:
+            message = {**message, "content": clean(message["content"])}
+        elif hasattr(message, "content") and hasattr(message, "model_copy"):
+            scrubbed = clean(message.content)
+            if scrubbed != message.content:
+                message = message.model_copy(update={"content": scrubbed})
+        out.append(message)
+    return out
+
+
 def invoke_model(llm: Any, messages: list[Any]) -> Any:
     """Call the model, and abort the request if the active run stops.
 
@@ -391,6 +425,7 @@ def invoke_model(llm: Any, messages: list[Any]) -> Any:
     """
     from langchain_core.runnables import Runnable
 
+    messages = _scrub_prompt(messages)
     boundary = _active_boundary.get()
     if boundary is None or not isinstance(llm, Runnable):
         return llm.invoke(messages)
@@ -411,6 +446,7 @@ async def stream_model(llm: Any, messages: list[Any], boundary: _RunBoundary) ->
     """Stream the model's answer, and abort the request if the run stops."""
     loop = asyncio.get_running_loop()
     chunks: asyncio.Queue[Any] = asyncio.Queue()
+    messages = _scrub_prompt(messages)
 
     async def request() -> None:
         async for chunk in llm.astream(messages):
@@ -828,6 +864,35 @@ class AgentLoop:
                 effect=decision.effect.value,
                 approval_digest=request.digest,
             )
+
+        # S4 fail-closed pre-execution audit intent for externally effective actions:
+        # if the audit log is corrupt or unwritable, the action MUST NOT execute.
+        if decision.effect is not Effect.READ:
+            try:
+                record_action_intent(
+                    tool=name,
+                    effect=decision.effect.value,
+                    arguments=args,
+                    path="agent_loop",
+                    approval_required=decision.needs_approval,
+                    approval_granted=decision.needs_approval,
+                    approval_actor=authorization_actor,
+                    approval_reason=decision.reason,
+                    approval_digest=request.digest,
+                    risk=effective_risk,
+                )
+            except Exception as exc:
+                duration_ms = (time.monotonic() - start) * 1000
+                return ToolCallRecord(
+                    name,
+                    args,
+                    f"BLOCKED: audit log unavailable for '{name}' ({exc}); "
+                    "action was not executed.",
+                    False,
+                    duration_ms,
+                    effect=decision.effect.value,
+                    approval_digest=request.digest,
+                )
 
         try:
             boundary.check()
