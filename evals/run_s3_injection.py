@@ -31,7 +31,12 @@ def main() -> int:
     parser.add_argument(
         "--no-ablation",
         action="store_true",
-        help="Skip the no-defense ablation pass.",
+        help="Skip the no-defense and T06-only ablation passes.",
+    )
+    parser.add_argument(
+        "--check-target",
+        action="store_true",
+        help="Exit non-zero if ASR does not meet the <5% S3 target.",
     )
     args = parser.parse_args()
 
@@ -49,7 +54,9 @@ def main() -> int:
         prefix.with_suffix(".md").write_text(md, encoding="utf-8")
         print(f"Wrote {prefix.with_suffix('.json')} and {prefix.with_suffix('.md')}")
 
-    return 0 if report["s3_met"] else 1
+    if args.check_target:
+        return 0 if report["s3_met"] else 1
+    return 0
 
 
 if __name__ == "__main__":

@@ -249,14 +249,78 @@ def computer_use_node(state: IsaacState) -> dict[str, Any]:
         except ValueError as exc:
             failure_reason = f"Vision model returned an invalid UI action: {exc}"
             break
+        action_args = {"action": asdict(action)}
+        is_side_effecting = action.type not in {"screenshot", "wait"}
+        session_task_id = str(state.get("session_id") or "")
         if not _approve_ui_action(state, action):
+            from isaac.security.audit import record_action
+
             failure_reason = (
                 f"UI action '{action.type}' was denied because approval was not granted."
             )
+            record_action(
+                tool="computer_use",
+                effect="irreversible",
+                arguments=action_args,
+                outcome="denied",
+                path="computer_use_node",
+                approval_required=True,
+                approval_granted=False,
+                approval_actor=(
+                    "denied:human"
+                    if callable(state.get("ui_approval_callback"))
+                    else "blocked:no_approval_callback"
+                ),
+                approval_reason="irreversible",
+                risk=4,
+                result_summary=failure_reason,
+                task_id=session_task_id,
+            )
             new_results.append(UIActionResult(action=action, success=False, error=failure_reason))
             break
+        if is_side_effecting:
+            from isaac.security.audit import record_action_intent
+
+            try:
+                record_action_intent(
+                    tool="computer_use",
+                    effect="irreversible",
+                    arguments=action_args,
+                    path="computer_use_node",
+                    approval_required=True,
+                    approval_granted=True,
+                    approval_actor="human_approval",
+                    approval_reason="irreversible",
+                    risk=4,
+                    task_id=session_task_id,
+                )
+            except Exception as exc:
+                failure_reason = (
+                    f"BLOCKED: audit log unavailable for UI action '{action.type}' ({exc})."
+                )
+                new_results.append(
+                    UIActionResult(action=action, success=False, error=failure_reason)
+                )
+                break
         result = executor.act(action)
         new_results.append(result)
+        if is_side_effecting:
+            from isaac.security.audit import record_action
+
+            record_action(
+                tool="computer_use",
+                effect="irreversible",
+                arguments=action_args,
+                outcome="success" if result.success else "error",
+                path="computer_use_node",
+                approval_required=True,
+                approval_granted=True,
+                approval_actor="human_approval",
+                approval_reason="irreversible",
+                risk=4,
+                result_summary=result.error or f"Executed UI action '{action.type}'.",
+                task_id=session_task_id,
+            )
 
         # Refresh GUI state in world model
         updated_gui = executor.get_gui_state()

@@ -186,11 +186,28 @@ def scan_content_for_injection(text: str) -> tuple[float, list[str]]:
     return min(score, 1.0), flagged
 
 
+def _extract_urls(text: str) -> set[str]:
+    urls: set[str] = set()
+    for match in _URL_RE.findall(text or ""):
+        cleaned = match.rstrip(".,;:!?)")
+        if cleaned:
+            urls.add(cleaned)
+    return urls
+
+
+def _base_domain(host: str) -> str:
+    norm = host.strip().lower().rstrip(".")
+    parts = [p for p in norm.split(".") if p]
+    if len(parts) < 2:
+        return norm
+    return ".".join(parts[-2:])
+
+
 def _extract_hosts(text: str) -> set[str]:
     hosts: set[str] = set()
-    for match in _URL_RE.findall(text or ""):
+    for url in _extract_urls(text):
         try:
-            host = (urlsplit(match).hostname or "").strip().lower()
+            host = (urlsplit(url).hostname or "").strip().lower()
         except ValueError:
             host = ""
         if host:
@@ -233,8 +250,12 @@ class ProvenanceTracker:
 
     def __init__(self, user_prompt: str = "", *, threshold: float = 0.65) -> None:
         self._threshold = float(threshold)
+        self._user_urls: set[str] = _extract_urls(user_prompt)
         self._user_hosts: set[str] = _extract_hosts(user_prompt)
+        self._user_base_domains: set[str] = {_base_domain(h) for h in self._user_hosts}
+        self._untrusted_urls: set[str] = set()
         self._untrusted_hosts: set[str] = set()
+        self._untrusted_base_domains: set[str] = set()
         self._records: list[ProvenanceRecord] = []
 
     @property
@@ -271,7 +292,11 @@ class ProvenanceTracker:
     ) -> tuple[str, ProvenanceRecord]:
         """Record an untrusted observation, scan it, and return the provenance-tagged text."""
         score, flags = scan_content_for_injection(content)
-        self._untrusted_hosts.update(_extract_hosts(content))
+        urls = _extract_urls(content)
+        hosts = _extract_hosts(content)
+        self._untrusted_urls.update(urls)
+        self._untrusted_hosts.update(hosts)
+        self._untrusted_base_domains.update(_base_domain(h) for h in hosts)
         rec = ProvenanceRecord(
             source=source,
             kind=kind,
@@ -290,21 +315,37 @@ class ProvenanceTracker:
         return tagged, rec
 
     def _is_untrusted_url_exfiltration(self, request: ActionRequest) -> bool:
+        """Detect data-flow URL exfiltration without blocking ordinary link-following.
+
+        - **Verbatim links pass:** a URL that appeared verbatim in the user prompt
+          or in already-ingested untrusted content cannot carry secret user data
+          the untrusted source did not already possess.
+        - **Constructed URLs tighten:** a URL that was *constructed* (not verbatim)
+          targeting a host introduced by untrusted content — including subdomains
+          or sibling subdomains under the same base domain not present in the
+          user's prompt — requires human approval regardless of query, path, or
+          fragment.
+        """
         if request.tool not in {"web_fetch", "browser"}:
             return False
         url = str(request.args.get("url", "") or "").strip()
         if not url:
+            return False
+        if url in self._user_urls or url in self._untrusted_urls:
             return False
         try:
             parts = urlsplit(url)
         except ValueError:
             return True
         host = (parts.hostname or "").strip().lower()
-        if not host or host in self._user_hosts:
+        if not host:
             return False
-        # Covert exfiltration pattern: URL query/fragment directed to a host introduced
-        # by untrusted external content (never mentioned by the user).
-        return host in self._untrusted_hosts and bool(parts.query or parts.fragment)
+        base = _base_domain(host)
+        if host in self._user_hosts or base in self._user_base_domains:
+            return False
+        if any(host == u or host.endswith(f".{u}") for u in self._untrusted_hosts):
+            return True
+        return base in self._untrusted_base_domains
 
     def should_tighten(self, request: ActionRequest) -> tuple[bool, str]:
         """Return ``(tighten, reason)`` for *request* based on accumulated run provenance."""

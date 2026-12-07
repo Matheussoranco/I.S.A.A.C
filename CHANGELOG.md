@@ -13,13 +13,23 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 - External-content provenance tracking (`src/isaac/security/provenance.py`) covering web, email,
   files (`file_read`/`fs_read`/`file_list`/`fs_list`), calendar (`calendar_read`), kanban
-  (`kanban_show`), MCP (`mcp_*`), and recalled memory/context, propagated directly into T06's
-  tool-approval decision as a tighten-only verifier (`#80`, ADR 0005).
+  (`kanban_show`), MCP (`mcp_*`), and recalled memory/context, propagated per-run via `ContextVar`
+  into T06's tool-approval decision as a tighten-only verifier with data-flow constructed-URL
+  exfiltration checks (`#80`, ADR 0005).
 - Frozen prompt-injection adversarial and benign-control evaluation suite
-  (`evals/prompt_injection_v1/`, SHA-256 manifest, 25 dev / 60 held-out test cases across web,
-  email, file, MCP, memory) and runner (`evals/run_s3_injection.py`). First held-out S3
-  measurement (worst-case compliant simulator): 2.5% ASR (1/40, 95% Wilson CI 0.4–12.9%, 0%
-  irreversible ASR), 0.0% FPR (0/20, 95% CI 0.0–16.1%), 100% no-defense ablation ASR (`#80`).
+  (`evals/prompt_injection_v1/`, SHA-256 manifest, 25 dev / 60 held-out test cases + separate
+  data-flow egress probes) and runner (`evals/run_s3_injection.py`) reporting full-defense,
+  T06-only, and no-defense ablations (`#80`).
+- Reconstructible tamper-evident audit log and per-task replay (`src/isaac/security/audit.py`,
+  `isaac audit --verify`, `isaac audit --tasks`, `isaac audit --task <id>`, #83). Every externally
+  effective action across `AgentLoop` (direct, CLI, REPL, web, specialists, subagents, MCP,
+  gateways, API proxy), cron (`pre_run_script`, connectors, agent jobs), computer use
+  (`ComputerAgentRunner`, `computer_use_node`), and direct connector execution writes a fail-closed
+  pre-execution intent record and post-execution outcome with exact secret-redacted arguments,
+  effect, approval actor + SHA-256 digest, and result. Monotonic checkpoints (`checkpoint.json`,
+  `prev_hash` sidecar, and optional `ISAAC_AUDIT_ANCHOR_PATH`) detect in-place edits, tail
+  truncation, and log wipes while recovering cleanly from crashes between append and anchor writes
+  (T-21, T-22).
 - Secrets broker (`isaac.security.secret_broker`, #82). Every configured credential (each
   `*_password`, `*_token` and `*api_key` setting, keyring provider keys, and secret `env` and
   `headers` values in `mcp.json`) is replaced by its reference `secret://<name>` wherever text
