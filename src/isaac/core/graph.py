@@ -234,6 +234,18 @@ def _retain_turn_messages(
     return [*submitted, *updates]
 
 
+def _approve_ui_action(name: str, args: dict[str, Any], risk: int) -> bool:
+    """The CLI's explicit approval channel for computer use (T06: full, exact arguments)."""
+    from isaac.security.approval import format_approval_request
+
+    print("\nApproval required for a computer action:")
+    print(format_approval_request(name, args, risk))
+    try:
+        return input("Allow this action? [y/N] ").strip().lower() in {"y", "yes"}
+    except (EOFError, KeyboardInterrupt):
+        return False
+
+
 def build_and_run() -> int:
     """Entry-point for ``python -m isaac``.
 
@@ -298,16 +310,6 @@ def build_and_run() -> int:
     compiled = build_graph()
     state = make_initial_state()
     state["session_id"] = str(uuid.uuid4())
-
-    def _approve_ui_action(_name: str, args: dict[str, Any], risk: int) -> bool:
-        """Provide the CLI's explicit approval channel for computer use."""
-        action = args.get("action", {})
-        action_type = action.get("type", "unknown") if isinstance(action, dict) else "unknown"
-        print(f"\nApproval required: computer action '{action_type}' (risk {risk}/5).")
-        try:
-            return input("Allow this action? [y/N] ").strip().lower() in {"y", "yes"}
-        except (EOFError, KeyboardInterrupt):
-            return False
 
     state["ui_approval_callback"] = _approve_ui_action
 

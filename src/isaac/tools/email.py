@@ -16,6 +16,7 @@ import ssl
 from contextlib import suppress
 from typing import Any
 
+from isaac.security.approval import Effect
 from isaac.tools.base import IsaacTool, ToolResult
 
 logger = logging.getLogger(__name__)
@@ -120,6 +121,7 @@ class EmailReadTool(IsaacTool):
     """Read emails via IMAP."""
 
     name = "email_read"
+    effect = Effect.READ
     description = "Read recent emails from an IMAP mailbox."
     risk_level = 2
     requires_approval = False
@@ -171,6 +173,7 @@ class EmailSendTool(IsaacTool):
     """Send an email via SMTP.  Risk 4 — always requires approval."""
 
     name = "email_send"
+    effect = Effect.IRREVERSIBLE
     description = "Send an email via SMTP. High risk — requires human approval."
     risk_level = 4
     requires_approval = True

@@ -12,6 +12,7 @@ import time
 from typing import Any
 
 from isaac.config.settings import get_settings
+from isaac.security.approval import Effect
 from isaac.tools.base import IsaacTool, ToolResult
 
 logger = logging.getLogger(__name__)
@@ -63,6 +64,7 @@ class WebSearchTool(IsaacTool):
     """Search the web, with Searx as a fallback."""
 
     name = "web_search"
+    effect = Effect.READ
     description = "Search the web. The query is sent to DuckDuckGo and other public search engines."
     risk_level = 2
     requires_approval = False

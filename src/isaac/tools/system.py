@@ -13,6 +13,7 @@ import platform
 import shutil
 from typing import Any
 
+from isaac.security.approval import Effect
 from isaac.tools.base import IsaacTool, ToolResult
 
 
@@ -20,6 +21,7 @@ class SystemInfoTool(IsaacTool):
     """Report read-only information about the host machine."""
 
     name = "system_info"
+    effect = Effect.READ
     description = (
         "Report read-only facts about the host PC: operating system and version, "
         "CPU cores and load, total/available memory, and disk usage per drive. "

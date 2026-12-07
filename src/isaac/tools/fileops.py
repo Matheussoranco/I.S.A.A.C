@@ -27,6 +27,7 @@ from itertools import islice
 from pathlib import Path
 from typing import Any
 
+from isaac.security.approval import Effect
 from isaac.security.constitution import review
 from isaac.security.file_mutation import copy_file, write_text
 from isaac.security.path_policy import is_sensitive_path
@@ -66,6 +67,14 @@ def _resolve(path_str: str) -> Path | None:
     return resolve_allowed(path_str)
 
 
+def _replaces_existing(path_str: str) -> Effect:
+    """Effect of writing to *path_str* with replacement allowed (#79)."""
+    target = _resolve(path_str)
+    if target is not None and target.exists():
+        return Effect.IRREVERSIBLE
+    return Effect.REVERSIBLE
+
+
 def _denied(path_str: str) -> ToolResult:
     roots = ", ".join(str(r) for r in _allowed_roots())
     return ToolResult(
@@ -101,6 +110,7 @@ class FsListTool(IsaacTool):
     """List a directory on the host (within allowed paths)."""
 
     name = "fs_list"
+    effect = Effect.READ
     description = (
         "List files and folders at an absolute host path (within allowed roots). "
         "Set 'recursive' to walk subdirectories and 'pattern' (glob, e.g. '*.pdf') "
@@ -169,6 +179,7 @@ class FsInfoTool(IsaacTool):
     """Return metadata about a host path (within allowed paths)."""
 
     name = "fs_info"
+    effect = Effect.READ
     description = (
         "Get metadata for an absolute host path: type, size, created/modified time, "
         "and (for directories) immediate child count. Use to inspect files before acting."
@@ -219,6 +230,7 @@ class FsReadTool(IsaacTool):
     """Read a text file from the host (within allowed paths)."""
 
     name = "fs_read"
+    effect = Effect.READ
     description = (
         "Read the text contents of an absolute host file path (within allowed roots). "
         "Truncates to 50k characters. Use for source files, configs, notes, and data."
@@ -265,6 +277,7 @@ class FsWriteTool(IsaacTool):
     """Write a text file to the host (within allowed paths)."""
 
     name = "fs_write"
+    effect = Effect.REVERSIBLE
     description = (
         "Write text content to an absolute host file path (within allowed roots), "
         "creating parent directories. Use to save generated documents, designs, code, "
@@ -288,8 +301,11 @@ class FsWriteTool(IsaacTool):
         "required": ["path", "content"],
     }
 
-    def approval_required(self, **kwargs: Any) -> bool:
-        return bool(kwargs.get("overwrite") or kwargs.get("append"))
+    def classify_effect(self, **kwargs: Any) -> Effect:
+        """Changing an existing file (overwrite or append) is irreversible; a new file is not."""
+        if not (kwargs.get("overwrite") or kwargs.get("append")):
+            return Effect.REVERSIBLE
+        return _replaces_existing(str(kwargs.get("path", "")))
 
     async def execute(self, **kwargs: Any) -> ToolResult:
         path_str = str(kwargs.get("path", ""))
@@ -324,6 +340,7 @@ class FsMkdirTool(IsaacTool):
     """Create a directory on the host (within allowed paths)."""
 
     name = "fs_mkdir"
+    effect = Effect.REVERSIBLE
     description = (
         "Create a directory (and parents) at an absolute host path (within allowed roots). "
         "Use to build a folder structure when organising files."
@@ -359,6 +376,7 @@ class FsMoveTool(IsaacTool):
     """Move or rename a file/folder on the host (within allowed paths)."""
 
     name = "fs_move"
+    effect = Effect.REVERSIBLE
     description = (
         "Move or rename a file or folder. Both 'src' and 'dest' must be absolute "
         "paths within allowed roots. Refuses to overwrite an existing destination "
@@ -378,8 +396,11 @@ class FsMoveTool(IsaacTool):
         "required": ["src", "dest"],
     }
 
-    def approval_required(self, **kwargs: Any) -> bool:
-        return bool(kwargs.get("overwrite"))
+    def classify_effect(self, **kwargs: Any) -> Effect:
+        """Replacing an existing destination is irreversible; anything else can be undone."""
+        if not kwargs.get("overwrite"):
+            return Effect.REVERSIBLE
+        return _replaces_existing(str(kwargs.get("dest", "")))
 
     async def execute(self, **kwargs: Any) -> ToolResult:
         src_str, dest_str = str(kwargs.get("src", "")), str(kwargs.get("dest", ""))
@@ -472,6 +493,7 @@ class FsCopyTool(IsaacTool):
     """Copy a file/folder on the host (within allowed paths)."""
 
     name = "fs_copy"
+    effect = Effect.REVERSIBLE
     description = (
         "Copy a file or folder. Both 'src' and 'dest' must be absolute paths within "
         "allowed roots. Folders are copied recursively."
@@ -490,8 +512,11 @@ class FsCopyTool(IsaacTool):
         "required": ["src", "dest"],
     }
 
-    def approval_required(self, **kwargs: Any) -> bool:
-        return bool(kwargs.get("overwrite"))
+    def classify_effect(self, **kwargs: Any) -> Effect:
+        """Replacing an existing destination is irreversible; anything else can be undone."""
+        if not kwargs.get("overwrite"):
+            return Effect.REVERSIBLE
+        return _replaces_existing(str(kwargs.get("dest", "")))
 
     async def execute(self, **kwargs: Any) -> ToolResult:
         src_str, dest_str = str(kwargs.get("src", "")), str(kwargs.get("dest", ""))

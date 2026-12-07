@@ -7,6 +7,7 @@ from typing import Any
 from langchain_core.messages import AIMessage
 
 from isaac.agents.agent_loop import AgentLoop
+from isaac.security.approval import Effect
 from isaac.tools.base import IsaacTool, ToolResult
 from tests.test_agents.test_agent_loop import FakeLLM, _tool_call
 
@@ -15,6 +16,7 @@ class StaticTool(IsaacTool):
     """Always succeeds with the same output — never makes progress."""
 
     name = "static"
+    effect = Effect.READ
     description = "Returns a constant string."
     risk_level = 1
     parameters = {
@@ -34,6 +36,7 @@ class DistinctTool(IsaacTool):
     """Succeeds with a fresh output every call — always makes progress."""
 
     name = "distinct"
+    effect = Effect.READ
     description = "Returns a counter."
     risk_level = 1
     parameters = {

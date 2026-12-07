@@ -12,6 +12,8 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any
 
+from isaac.security.approval import Effect
+
 logger = logging.getLogger(__name__)
 
 
@@ -40,6 +42,11 @@ class IsaacTool(ABC):
         Whether human approval is needed before execution.
     sandbox_required:
         Whether the tool must run inside a Docker container.
+    effect:
+        What a call does to the world (``read``, ``reversible``, ``irreversible``); see
+        :mod:`isaac.security.approval`. ``None`` means undeclared and is treated as
+        irreversible. Tools whose effect depends on the arguments override
+        :meth:`classify_effect`.
     """
 
     name: str = ""
@@ -47,6 +54,7 @@ class IsaacTool(ABC):
     risk_level: int = 1
     requires_approval: bool = False
     sandbox_required: bool = False
+    effect: Effect | None = None
 
     #: JSON-Schema describing the keyword arguments accepted by ``execute``.
     #: Used to build native LLM tool-calling schemas (``bind_tools``).  The
@@ -108,6 +116,10 @@ class IsaacTool(ABC):
     def effective_risk_level(self, **kwargs: Any) -> int:
         """Return the risk level for this particular invocation."""
         return self.risk_level
+
+    def classify_effect(self, **kwargs: Any) -> Effect | None:
+        """Return the effect of this particular invocation (default: the declared ``effect``)."""
+        return self.effect
 
     def to_function_schema(self) -> dict[str, Any]:
         """Return an OpenAI/Anthropic-style function schema for native tool calling.

@@ -10,6 +10,7 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from isaac.security.approval import Effect
 from isaac.tools.base import IsaacTool, ToolResult
 
 logger = logging.getLogger(__name__)
@@ -88,6 +89,7 @@ class CalendarReadTool(IsaacTool):
     """Read upcoming calendar events via CalDAV."""
 
     name = "calendar_read"
+    effect = Effect.READ
     description = "Read upcoming events from a CalDAV calendar."
     risk_level = 1
     requires_approval = False
@@ -132,6 +134,7 @@ class CalendarWriteTool(IsaacTool):
     """Create a calendar event.  Risk 4 — requires approval."""
 
     name = "calendar_write"
+    effect = Effect.IRREVERSIBLE
     description = "Create a calendar event via CalDAV. Requires human approval."
     risk_level = 4
     requires_approval = True

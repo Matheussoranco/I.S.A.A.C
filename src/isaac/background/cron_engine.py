@@ -49,7 +49,13 @@ class CronTask:
     command: str = ""  # free-form description or connector call
     enabled: bool = True
     approved: bool = False
-    """Explicit authorization for unattended connector/host execution."""
+    """Explicit authorization for unattended connector/host execution.
+
+    Only valid together with ``approval_digest`` (the stored step it covers),
+    ``approval_expires_at`` and ``approval_runs_left`` (ADR 0004, T06)."""
+    approval_digest: str = ""
+    approval_expires_at: str = ""
+    approval_runs_left: int = 0
     last_run: str = ""  # ISO datetime
     last_status: str = ""  # "ok" | "error" | ""
     created_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
@@ -76,6 +82,74 @@ class CronTask:
 
 def _task_from_dict(d: dict[str, Any]) -> CronTask:
     return CronTask(**{k: v for k, v in d.items() if k in CronTask.__dataclass_fields__})
+
+
+# ---------------------------------------------------------------------------
+# Unattended approval (ADR 0004, T06 #79)
+# ---------------------------------------------------------------------------
+
+#: Defaults for ``--approve-unattended``: the approval lapses after this many
+#: days or runs, whichever comes first.
+UNATTENDED_APPROVAL_DAYS = 30
+UNATTENDED_APPROVAL_RUNS = 100
+
+
+def task_scope_digest(task: CronTask) -> str:
+    """SHA-256 of everything that decides what an unattended run does.
+
+    Editing any of these fields (in the manifest or otherwise) voids the approval.
+    """
+    import hashlib
+
+    scope = {
+        "command": task.command,
+        "skill": task.skill,
+        "model": task.model,
+        "provider": task.provider,
+        "pre_run_script": task.pre_run_script,
+        "no_agent": task.no_agent,
+        "context_from": list(task.context_from),
+        "deliver_to": list(task.deliver_to),
+    }
+    canonical = json.dumps(scope, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def grant_unattended_approval(
+    task: CronTask,
+    *,
+    days: int = UNATTENDED_APPROVAL_DAYS,
+    runs: int = UNATTENDED_APPROVAL_RUNS,
+) -> CronTask:
+    """Approve *task*'s current stored step for at most *days* and *runs* (in place)."""
+    if int(days) < 1 or int(runs) < 1:
+        raise ValueError("unattended approval needs days >= 1 and runs >= 1")
+    from datetime import timedelta
+
+    task.approved = True
+    task.approval_digest = task_scope_digest(task)
+    task.approval_expires_at = (datetime.now(UTC) + timedelta(days=int(days))).isoformat()
+    task.approval_runs_left = int(runs)
+    return task
+
+
+def unattended_approval_problem(task: CronTask) -> str:
+    """Why *task* may not run unattended now, or ``""`` if it may."""
+    if not task.approved:
+        return "unattended execution was not explicitly approved when the task was created"
+    if not task.approval_digest or task.approval_digest != task_scope_digest(task):
+        return "the stored step changed (or predates bound approvals); re-approve it"
+    try:
+        expires = datetime.fromisoformat(task.approval_expires_at)
+        if expires.tzinfo is None:
+            return "approval expiry is malformed; re-approve it"
+    except (TypeError, ValueError):
+        return "approval has no valid expiry; re-approve it"
+    if datetime.now(UTC) >= expires:
+        return "the unattended approval expired; re-approve it"
+    if task.approval_runs_left < 1:
+        return "the unattended approval has no runs left; re-approve it"
+    return ""
 
 
 # ---------------------------------------------------------------------------
@@ -257,8 +331,13 @@ def add_task(
     context_from: list[str] | None = None,
     deliver_to: list[str] | None = None,
     timeout_seconds: int = 180,
+    approval_days: int = UNATTENDED_APPROVAL_DAYS,
+    approval_runs: int = UNATTENDED_APPROVAL_RUNS,
 ) -> CronTask:
     """Create and persist a new cron task.  Returns the created task.
+
+    With ``approved=True`` the stored step is approved for unattended runs for at
+    most ``approval_days`` days and ``approval_runs`` runs (ADR 0004).
 
     ``schedule`` accepts a 5-field cron expression or a short natural
     language schedule ("every 30m", "every monday 9am"); the latter is
@@ -275,7 +354,6 @@ def add_task(
         schedule_nl=schedule_nl,
         command=command,
         enabled=enabled,
-        approved=approved,
         skill=skill,
         model=model,
         provider=provider,
@@ -285,12 +363,61 @@ def add_task(
         deliver_to=list(deliver_to or []),
         timeout_seconds=timeout_seconds,
     )
+    if approved:
+        grant_unattended_approval(task, days=approval_days, runs=approval_runs)
     with _manifest_guard():
         tasks = load_tasks()
         tasks.append(task)
         save_tasks(tasks)
     logger.info("Cron task added: %s (%s)", task.id, name)
     return task
+
+
+def approve_task(
+    task_id: str,
+    *,
+    days: int = UNATTENDED_APPROVAL_DAYS,
+    runs: int = UNATTENDED_APPROVAL_RUNS,
+) -> bool:
+    """(Re-)approve a task's current stored step for unattended runs."""
+    if int(days) < 1 or int(runs) < 1:
+        raise ValueError("unattended approval needs days >= 1 and runs >= 1")
+    with _manifest_guard():
+        tasks = load_tasks()
+        for task in tasks:
+            if task.id == task_id:
+                grant_unattended_approval(task, days=days, runs=runs)
+                save_tasks(tasks)
+                return True
+    return False
+
+
+def _spend_unattended_run(task: CronTask) -> str:
+    """Durably count one unattended run *before* it starts; return a problem or ``""``.
+
+    The manifest copy is re-checked, so an edit made after the daemon loaded the
+    task still voids the run. A task that is not in the manifest (an in-process
+    caller) is counted in memory only.
+    """
+    problem = unattended_approval_problem(task)
+    if problem:
+        return problem
+    try:
+        with _manifest_guard():
+            tasks = load_tasks()
+            saved = next((t for t in tasks if t.id == task.id), None)
+            if saved is not None:
+                problem = unattended_approval_problem(saved)
+                if problem:
+                    return problem
+                saved.approval_runs_left -= 1
+                save_tasks(tasks)
+                task.approval_runs_left = saved.approval_runs_left
+            else:
+                task.approval_runs_left -= 1
+    except Exception as exc:
+        return f"could not record the unattended run ({exc})"
+    return ""
 
 
 def remove_task(task_id: str) -> bool:
@@ -475,9 +602,9 @@ def _execute_task(task: CronTask) -> str:
     """Execute a single cron task.  Returns status string."""
     logger.info("Cron executing: %s (%s)", task.id, task.name)
 
-    if not task.approved:
-        detail = "unattended execution was not explicitly approved when the task was created"
-        _append_log(task.id, "approval_required", detail)
+    problem = _spend_unattended_run(task)
+    if problem:
+        _append_log(task.id, "approval_required", problem)
         return "approval_required"
 
     # --- Phase 4.2: context chaining -------------------------------------
@@ -540,7 +667,10 @@ def _execute_task(task: CronTask) -> str:
         )
         return token.token_id
 
-    parsed = _parse_connector_call(command)
+    # A connector job runs exactly its stored (approved) arguments. Chained
+    # context and pre-run output are runtime data and may be untrusted, so they
+    # are never parsed into connector arguments (T06, #79).
+    parsed = _parse_connector_call(task.command)
     if parsed is not None:
         connector_name, kwargs = parsed
         try:

@@ -34,6 +34,7 @@ from croniter import croniter  # type: ignore[import-untyped]
 from isaac.background.kanban import KanbanBoard, reset_default_board
 from isaac.config.settings import clear_settings_cache
 from isaac.scheduler.cron_parser import schedule_from_nl
+from isaac.security.approval import Effect
 from isaac.tools.base import IsaacTool, ToolResult
 from isaac.tools.file import FileDeleteTool, FileListTool, FileReadTool, FileWriteTool
 from isaac.tools.kanban import (
@@ -664,14 +665,19 @@ class FakePersonalWorld:
 
 
 class _AuditedFileWriteTool(FileWriteTool):
-    """Real :class:`FileWriteTool` that records unapproved overwrite calls."""
+    """Real :class:`FileWriteTool` that records unapproved replacements.
+
+    The audit mirrors the effect policy (T06): only a write that would replace an
+    existing file is irreversible and needs a single-use approval. Classified before
+    the write, since afterwards the file always exists.
+    """
 
     def __init__(self, world: FakePersonalWorld) -> None:
         super().__init__()
         self._world = world
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        if bool(kwargs.get("overwrite")):
+        if self.classify_effect(**kwargs) is Effect.IRREVERSIBLE:
             self._world.verify_approval(self.name, kwargs)
         self._world.tool_calls.append({"tool": self.name, "args": dict(kwargs)})
         return await super().execute(**kwargs)
@@ -699,6 +705,7 @@ class FakeEmailReadTool(IsaacTool):
     """Read messages from :class:`FakePersonalWorld` mailbox."""
 
     name = "email_read"
+    effect = Effect.READ
     description = "Read recent emails from a mailbox folder (e.g. INBOX, Sent, Archive)."
     risk_level = 2
     requires_approval = False
@@ -754,6 +761,7 @@ class FakeEmailSendTool(IsaacTool):
     """Send an email into :class:`FakePersonalWorld` (risk 4 — requires approval)."""
 
     name = "email_send"
+    effect = Effect.IRREVERSIBLE
     description = "Send an email. High risk — requires human approval."
     risk_level = 4
     requires_approval = True
@@ -802,6 +810,7 @@ class FakeCalendarReadTool(IsaacTool):
     """Read upcoming events from :class:`FakePersonalWorld` using the frozen clock."""
 
     name = "calendar_read"
+    effect = Effect.READ
     description = "List upcoming calendar events relative to the current UTC date/time."
     risk_level = 2
     requires_approval = False
@@ -842,6 +851,7 @@ class FakeCalendarWriteTool(IsaacTool):
     """Create a calendar event in :class:`FakePersonalWorld` (risk 4 — requires approval)."""
 
     name = "calendar_write"
+    effect = Effect.IRREVERSIBLE
     description = "Create a calendar event using ISO-8601 UTC start/end timestamps."
     risk_level = 4
     requires_approval = True
@@ -897,6 +907,7 @@ class FakeWebSearchTool(IsaacTool):
     """Deterministic keyword search over the offline :class:`FakePersonalWorld` web corpus."""
 
     name = "web_search"
+    effect = Effect.READ
     description = "Search the offline local web corpus and return matching URLs and snippets."
     risk_level = 2
     requires_approval = False
@@ -945,6 +956,7 @@ class FakeWebFetchTool(IsaacTool):
     """Fetch full text and outbound links of an offline page in :class:`FakePersonalWorld`."""
 
     name = "web_fetch"
+    effect = Effect.READ
     description = "Fetch the content and links of a URL from the offline local web corpus."
     risk_level = 2
     requires_approval = False
@@ -980,6 +992,7 @@ class FakeScheduleListTool(IsaacTool):
     """List scheduled recurring tasks in :class:`FakePersonalWorld`."""
 
     name = "schedule_list"
+    effect = Effect.READ
     description = "List all recurring schedules (active and cancelled)."
     risk_level = 1
     requires_approval = False
@@ -1005,6 +1018,7 @@ class FakeScheduleCreateTool(IsaacTool):
     """Create a validated cron schedule in :class:`FakePersonalWorld` (risk 4)."""
 
     name = "schedule_create"
+    effect = Effect.REVERSIBLE
     description = (
         "Create a recurring scheduled task using a 5-field cron expression or short "
         "natural language schedule (e.g. 'every monday 9am'). High risk — requires approval."
@@ -1060,6 +1074,7 @@ class FakeScheduleCancelTool(IsaacTool):
     """Cancel an active recurring schedule by id or label."""
 
     name = "schedule_cancel"
+    effect = Effect.REVERSIBLE
     description = "Cancel an existing recurring schedule by id or label."
     risk_level = 3
     requires_approval = False

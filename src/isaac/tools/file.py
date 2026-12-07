@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from isaac.config.settings import get_settings
+from isaac.security.approval import Effect
 from isaac.security.constitution import review
 from isaac.security.file_mutation import write_text
 from isaac.security.path_policy import is_sensitive_path
@@ -91,6 +92,7 @@ class FileReadTool(IsaacTool):
     """Read a file from the Isaac workspace."""
 
     name = "file_read"
+    effect = Effect.READ
     description = "Read the contents of a file within the Isaac workspace."
     risk_level = 1
     requires_approval = False
@@ -142,6 +144,7 @@ class FileWriteTool(IsaacTool):
     """Write a file to the Isaac workspace."""
 
     name = "file_write"
+    effect = Effect.REVERSIBLE
     description = "Write content to a file within the Isaac workspace (creates parent dirs)."
     risk_level = 2
     requires_approval = False
@@ -162,8 +165,18 @@ class FileWriteTool(IsaacTool):
         "required": ["path", "content"],
     }
 
-    def approval_required(self, **kwargs: Any) -> bool:
-        return bool(kwargs.get("overwrite"))
+    def classify_effect(self, **kwargs: Any) -> Effect:
+        """Replacing an existing file is irreversible; creating a new one is not (#79).
+
+        Without ``overwrite`` the write is an atomic create that fails if the file exists
+        (``publish_file`` links, never replaces), so it can only add a file.
+        """
+        if not kwargs.get("overwrite"):
+            return Effect.REVERSIBLE
+        target = _safe_resolve(str(kwargs.get("path", "")))
+        if target is not None and target.exists():
+            return Effect.IRREVERSIBLE
+        return Effect.REVERSIBLE
 
     async def execute(self, **kwargs: Any) -> ToolResult:
         path_str: str = kwargs.get("path", "")
@@ -195,6 +208,7 @@ class FileListTool(IsaacTool):
     """List files and directories in the Isaac workspace."""
 
     name = "file_list"
+    effect = Effect.READ
     description = "List contents of a directory within the Isaac workspace."
     risk_level = 1
     requires_approval = False
@@ -241,6 +255,7 @@ class FileDeleteTool(IsaacTool):
     """Delete a file from the Isaac workspace.  Risk level 5 — always needs approval."""
 
     name = "file_delete"
+    effect = Effect.IRREVERSIBLE
     description = "Delete a file within the Isaac workspace. High risk — requires human approval."
     risk_level = 5
     requires_approval = True
