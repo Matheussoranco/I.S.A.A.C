@@ -8,11 +8,13 @@ from typing import Any
 from langchain_core.messages import AIMessage
 
 from isaac.agents.agent_loop import AgentLoop, build_default_agent
+from isaac.security.approval import Effect
 from isaac.tools.base import IsaacTool, ToolResult
 
 
 class EchoTool(IsaacTool):
     name = "echo"
+    effect = Effect.READ
     description = "Echo back the text."
     risk_level = 1
     parameters = {
@@ -35,6 +37,7 @@ class EchoTool(IsaacTool):
 
 class BoomTool(IsaacTool):
     name = "boom"
+    effect = Effect.READ
     description = "Always raises."
     risk_level = 1
     parameters = {"type": "object", "properties": {}}
@@ -45,6 +48,7 @@ class BoomTool(IsaacTool):
 
 class DangerTool(IsaacTool):
     name = "danger"
+    effect = Effect.REVERSIBLE
     description = "High-risk tool."
     risk_level = 5
     requires_approval = True
@@ -60,6 +64,7 @@ class DangerTool(IsaacTool):
 
 class SlowTool(IsaacTool):
     name = "slow"
+    effect = Effect.READ
     description = "Sleeps briefly."
     risk_level = 1
     parameters = {"type": "object", "properties": {}}
@@ -261,6 +266,7 @@ class WebTool(IsaacTool):
     """Pretends to be the browser (an untrusted, network-facing tool)."""
 
     name = "browser"
+    effect = Effect.READ
     description = "Fetch a page."
     risk_level = 2
     parameters = {"type": "object", "properties": {"url": {"type": "string"}}}
@@ -271,6 +277,7 @@ class WebTool(IsaacTool):
 
 class LongTool(IsaacTool):
     name = "long"
+    effect = Effect.READ
     description = "Returns a long output."
     risk_level = 1
     parameters = {"type": "object", "properties": {"tag": {"type": "string"}}}

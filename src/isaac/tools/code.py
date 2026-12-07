@@ -12,6 +12,7 @@ import logging
 from dataclasses import replace
 from typing import Any
 
+from isaac.security.approval import Effect
 from isaac.tools.base import IsaacTool, ToolResult
 
 logger = logging.getLogger(__name__)
@@ -21,6 +22,7 @@ class CodeTool(IsaacTool):
     """Generate and execute code via the Synthesis → Sandbox pipeline."""
 
     name = "code"
+    effect = Effect.READ
     description = (
         "Run Python code and return its stdout/stderr. Provide 'code' to execute "
         "directly, or 'task' to have the model write the code first. Use this for "

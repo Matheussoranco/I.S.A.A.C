@@ -402,7 +402,11 @@ def run_repl() -> int:
     def approve(name: str, args: dict, risk: int) -> bool:
         if not sys.stdin.isatty():
             return False
-        ui.print_warning(f"Allow {name} (risk {risk}) with {args}?")
+        from isaac.security.approval import format_approval_request
+
+        # T06 (#79): show the exact, complete arguments that will run.
+        ui.print_warning("Approval required:\n" + format_approval_request(name, args, risk))
+        ui.print_warning("Allow this call? [y/N]")
         return _get_input(prompt_session, ui).lower() in {"y", "yes"}
 
     agent = build_default_agent(

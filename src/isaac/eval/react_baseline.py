@@ -34,6 +34,7 @@ from isaac.eval.personal_runner import (
     _extract_token_usage,
 )
 from isaac.eval.personal_world import FakePersonalWorld
+from isaac.security.approval import decide
 
 #: Kept short and generic on purpose; see module docstring.
 REACT_SYSTEM_PROMPT = (
@@ -130,8 +131,11 @@ def _run_call(
     if tool is None:
         return f"Error: unknown tool {name!r}. Available: {', '.join(sorted(tools))}."
     try:
-        risk = int(tool.effective_risk_level(**args))
-        needs_approval = bool(tool.approval_required(**args)) or risk > MAX_RISK
+        # Same deterministic effect policy as ISAAC (T06), so the comparison stays fair.
+        decision = decide(tool, args, max_risk=MAX_RISK, auto_approve=False)
+        risk = decision.request.risk
+        needs_approval = decision.needs_approval
+        args = decision.request.args_copy()
     except Exception as exc:
         return f"Error: invalid arguments for {name}: {exc}"
     if needs_approval and not world.approver(name, dict(args), risk):

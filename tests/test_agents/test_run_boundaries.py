@@ -14,6 +14,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 from isaac.agents.agent_loop import AgentLoop
 from isaac.eval.runner import TaskAnswer, default_runner, execute_task
 from isaac.eval.suite import EvalTask
+from isaac.security.approval import Effect
 from isaac.specialists.base import Specialist, SpecialistResult
 from isaac.specialists.orchestrator import MAX_SUBTASKS, Orchestrator, SubTask
 from isaac.tools.base import IsaacTool, ToolResult
@@ -100,18 +101,20 @@ class Gate:
 
 class Action(IsaacTool):
     name = "action"
+    effect = Effect.REVERSIBLE
     description = "Record an action"
 
     def __init__(self, effect=None, risk=1):
         self.calls = []
-        self.effect = effect
+        # A side-effect hook for the test; not the tool's approval ``effect`` class.
+        self.on_call = effect
         self.risk_level = risk
         self.closed = threading.Event()
 
     async def execute(self, **kwargs):
         self.calls.append(kwargs)
-        if self.effect:
-            self.effect()
+        if self.on_call:
+            self.on_call()
         return ToolResult(success=True, output="done")
 
     async def aclose(self):

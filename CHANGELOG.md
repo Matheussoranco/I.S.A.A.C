@@ -11,6 +11,18 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Deterministic effect-based approval policy (`isaac.security.approval`, ADR 0004, #79). Every
+  tool declares the effect of a call (read, reversible, irreversible); tools whose effect depends
+  on the arguments classify per call. Irreversible calls always need a live approval or a
+  scoped operator token: `--auto-approve` and the risk threshold no longer waive them. An
+  optional verifier hook (`AgentLoop(verifier=...)`) can only add approval, and its failure
+  counts as "ask". No verifier model is enabled by default.
+- The approval prompt (CLI, REPL, computer-use prompt) shows every argument in full. The tool
+  runs on a frozen copy of exactly what was shown; each executed call records its effect and a
+  SHA-256 digest of its tool and arguments.
+- `isaac cron approve --id <id>` re-approves a cron task; `--approval-days` and
+  `--approval-runs` bound an unattended approval (defaults: 30 days, 100 runs). `isaac tokens
+  issue` takes `--uses` (default 1). `isaac tools` lists each tool's effect.
 - A minimal ReAct baseline (`isaac.eval.react_baseline`) and the S5/S6 statistics
   (`isaac.eval.stats`): per-task pass rates, bootstrap CIs over tasks, a paired sign-flip test
   and a power analysis. `evals/run_s5_s6.py` runs ISAAC and the baseline on the same frozen
@@ -40,6 +52,19 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Behavior change:** irreversible calls ask for approval even with `--auto-approve`:
+  `email_send`, `calendar_write`, `file_delete`, `computer_control`, external MCP tools,
+  `browser` `click`/`type` (#123), and writes that replace an existing file. `file_write`,
+  `fs_write`, `fs_copy` and `fs_move` no longer ask when `overwrite` is set but the target does
+  not exist yet (#79).
+- **Behavior change:** an unattended cron approval is bound to the task's stored step, expires
+  and has a run limit. Existing approved tasks need `isaac cron approve --id <id>` once; until
+  then they log `approval_required` and do not run.
+- **Behavior change:** an operator token stands in for an approval only if it names one tool,
+  has a use limit and an expiry. `isaac tokens issue` refuses wildcard tools. A token is spent
+  only on a call that actually needs approval.
+- The ReAct evaluation baseline applies the same effect policy as ISAAC, and the eval world's S2
+  audit flags exactly the calls that policy gates. The T04 S5/S6 numbers predate this change.
 - A skill is promoted to stable only when independent behavior tests pass. A doctest,
   `_selftest()` or example call in the skill's own source is now `self_test` evidence: it
   still rejects the skill when it fails, but it no longer promotes it (`#78`).
@@ -67,6 +92,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A cron connector job could have its approved arguments changed at run time: chained context
+  from other jobs and pre-run script output were parsed into the connector's `key=value`
+  arguments, so `github:action=list_repos` could become `action=create_issue`. Connector jobs
+  now run exactly their stored arguments (#79).
 - Extras that include `faster-whisper` (`audio`, `voice`, `multimodal`, `all`) now constrain
   `av>=11,<19` so fresh installs do not resolve PyAV 19, which removed `metadata_errors` and
   broke local `isaac transcribe` (`#104`).

@@ -132,7 +132,9 @@ isaac ui
 # browses, searches, runs code, and writes files until it's done.
 isaac agent "Find the current stable Python release and save it to version.txt"
 
-# Restrict the toolbox, allow more steps, and auto-approve high-risk tools
+# Restrict the toolbox and allow more steps. (--auto-approve waives only read and
+# reversible approvals; irreversible calls such as sending, deleting or replacing a
+# file always ask, showing the exact arguments.)
 isaac agent "Summarise today's top Hacker News post" --tools browser,web_search -n 20
 
 # Inspect past runs (metadata-only SQLite traces by default)
@@ -592,11 +594,17 @@ Verification: `isaac audit --verify` recomputes the chain and flags tampering.
 
 ### Capability Tokens
 
-Short-lived, scoped tokens for tool access:
+Short-lived, scoped tokens for tool access. An operator token can stand in for one
+live approval only if it names one tool, is use-limited and expires (ADR 0004);
+wildcard (`--tool '*'`) and unlimited tokens are refused.
 
 ```bash
-isaac tokens issue --tool github --ttl 24
+isaac tokens issue --tool github --ttl 24 --uses 1
 ```
+
+Cron tasks approved with `--approve-unattended` are approved for their stored step
+only, for at most `--approval-days` (default 30) and `--approval-runs` (default 100).
+Editing the task voids the approval; re-approve with `isaac cron approve --id <id>`.
 
 ### Prompt Injection Guard
 

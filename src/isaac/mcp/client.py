@@ -16,6 +16,7 @@ from concurrent.futures import Future
 from typing import Any
 
 from isaac.config.settings import get_settings
+from isaac.security.approval import Effect
 from isaac.tools.base import IsaacTool, ToolResult
 
 logger = logging.getLogger(__name__)
@@ -31,6 +32,7 @@ class MCPTool(IsaacTool):
     """A tool on an MCP server. Its effects are unknown, so every call needs approval."""
 
     risk_level = 4
+    effect = Effect.IRREVERSIBLE
 
     def __init__(self, server: str, session: Any, tool: Any) -> None:
         self._session = session

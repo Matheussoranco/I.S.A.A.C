@@ -161,14 +161,16 @@ if TYPE_CHECKING or typer is not None:
         register_all_tools()
         only = [t.strip() for t in tools_csv.split(",") if t.strip()] or None
 
-        # Real human-in-the-loop approval for risk-4/5 tools when a terminal
-        # is attached (instead of all-or-nothing blocking).
+        # Human-in-the-loop approval when a terminal is attached. ``--auto-approve``
+        # waives only read/reversible approvals (the policy does that); irreversible
+        # calls still reach this prompt, which shows the exact arguments (T06, #79).
         def _ask_approval(name: str, args: Any, risk: Any) -> bool:
-            return bool(typer.confirm(f"Allow high-risk tool '{name}' (risk {risk}) with {args}?"))
+            from isaac.security.approval import format_approval_request
 
-        approval_callback: Any = (
-            _ask_approval if (not auto_approve and sys.stdin.isatty()) else None
-        )
+            typer.echo("\nApproval required:\n" + format_approval_request(name, args, int(risk)))
+            return bool(typer.confirm("Allow this call?", default=False))
+
+        approval_callback: Any = _ask_approval if sys.stdin.isatty() else None
 
         try:
             trace_store: TraceStore | None = TraceStore()
@@ -459,7 +461,7 @@ if TYPE_CHECKING or typer is not None:
         """List all registered tools."""
         _setup_logging()
         from isaac.tools import register_all_tools
-        from isaac.tools.base import get_tool_registry
+        from isaac.tools.base import IsaacTool, get_tool_registry
 
         register_all_tools()
         registry = get_tool_registry()
@@ -472,15 +474,19 @@ if TYPE_CHECKING or typer is not None:
         for tool in all_tools:
             approval = " [APPROVAL REQUIRED]" if tool.requires_approval else ""
             sandbox = " [SANDBOX]" if tool.sandbox_required else ""
+            effect = tool.effect.value if tool.effect else "irreversible"
+            if type(tool).classify_effect is not IsaacTool.classify_effect:
+                effect = "per-call"
             typer.echo(
-                f"  {tool.name:20s} risk={tool.risk_level}  "
+                f"  {tool.name:20s} risk={tool.risk_level}  effect={effect:12s} "
                 f"{tool.description[:60]}{approval}{sandbox}"
             )
 
     @app.command()
     def cron(
         action: str = typer.Argument(
-            "list", help="Action: list, add, remove, pause, resume, start, stop, status."
+            "list",
+            help="Action: list, add, approve, remove, pause, resume, start, stop, status.",
         ),
         name: str = typer.Option("", "--name", help="Task name (for add)."),
         schedule: str = typer.Option(
@@ -493,12 +499,19 @@ if TYPE_CHECKING or typer is not None:
             "--approve-unattended",
             help="Explicitly authorize this task to execute without a live approval prompt.",
         ),
+        approval_days: int = typer.Option(
+            30, "--approval-days", help="Unattended approval lapses after this many days."
+        ),
+        approval_runs: int = typer.Option(
+            100, "--approval-runs", help="Unattended approval lapses after this many runs."
+        ),
         foreground: bool = typer.Option(False, "--foreground", hidden=True),
     ) -> None:
         """Manage background cron tasks."""
         _setup_logging()
         from isaac.background.cron_engine import (
             add_task,
+            approve_task,
             is_cron_running,
             list_tasks,
             pause_task,
@@ -515,7 +528,12 @@ if TYPE_CHECKING or typer is not None:
                 return
             for t in tasks:
                 status = "enabled" if t["enabled"] else "PAUSED"
-                approval = "approved" if t.get("approved") else "approval-required"
+                approval = (
+                    f"approved: {t.get('approval_runs_left', 0)} runs, "
+                    f"until {str(t.get('approval_expires_at', ''))[:10]}"
+                    if t.get("approved") and t.get("approval_digest")
+                    else "approval-required"
+                )
                 typer.echo(
                     f"  {t['id']}  [{status}; {approval}]  {t['schedule']}  "
                     f"{t['name'] or t['command'][:40]}  "
@@ -530,8 +548,24 @@ if TYPE_CHECKING or typer is not None:
                 schedule=schedule,
                 command=command,
                 approved=approve_unattended,
+                approval_days=approval_days,
+                approval_runs=approval_runs,
             )
             typer.echo(f"Created task: {task.id} ({task.name})")
+        elif action == "approve":
+            if not task_id:
+                typer.echo("Provide --id.")
+                raise typer.Exit(1)
+            try:
+                ok = approve_task(task_id, days=approval_days, runs=approval_runs)
+            except ValueError as exc:
+                typer.echo(str(exc))
+                raise typer.Exit(1) from exc
+            typer.echo(
+                f"Approved for {approval_runs} runs / {approval_days} days."
+                if ok
+                else "Task not found."
+            )
         elif action == "remove":
             if not task_id:
                 typer.echo("Provide --id.")
@@ -1100,9 +1134,10 @@ if TYPE_CHECKING or typer is not None:
     @app.command()
     def tokens(
         action: str = typer.Argument("list", help="Action: list, issue, revoke, cleanup."),
-        tool_name: str = typer.Option("*", "--tool", help="Tool name for issue/revoke."),
+        tool_name: str = typer.Option("", "--tool", help="Exact tool name for issue/revoke."),
         token_id: str = typer.Option("", "--id", help="Token ID for revoke."),
         ttl: int = typer.Option(24, "--ttl", help="TTL in hours for issue."),
+        uses: int = typer.Option(1, "--uses", help="How many calls the token approves."),
     ) -> None:
         """Manage capability tokens."""
         _setup_logging()
@@ -1122,8 +1157,20 @@ if TYPE_CHECKING or typer is not None:
                     f"expires={t.expires_at}"
                 )
         elif action == "issue":
-            token = store.issue(tool_name, ttl_hours=ttl, issued_by="cli")
-            typer.echo(f"Issued token: {token.token_id}")
+            # ADR 0004: an operator token stands in for a human approval, so it must
+            # name one tool, be use-limited and expire.
+            if not tool_name or tool_name == "*":
+                typer.echo("Provide --tool with one exact tool name (wildcards are refused).")
+                raise typer.Exit(1)
+            if uses < 1 or ttl < 1:
+                typer.echo("--uses and --ttl must both be at least 1.")
+                raise typer.Exit(1)
+            token = store.issue(
+                tool_name, action="execute", ttl_hours=ttl, issued_by="cli", max_uses=uses
+            )
+            typer.echo(
+                f"Issued token: {token.token_id} (tool={tool_name}, uses={uses}, ttl={ttl}h)"
+            )
         elif action == "revoke":
             if not token_id:
                 typer.echo("Provide --id to revoke.")

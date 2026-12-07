@@ -219,6 +219,28 @@ class TokenStore:
 
         return True
 
+    def consume_operator_grant(self, tool_name: str, action: str = "execute") -> bool:
+        """Spend one token that may stand in for a human approval (ADR 0004).
+
+        Only a token **scoped** to exactly *tool_name* (no ``"*"``), **use-limited**
+        (``max_uses >= 1``) and **expiring** qualifies. Wildcard or unlimited tokens
+        remain usable where a capability is all that is asked for, but never waive
+        a required approval.
+        """
+        with self._lock:
+            self._refresh()
+            eligible = [
+                tid
+                for tid, t in self._tokens.items()
+                if t.tool_name == tool_name
+                and t.tool_name != "*"
+                and t.max_uses > 0
+                and bool(t.expires_at)
+                and t.matches(tool_name, action)
+            ]
+        # ``any`` stops at the first token that is actually spent.
+        return any(self.check(tid, tool_name, action) for tid in eligible)
+
     def consume_matching(self, tool_name: str, action: str = "*") -> CapabilityToken | None:
         """Atomically consume and return one matching active token.
 
