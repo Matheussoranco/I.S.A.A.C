@@ -165,12 +165,15 @@ class AuditLog:
 
         Returns the entry with its computed hash.
         """
+        from isaac.security.secret_broker import scrub, scrub_obj
+
+        # T09: the audit log records references to credentials, never their values.
         entry = AuditEntry(
             timestamp=datetime.now(UTC).isoformat(),
             category=category,
-            action=action,
+            action=scrub(action),
             actor=actor,
-            details=details or {},
+            details=scrub_obj(details or {}),
             hash_version=2,
         )
 

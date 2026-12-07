@@ -165,6 +165,15 @@ class SemanticMemory:
         source:
             Provenance of the fact (e.g. 'perception', 'user', 'inference').
         """
+        from isaac.security.secret_broker import scrub
+
+        # T09: memory never stores a configured secret.
+        subject, predicate, object, source = (
+            scrub(subject),
+            scrub(predicate),
+            scrub(object),
+            scrub(source),
+        )
         ts = datetime.now(tz=UTC).isoformat()
         self._graph.add_edge(
             subject,

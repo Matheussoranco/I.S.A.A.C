@@ -55,7 +55,19 @@ def _redact_assignment(match: re.Match[str]) -> str:
 
 
 def redact_secrets(text: str) -> str:
-    """Replace recognised credentials in *text* with ``[REDACTED:<kind>]``."""
+    """Remove configured secret values and recognised credential patterns from *text*.
+
+    Configured values (SMTP/CalDAV passwords, bot tokens, ...) become
+    ``[REDACTED:secret://<name>]`` via :mod:`isaac.security.secret_broker`; provider-style
+    tokens that are not configured still become ``[REDACTED:<kind>]``.
+    """
+    from isaac.security.secret_broker import scrub
+
+    return scrub(text)
+
+
+def redact_patterns(text: str) -> str:
+    """Replace recognised credential patterns in *text* with ``[REDACTED:<kind>]``."""
     if not text:
         return text
     for kind, pattern in _PATTERNS:
@@ -67,5 +79,7 @@ def redact_secrets(text: str) -> str:
 
 
 def contains_secret(text: str) -> bool:
-    """True when *text* matches any known credential pattern."""
-    return any(p.search(text) for _, p in _PATTERNS)
+    """True when *text* holds a configured secret value or matches a credential pattern."""
+    from isaac.security.secret_broker import contains_known_secret
+
+    return contains_known_secret(text) or any(p.search(text) for _, p in _PATTERNS)

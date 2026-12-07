@@ -18,6 +18,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from isaac.security.secret_broker import scrub, scrub_obj
 from isaac.skills.connectors.base import BaseConnector
 
 logger = logging.getLogger(__name__)
@@ -136,9 +137,11 @@ def run_connector(
 
     audit_connector(name, "invoke", str(kwargs)[:200])
     try:
-        result = connector.run(**kwargs)
+        # T09: connector output reaches the model and memory; scrub credentials first.
+        result = scrub_obj(connector.run(**kwargs))
         audit_connector(name, "success", str(result)[:200])
         return result
     except Exception as exc:
-        audit_connector(name, "error", str(exc)[:200])
-        return {"error": str(exc)}
+        message = scrub(str(exc))
+        audit_connector(name, "error", message[:200])
+        return {"error": message}

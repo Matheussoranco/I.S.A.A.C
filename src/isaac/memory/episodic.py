@@ -89,6 +89,19 @@ class EpisodicMemory:
 
     def record(self, episode: Episode) -> None:
         """Persist an episode, evicting the oldest if at capacity."""
+        from dataclasses import replace
+
+        from isaac.security.secret_broker import scrub, scrub_obj
+
+        # T09: memory never stores a configured secret.
+        episode = replace(
+            episode,
+            task=scrub(episode.task),
+            hypothesis=scrub(episode.hypothesis),
+            code=scrub(episode.code),
+            result_summary=scrub(episode.result_summary),
+            metadata=scrub_obj(episode.metadata),
+        )
         self._episodes.append(episode)
         if len(self._episodes) > self._max:
             self._episodes = self._episodes[-self._max :]
