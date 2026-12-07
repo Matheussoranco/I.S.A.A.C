@@ -60,6 +60,12 @@ class ComputerAgentRunner:
         frame: ScreenFrame | None = None
         client: Any | None = None
         owns_client = self._client is None
+        import uuid
+
+        from isaac.security.audit import audit_task_context
+
+        audit_ctx = audit_task_context(f"computer-{uuid.uuid4().hex[:12]}")
+        run_id = audit_ctx.__enter__()
 
         try:
             client = self._get_client()
@@ -85,6 +91,7 @@ class ComputerAgentRunner:
                         iterations=cycle - 1,
                         tool_calls=records,
                         stopped_reason="final",
+                        run_id=run_id,
                     )
 
                 actions = [
@@ -102,9 +109,28 @@ class ComputerAgentRunner:
 
                 actionable = [a for a in actions if a.get("type") not in {"screenshot", "wait"}]
                 if actionable and not self._approve(actionable):
+                    from isaac.security.audit import record_action
+
                     message = (
                         "A tarefa foi interrompida porque o controle do computador "
                         "não foi aprovado."
+                    )
+                    record_action(
+                        tool="computer_batch",
+                        effect="irreversible",
+                        arguments={"actions": actionable, "cycle": cycle},
+                        outcome="denied",
+                        path="computer_agent",
+                        approval_required=True,
+                        approval_granted=False,
+                        approval_actor=(
+                            "denied:human"
+                            if self._approval_callback is not None
+                            else "blocked:no_approval_callback"
+                        ),
+                        approval_reason="irreversible",
+                        risk=4,
+                        result_summary=message,
                     )
                     self._emit("final", text=message)
                     return AgentRunResult(
@@ -112,7 +138,37 @@ class ComputerAgentRunner:
                         iterations=cycle - 1,
                         tool_calls=records,
                         stopped_reason="approval_denied",
+                        run_id=run_id,
                     )
+
+                if actionable:
+                    from isaac.security.audit import record_action_intent
+
+                    try:
+                        record_action_intent(
+                            tool="computer_batch",
+                            effect="irreversible",
+                            arguments={"actions": actions, "cycle": cycle},
+                            path="computer_agent",
+                            approval_required=True,
+                            approval_granted=True,
+                            approval_actor="human_approval",
+                            approval_reason="irreversible",
+                            risk=4,
+                        )
+                    except Exception as exc:
+                        message = (
+                            f"BLOCKED: audit log unavailable for computer_batch ({exc}); "
+                            "actions were not executed."
+                        )
+                        self._emit("error", message=message)
+                        return AgentRunResult(
+                            output=message,
+                            iterations=cycle - 1,
+                            tool_calls=records,
+                            stopped_reason="audit_unavailable",
+                            run_id=run_id,
+                        )
 
                 backend = self._backend or get_desktop_backend()
                 if frame is None:
@@ -132,6 +188,22 @@ class ComputerAgentRunner:
                     action=str(actions[-1].get("type", "screenshot")) if actions else "screenshot",
                 )
                 duration_ms = (time.perf_counter() - batch_started) * 1000
+                from isaac.security.audit import record_action
+
+                record_action(
+                    tool="computer_batch",
+                    effect="irreversible" if actionable else "read",
+                    arguments={"actions": actions, "cycle": cycle},
+                    outcome="success",
+                    path="computer_agent",
+                    approval_required=bool(actionable),
+                    approval_granted=bool(actionable),
+                    approval_actor="human_approval" if actionable else "computer_agent:read_only",
+                    approval_reason="irreversible" if actionable else "policy",
+                    risk=4 if actionable else 1,
+                    result_summary=f"Executed {len(actions)} computer action(s).",
+                    duration_ms=duration_ms,
+                )
                 records.append(
                     ToolCallRecord(
                         name="computer_batch",
@@ -188,6 +260,7 @@ class ComputerAgentRunner:
                 stopped_reason="error",
             )
         finally:
+            audit_ctx.__exit__(None, None, None)
             if owns_client and client is not None:
                 close = getattr(client, "close", None)
                 if callable(close):

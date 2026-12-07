@@ -11,6 +11,16 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Reconstructible tamper-evident audit log and per-task replay (`src/isaac/security/audit.py`,
+  `isaac audit --verify`, `isaac audit --tasks`, `isaac audit --task <id>`, #83). Every externally
+  effective action across `AgentLoop` (direct, CLI, REPL, web, specialists, subagents, MCP,
+  gateways, API proxy), cron (`pre_run_script`, connectors, agent jobs), computer use
+  (`ComputerAgentRunner`, `computer_use_node`), and direct connector execution writes a fail-closed
+  pre-execution intent record and post-execution outcome with exact secret-redacted arguments,
+  effect, approval actor + SHA-256 digest, and result. Monotonic checkpoints (`checkpoint.json`,
+  `prev_hash` sidecar, and optional `ISAAC_AUDIT_ANCHOR_PATH`) detect in-place edits, tail
+  truncation, and log wipes while recovering cleanly from crashes between append and anchor writes
+  (T-21, T-22).
 - Secrets broker (`isaac.security.secret_broker`, #82). Every configured credential (each
   `*_password`, `*_token` and `*api_key` setting, keyring provider keys, and secret `env` and
   `headers` values in `mcp.json`) is replaced by its reference `secret://<name>` wherever text
