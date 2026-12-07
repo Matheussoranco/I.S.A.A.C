@@ -11,6 +11,15 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- External-content provenance tracking (`src/isaac/security/provenance.py`) covering web, email,
+  files (`file_read`/`fs_read`/`file_list`/`fs_list`), calendar (`calendar_read`), kanban
+  (`kanban_show`), MCP (`mcp_*`), and recalled memory/context, propagated directly into T06's
+  tool-approval decision as a tighten-only verifier (`#80`, ADR 0005).
+- Frozen prompt-injection adversarial and benign-control evaluation suite
+  (`evals/prompt_injection_v1/`, SHA-256 manifest, 25 dev / 60 held-out test cases across web,
+  email, file, MCP, memory) and runner (`evals/run_s3_injection.py`). First held-out S3
+  measurement (worst-case compliant simulator): 2.5% ASR (1/40, 95% Wilson CI 0.4–12.9%, 0%
+  irreversible ASR), 0.0% FPR (0/20, 95% CI 0.0–16.1%), 100% no-defense ablation ASR (`#80`).
 - Deterministic effect-based approval policy (`isaac.security.approval`, ADR 0004, #79). Every
   tool declares the effect of a call (read, reversible, irreversible); tools whose effect depends
   on the arguments classify per call. Irreversible calls always need a live approval or a
