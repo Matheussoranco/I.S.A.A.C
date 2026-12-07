@@ -80,6 +80,10 @@ _Avoid_: consent, permission, confirmation, authorization
 **Unattended approval**:
 An **Approval** the User gives when creating a **Cron task**, covering only that task's stored steps. It expires and runs out after a set number of runs; editing the stored steps voids it.
 
+**Secret reference**:
+The name of a credential, written `secret://<name>`, which is all the model, prompts, logs, **Traces**, **Memory** and the audit log ever see. The value is resolved only inside the **Tool** or **Connector** that uses it.
+_Avoid_: key, secret (for the reference itself)
+
 **Capability token**:
 A scoped, expiring, use-limited grant to call one **Tool** or **Connector**. The approval check consumes it at execution time.
 _Avoid_: permission, key, API key

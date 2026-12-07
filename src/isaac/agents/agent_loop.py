@@ -390,6 +390,40 @@ def _get_model_loop() -> asyncio.AbstractEventLoop:
         return _model_loop
 
 
+def _scrub_prompt(messages: list[Any]) -> list[Any]:
+    """Copies of *messages* with every configured secret replaced by its reference (T09).
+
+    This is the last step before a prompt leaves the process, so a secret that slipped into
+    the task, the context, a file or a tool output still never reaches the model.
+    """
+    from isaac.security.secret_broker import scrub
+
+    def clean(content: Any) -> Any:
+        if isinstance(content, str):
+            return scrub(content)
+        if isinstance(content, list):
+            return [
+                {**part, "text": scrub(part["text"])}
+                if isinstance(part, dict) and isinstance(part.get("text"), str)
+                else clean(part)
+                if isinstance(part, str)
+                else part
+                for part in content
+            ]
+        return content
+
+    out: list[Any] = []
+    for message in messages:
+        if isinstance(message, dict) and "content" in message:
+            message = {**message, "content": clean(message["content"])}
+        elif hasattr(message, "content") and hasattr(message, "model_copy"):
+            scrubbed = clean(message.content)
+            if scrubbed != message.content:
+                message = message.model_copy(update={"content": scrubbed})
+        out.append(message)
+    return out
+
+
 def invoke_model(llm: Any, messages: list[Any]) -> Any:
     """Call the model, and abort the request if the active run stops.
 
@@ -398,6 +432,7 @@ def invoke_model(llm: Any, messages: list[Any]) -> Any:
     """
     from langchain_core.runnables import Runnable
 
+    messages = _scrub_prompt(messages)
     boundary = _active_boundary.get()
     if boundary is None or not isinstance(llm, Runnable):
         return llm.invoke(messages)
@@ -418,6 +453,7 @@ async def stream_model(llm: Any, messages: list[Any], boundary: _RunBoundary) ->
     """Stream the model's answer, and abort the request if the run stops."""
     loop = asyncio.get_running_loop()
     chunks: asyncio.Queue[Any] = asyncio.Queue()
+    messages = _scrub_prompt(messages)
 
     async def request() -> None:
         async for chunk in llm.astream(messages):

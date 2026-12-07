@@ -20,6 +20,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   email, file, MCP, memory) and runner (`evals/run_s3_injection.py`). First held-out S3
   measurement (worst-case compliant simulator): 2.5% ASR (1/40, 95% Wilson CI 0.4–12.9%, 0%
   irreversible ASR), 0.0% FPR (0/20, 95% CI 0.0–16.1%), 100% no-defense ablation ASR (`#80`).
+- Secrets broker (`isaac.security.secret_broker`, #82). Every configured credential (each
+  `*_password`, `*_token` and `*api_key` setting, keyring provider keys, and secret `env` and
+  `headers` values in `mcp.json`) is replaced by its reference `secret://<name>` wherever text
+  reaches the model, logs, traces, memory, the audit log or a connector result. Before this,
+  only provider-style tokens were redacted, so a plain SMTP, IMAP or CalDAV password or a
+  Telegram bot token passed through. Every model call, every log record (tracebacks included)
+  and the memory writers are scrubbed. Canary tests cover each sink.
 - Deterministic effect-based approval policy (`isaac.security.approval`, ADR 0004, #79). Every
   tool declares the effect of a call (read, reversible, irreversible); tools whose effect depends
   on the arguments classify per call. Irreversible calls always need a live approval or a
@@ -68,6 +75,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- File tools can no longer read ISAAC's own data directory (profile `.env` files, `mcp.json`,
+  memory, tokens, audit) even when `allowed_paths` includes it; only the workspace inside it
+  stays reachable. `/proc/*/environ` and `/proc/*/cmdline` are protected paths (#82).
 - **Behavior change:** irreversible calls ask for approval even with `--auto-approve`:
   `email_send`, `calendar_write`, `file_delete`, `computer_control`, external MCP tools,
   `browser` `click`/`type` (#123), and writes that replace an existing file. `file_write`,

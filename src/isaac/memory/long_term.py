@@ -145,6 +145,9 @@ class LongTermMemory:
         str
             The UUID of the newly created memory.
         """
+        from isaac.security.secret_broker import scrub
+
+        content = scrub(content)  # T09: memory never stores a configured secret
         memory_id = str(uuid.uuid4())
         now = datetime.now(tz=UTC).isoformat()
         preview = content[:200]
