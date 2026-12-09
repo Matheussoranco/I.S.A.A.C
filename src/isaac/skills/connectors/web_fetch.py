@@ -83,15 +83,7 @@ class WebFetchConnector(BaseConnector):
         return bytes(body)
 
     def run(self, **kwargs: Any) -> dict[str, Any]:
-        """Fetch a web page.
-
-        Parameters
-        ----------
-        url : str
-            The URL to fetch.
-        extract_text : bool
-            If True (default), extract readable text; otherwise return raw HTML.
-        """
+        """Fetch a web page."""
         url: str = kwargs.get("url", "")
         extract_text: bool = kwargs.get("extract_text", True)
 
@@ -141,7 +133,6 @@ class WebFetchConnector(BaseConnector):
 
             soup = BeautifulSoup(body, "html.parser")
 
-            # Remove scripts and styles
             for tag in soup(["script", "style", "nav", "footer", "header"]):
                 tag.decompose()
 
@@ -149,7 +140,6 @@ class WebFetchConnector(BaseConnector):
             title = title_tag.get_text(strip=True) if title_tag else ""
 
             text = soup.get_text(separator="\n", strip=True)
-            # Collapse multiple blank lines
             lines = [line for line in text.splitlines() if line.strip()]
             clean_text = "\n".join(lines)[: self._MAX_TEXT_LENGTH]
 

@@ -22,7 +22,6 @@ from isaac.arc.solver import _safe_equal_fn
 
 
 def _make_rotation_task() -> ArcTask:
-    """Create a task where the answer is a 90° clockwise rotation."""
     inp = np.array([[1, 2], [3, 4]])
     out = np.rot90(inp, k=-1)
     return ArcTask(
@@ -33,7 +32,6 @@ def _make_rotation_task() -> ArcTask:
 
 
 def _make_flip_task() -> ArcTask:
-    """Create a task where the answer is a horizontal flip."""
     inp = np.array([[1, 2, 3], [4, 5, 6]])
     out = np.fliplr(inp)
     return ArcTask(
@@ -44,7 +42,6 @@ def _make_flip_task() -> ArcTask:
 
 
 def _make_unsolvable_task() -> ArcTask:
-    """Create a task that DSL search cannot solve."""
     inp = np.array([[1, 2], [3, 4]])
     out = np.array([[99, 98], [97, 96]])
     return ArcTask(
@@ -74,7 +71,6 @@ class TestTaskLoading:
         assert np.array_equal(tasks[0].train[0].input, np.array([[0, 1], [2, 3]]))
 
     def test_load_single_object(self, tmp_path: Path) -> None:
-        """Test loading a single task object (not wrapped in a list)."""
         task_data = {
             "id": "solo",
             "train": [{"input": [[1]], "output": [[2]]}],

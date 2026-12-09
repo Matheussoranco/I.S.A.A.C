@@ -18,7 +18,6 @@ from isaac.reasoning.test_time import (
 
 
 def _sequence(items: list):
-    """A sampler that yields *items* in order, repeating the last forever."""
     state = {"i": 0}
 
     def sample():
@@ -30,7 +29,6 @@ def _sequence(items: list):
 
 
 def _counting(items: list) -> tuple:
-    """Like :func:`_sequence` but also reports how many draws happened."""
     calls = {"n": 0}
     seq = _sequence(items)
 

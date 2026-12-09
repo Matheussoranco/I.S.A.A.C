@@ -62,10 +62,6 @@ class HybridRouter:
         self._cost_penalty = cost_penalty
         self._tie_margin = tie_margin
 
-    # ------------------------------------------------------------------
-    # Routing
-    # ------------------------------------------------------------------
-
     def route(
         self,
         query: str,
@@ -139,13 +135,8 @@ class HybridRouter:
             features={e.name: f for e, f in scored},
         )
 
-    # ------------------------------------------------------------------
-    # Helpers
-    # ------------------------------------------------------------------
-
     @staticmethod
     def _load_winrates() -> dict[str, float]:
-        """Return per-expert historical win-rate from MetaLearner (or empty)."""
         try:
             from isaac.meta.learner import get_learner
 
@@ -162,7 +153,6 @@ class HybridRouter:
         candidates: list[Expert],
         fallback_rationale: str,
     ) -> tuple[str, str]:
-        """Ask the LLM which expert is best — only when scores genuinely tie."""
         try:
             from langchain_core.messages import HumanMessage
 

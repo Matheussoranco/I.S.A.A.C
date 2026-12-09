@@ -15,8 +15,6 @@ from isaac.eval.toolcall import STUB_TOOLS, SUITE, ToolCallCase, run_suite, stub
 
 
 class ReplayLLM:
-    """Returns a fixed turn for every case."""
-
     def __init__(self, turns: list[Any]) -> None:
         self._turns = turns
         self._i = 0
@@ -128,8 +126,6 @@ class TestScoring:
 
 
 class TestBeforeAfterDelta:
-    """The before/after pair must come from the same model turns."""
-
     def test_baseline_counts_native_only(self) -> None:
         turn = AIMessage(content='{"name": "web_search", "arguments": {"query": "x"}}')
         report = run_suite("fake", cases=CASES, mode="repair", llm=ReplayLLM([turn]))

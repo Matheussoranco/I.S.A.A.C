@@ -30,16 +30,7 @@ _builtins_loaded = False
 
 
 def register_specialist(cls: type[Specialist]) -> type[Specialist]:
-    """Register *cls* under its ``name`` attribute and return it unchanged.
-
-    Intended as a class decorator on concrete :class:`Specialist` subclasses.
-
-    Args:
-        cls: The specialist subclass to register.
-
-    Returns:
-        The same class, so the decorator is transparent.
-    """
+    """Register *cls* under its ``name`` attribute and return it unchanged."""
     name = getattr(cls, "name", "") or ""
     key = name.strip().lower()
     if not key:
@@ -51,11 +42,6 @@ def register_specialist(cls: type[Specialist]) -> type[Specialist]:
 
 
 def _ensure_builtins_loaded() -> None:
-    """Import the built-in roster once so the registry is populated.
-
-    Importing :mod:`isaac.specialists.roster` triggers the
-    :func:`register_specialist` decorators on the nine built-in specialists.
-    """
     global _builtins_loaded
     if _builtins_loaded:
         return
@@ -71,27 +57,13 @@ def _ensure_builtins_loaded() -> None:
 
 
 def get_specialist_class(name: str) -> type[Specialist] | None:
-    """Return the specialist class registered under *name*, or ``None``.
-
-    The lookup is case-insensitive.
-    """
+    """Return the specialist class registered under *name*, or ``None``."""
     _ensure_builtins_loaded()
     return SPECIALIST_CLASSES.get(name.strip().lower())
 
 
 def get_specialist(name: str, **kwargs) -> Specialist:
-    """Instantiate the specialist registered under *name*.
-
-    Args:
-        name: The specialist's short name (case-insensitive).
-        **kwargs: Forwarded to the specialist's constructor.
-
-    Returns:
-        A new specialist instance.
-
-    Raises:
-        KeyError: If no specialist is registered under *name*.
-    """
+    """Instantiate the specialist registered under *name*."""
     _ensure_builtins_loaded()
     cls = SPECIALIST_CLASSES.get(name.strip().lower())
     if cls is None:
@@ -112,13 +84,6 @@ def list_specialists() -> list[dict]:
 
 
 def all_specialists(**kwargs) -> dict[str, Specialist]:
-    """Instantiate every registered specialist, keyed by name.
-
-    Args:
-        **kwargs: Forwarded to every specialist's constructor.
-
-    Returns:
-        A mapping of ``name`` -> freshly constructed specialist instance.
-    """
+    """Instantiate every registered specialist, keyed by name."""
     _ensure_builtins_loaded()
     return {name: cls(**kwargs) for name, cls in SPECIALIST_CLASSES.items()}

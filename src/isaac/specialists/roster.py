@@ -226,7 +226,7 @@ class GeneralistSpecialist(Specialist):
     title = "Generalist"
     domain = "any task"
     description = "A versatile fallback agent with access to every available tool."
-    tools = None  # None = all registered tools
+    tools = None
     tier = "strong"
     max_risk = 3
     role_prompt = (

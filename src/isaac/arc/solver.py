@@ -59,7 +59,6 @@ class CandidateProgram:
 
 
 def _colour_args_from_task(task: ArcTask) -> list[dict[str, int]]:
-    """Extract all (from_colour, to_colour) pairs seen across training pairs."""
     colour_args: list[dict[str, int]] = []
     seen: set[tuple[int, int]] = set()
     for pair in task.train:
@@ -74,13 +73,11 @@ def _colour_args_from_task(task: ArcTask) -> list[dict[str, int]]:
 
 
 def _shift_args_from_task(task: ArcTask) -> list[dict[str, int]]:
-    """Generate plausible shift amounts based on grid dimensions."""
     max_dim = max(max(p.input.shape[0], p.input.shape[1]) for p in task.train)
     return [{"n": n} for n in range(1, min(max_dim, 8) + 1)]
 
 
 def _scale_args_from_task(task: ArcTask) -> list[dict[str, int]]:
-    """Generate scale factors consistent with output/input size ratios."""
     factors: list[dict[str, int]] = []
     seen: set[int] = set()
     for pair in task.train:
@@ -97,7 +94,6 @@ def _scale_args_from_task(task: ArcTask) -> list[dict[str, int]]:
 
 
 def _tile_args_from_task(task: ArcTask) -> list[dict[str, int]]:
-    """Generate tile (rows, cols) parameters from output/input ratios."""
     args: list[dict[str, int]] = []
     seen: set[tuple[int, int]] = set()
     for pair in task.train:
@@ -112,7 +108,6 @@ def _tile_args_from_task(task: ArcTask) -> list[dict[str, int]]:
 
 
 def _fill_colour_arg_variants(task: ArcTask) -> list[dict[str, int]]:
-    """Colour arg variants for fill_enclosed_regions."""
     colours: set[int] = set()
     for pair in task.train:
         colours.update(int(c) for c in np.unique(pair.output))
@@ -130,7 +125,6 @@ def _evaluate_program(
     ops: list[dict[str, Any]],
     task: ArcTask,
 ) -> float:
-    """Return the fraction of training pairs solved by *ops* (0.0–1.0)."""
     if not task.train:
         return 0.0
     correct = 0
@@ -145,7 +139,6 @@ def _evaluate_program(
 
 
 def _score(candidate: CandidateProgram) -> float:
-    """Composite score: accuracy with simplicity bonus for shorter programs."""
     simplicity_bonus = 0.01 * max(0, 5 - len(candidate.ops))
     return candidate.train_accuracy + simplicity_bonus
 
@@ -161,13 +154,8 @@ def _beam_search_dsl(
     beam_width: int = 20,
     time_budget_s: float = 10.0,
 ) -> list[CandidateProgram]:
-    """Beam search over DSL primitive compositions up to *max_depth* steps.
-
-    Uses analogy-guided priors to rank primitive candidates at each step.
-    """
     from isaac.arc.analogy import run_analogy_engine
 
-    # Build analogy to get priority hints
     train_dicts = [{"input": p.input.tolist(), "output": p.output.tolist()} for p in task.train]
     analogy = run_analogy_engine(train_dicts)
 
@@ -178,7 +166,6 @@ def _beam_search_dsl(
             if step.get("op") in PRIMITIVES and step["op"] not in priority_ops:
                 priority_ops.append(step["op"])
 
-    # Remaining ops in default order
     all_ops = priority_ops + [k for k in PRIMITIVES if k not in priority_ops]
 
     # Zero-arg ops (safe to call without extra args)
@@ -219,7 +206,6 @@ def _beam_search_dsl(
         "expand_objects",
     }
 
-    # Parametric ops with their arg variants
     parametric_ops: dict[str, list[dict[str, Any]]] = {
         "fill_colour": _colour_args_from_task(task),
         "keep_colour": [{"colour": c} for c in range(1, 10)],
@@ -253,7 +239,6 @@ def _beam_search_dsl(
 
     step_candidates = _step_candidates()
 
-    # Beam: list of (ops_so_far, best_accuracy)
     beam: list[tuple[list[dict[str, Any]], float]] = [([], 0.0)]
 
     for depth in range(max_depth):
@@ -280,7 +265,6 @@ def _beam_search_dsl(
         next_beam.sort(key=lambda x: x[1], reverse=True)
         beam = next_beam[:beam_width]
 
-    # Also include partial solutions (top by accuracy)
     for ops, acc in beam[:5]:
         if acc > 0.0:
             cand = CandidateProgram(ops=ops, train_accuracy=acc, method="dsl_partial")
@@ -297,7 +281,6 @@ def _beam_search_dsl(
 
 
 def _analogy_direct_solve(task: ArcTask) -> list[CandidateProgram]:
-    """Use analogy engine hypotheses directly as candidate programs."""
     from isaac.arc.analogy import run_analogy_engine
 
     train_dicts = [{"input": p.input.tolist(), "output": p.output.tolist()} for p in task.train]
@@ -333,20 +316,10 @@ def _llm_solve_enriched(
     object_ctx: str,
     prior_obs: list[str],
 ) -> tuple[str, float] | None:
-    """Generate a Python solve() function via LLM with full symbolic context.
-
-    Uses the ARC-specific chain-of-thought prompt enriched with:
-    - Analogy engine findings
-    - Object-level scene graph
-    - Core knowledge prior observations
-
-    Returns (code, train_accuracy) or None on failure.
-    """
     try:
         from isaac.arc.grid_ops import format_grid_for_prompt
         from isaac.llm.prompts import arc_synthesis_prompt
 
-        # Build training examples for prompt
         training_examples = [
             {
                 "input_str": format_grid_for_prompt(p.input),
@@ -355,7 +328,6 @@ def _llm_solve_enriched(
             for p in task.train
         ]
 
-        # Hypothesis from task description or analogy
         hypothesis = task.description or "Infer the transformation rule from examples."
 
         prompt = arc_synthesis_prompt(
@@ -419,35 +391,7 @@ def synthesise(
     max_depth: int = 3,
     max_refine_iterations: int = 5,
 ) -> TaskResult:
-    """Full multi-strategy program synthesis for a single ARC task.
-
-    Strategy order (early exit on 100% training accuracy):
-
-    1. **Analogy-direct** — test DSL hypotheses from the analogy engine (O(1))
-    2. **Beam search** — systematic DSL composition search (guided by analogy)
-    3. **Object-level synthesis** — symbolic per-object rule inference (neurosymbolic)
-    4. **LLM synthesis** — chain-of-thought with prior + analogy + object context
-    5. **LLM self-refinement** — iterative fix loop: failing pairs → diagnose → revise
-
-    Each strategy uses more compute than the previous.  The system exits as
-    soon as any strategy finds a program that passes all training pairs.
-    This embodies Chollet's *test-time compute scaling* principle.
-
-    Parameters
-    ----------
-    task:
-        The ARC task with training and test pairs.
-    llm:
-        Optional LLM instance. Strategies 4+5 require it; 1-3 are LLM-free.
-    time_budget_s:
-        Total wall-clock seconds. Divided proportionally across strategies.
-    beam_width:
-        Beam width for DSL search.
-    max_depth:
-        Maximum DSL composition depth.
-    max_refine_iterations:
-        Maximum self-refinement iterations (strategy 5).
-    """
+    """Full multi-strategy program synthesis for a single ARC task."""
     t_start = time.perf_counter()
     all_candidates: list[CandidateProgram] = []
 
@@ -639,7 +583,6 @@ def synthesise(
             except Exception as exc:
                 logger.debug("Strategy 5 failed: %s", exc)
 
-    # ── Return best partial solution ──────────────────────────────────────
     if all_candidates:
         best = max(all_candidates, key=lambda c: c.score)
         logger.info(
@@ -666,10 +609,8 @@ def _make_task_result(
     best: CandidateProgram,
     t_start: float,
 ) -> TaskResult:
-    """Convert a CandidateProgram into a TaskResult by running on test pairs."""
     elapsed = (time.perf_counter() - t_start) * 1000
 
-    # Custom Python code path
     if best.ops and best.ops[0].get("op") == "_custom_python":
         code = best.ops[0].get("code", "")
         try:
@@ -708,7 +649,6 @@ def _make_task_result(
                 method=best.method,
             )
 
-    # DSL program path
     predictions = []
     for pair in task.test:
         try:
@@ -770,22 +710,7 @@ def solve_batch(
     beam_width: int = 30,
     max_depth: int = 3,
 ) -> list[TaskResult]:
-    """Synthesise solutions for a list of ARC tasks.
-
-    Parameters
-    ----------
-    tasks:
-        List of ARC tasks.
-    llm:
-        Optional LLM for code generation fallback.
-    time_budget_per_task_s:
-        Per-task time budget in seconds.
-
-    Returns
-    -------
-    list[TaskResult]
-        One result per task.
-    """
+    """Synthesise solutions for a list of ARC tasks."""
     results: list[TaskResult] = []
     for task in tasks:
         try:

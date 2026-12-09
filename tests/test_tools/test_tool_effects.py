@@ -35,7 +35,6 @@ def test_browser_reading_actions_are_reads(action: str) -> None:
 
 @pytest.mark.parametrize("action", ["click", "type"])
 def test_browser_click_and_type_need_approval_even_under_auto_approve(action: str) -> None:
-    """#123: a click or keystroke can submit a form, send or publish."""
     d = decide(BrowserTool(), {"action": action}, max_risk=3, auto_approve=True)
     assert d.effect is Effect.IRREVERSIBLE
     assert d.needs_approval is True
@@ -67,7 +66,6 @@ def test_file_write_replacing_an_existing_file_is_irreversible() -> None:
 
 
 def test_file_write_without_overwrite_cannot_replace_so_it_is_reversible() -> None:
-    """Without ``overwrite`` the write is an atomic create that fails if the file exists."""
     (_workspace() / "old.txt").write_text("keep me", encoding="utf-8")
     d = decide(FileWriteTool(), {"path": "old.txt", "content": "x"}, max_risk=3, auto_approve=False)
     assert d.effect is Effect.REVERSIBLE

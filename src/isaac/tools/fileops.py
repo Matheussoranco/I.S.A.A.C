@@ -38,7 +38,6 @@ logger = logging.getLogger(__name__)
 
 
 def _constitutional_review(action_kind: str, action: str, path: str) -> ToolResult | None:
-    """Run constitutional review on a file operation. Returns error ToolResult if blocked."""
     try:
         decision = review(action_kind, action, context={"path": path}, use_llm=False)
         if not decision.allow or decision.requires_approval:
@@ -68,7 +67,6 @@ def _resolve(path_str: str) -> Path | None:
 
 
 def _replaces_existing(path_str: str) -> Effect:
-    """Effect of writing to *path_str* with replacement allowed (#79)."""
     target = _resolve(path_str)
     if target is not None and target.exists():
         return Effect.IRREVERSIBLE

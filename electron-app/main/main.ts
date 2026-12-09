@@ -54,9 +54,7 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })
 
-// IPC handlers for Python backend communication
 ipcMain.handle('isaac:api', async (_event, { method, path, body }) => {
-  // Forward to Python backend
   const response = await fetch(`http://localhost:8080${path}`, {
     method,
     headers: { 'Content-Type': 'application/json' },

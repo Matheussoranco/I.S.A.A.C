@@ -52,10 +52,6 @@ class MixtureOfExperts:
         self._router = router or HybridRouter()
         self._registry = get_registry()
 
-    # ------------------------------------------------------------------
-    # Routing
-    # ------------------------------------------------------------------
-
     def route(
         self,
         query: str,
@@ -63,10 +59,6 @@ class MixtureOfExperts:
         top_k: int = 1,
     ) -> RoutingResult:
         return self._router.route(query, context, top_k=top_k)
-
-    # ------------------------------------------------------------------
-    # Answering
-    # ------------------------------------------------------------------
 
     def answer(
         self,
@@ -104,13 +96,8 @@ class MixtureOfExperts:
         merged.routing = routing
         merged.elapsed_ms = (time.perf_counter() - t0) * 1000.0
 
-        # Record outcome for self-improvement
         self._record(query, merged)
         return merged
-
-    # ------------------------------------------------------------------
-    # Execution strategies
-    # ------------------------------------------------------------------
 
     def _run_single(
         self,
@@ -158,10 +145,6 @@ class MixtureOfExperts:
                 break
         return responses
 
-    # ------------------------------------------------------------------
-    # Merging
-    # ------------------------------------------------------------------
-
     @staticmethod
     def _merge(
         responses: list[ExpertResponse],
@@ -170,7 +153,6 @@ class MixtureOfExperts:
     ) -> MoEResult:
         useful = [r for r in responses if r.is_useful()]
         if not useful:
-            # Return whatever error info we have
             errors = "; ".join(f"{r.expert}: {r.error}" for r in responses)
             return MoEResult(
                 answer=f"All experts failed. {errors}",
@@ -182,7 +164,6 @@ class MixtureOfExperts:
         useful.sort(key=lambda r: r.confidence, reverse=True)
         head = useful[0]
 
-        # Aggregate evidence and artifacts from all useful responses
         evidence: list[str] = []
         artifacts: dict[str, Any] = {}
         for r in useful:
@@ -207,10 +188,6 @@ class MixtureOfExperts:
             artifacts=artifacts,
         )
 
-    # ------------------------------------------------------------------
-    # Self-improvement hook
-    # ------------------------------------------------------------------
-
     @staticmethod
     def _record(query: str, result: MoEResult) -> None:
         try:
@@ -228,10 +205,6 @@ class MixtureOfExperts:
         except Exception as exc:
             logger.debug("MetaLearner record failed: %s", exc)
 
-
-# ---------------------------------------------------------------------------
-# Singleton + convenience
-# ---------------------------------------------------------------------------
 
 _instance: MixtureOfExperts | None = None
 

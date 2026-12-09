@@ -21,8 +21,6 @@ def kg_no_persist() -> WorldModelKG:
 
 
 class TestWorldModelKG:
-    """Unit tests for WorldModelKG."""
-
     def test_add_and_get_node(self, kg: WorldModelKG) -> None:
         kg.add_node(KGNode(id="n1", label="Node 1", kind="entity"))
         result = kg.get_node("n1")

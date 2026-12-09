@@ -8,9 +8,6 @@ from isaac.tools.browser import BrowserTool
 
 @pytest.mark.asyncio
 async def test_browser_automation_actions(monkeypatch):
-    """
-    End-to-end test: navigate to example.com, extract title, and take a screenshot.
-    """
     page = SimpleNamespace(
         url="https://example.com",
         goto=AsyncMock(),

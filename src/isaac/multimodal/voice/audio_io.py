@@ -39,11 +39,6 @@ def is_audio_available() -> bool:
         return False
 
 
-# ---------------------------------------------------------------------------
-# Playback
-# ---------------------------------------------------------------------------
-
-
 def play_wav(path: str | os.PathLike[str]) -> None:
     """Block-play a WAV file through the default output device."""
     path = str(path)
@@ -68,7 +63,6 @@ def play_wav(path: str | os.PathLike[str]) -> None:
     except ImportError:
         pass
 
-    # Last-resort: hand off to the OS
     if os.name == "nt":
         import winsound  # type: ignore[import-not-found]
 
@@ -78,11 +72,6 @@ def play_wav(path: str | os.PathLike[str]) -> None:
     raise RuntimeError(
         "No audio playback backend available. Install one of: sounddevice+soundfile, simpleaudio."
     )
-
-
-# ---------------------------------------------------------------------------
-# Recording
-# ---------------------------------------------------------------------------
 
 
 def record_fixed(
@@ -105,24 +94,7 @@ def record_until_silence(
     energy_threshold: float = 0.005,
     on_chunk: Any = None,
 ) -> np.ndarray:
-    """Record until a stretch of silence is detected.
-
-    Parameters
-    ----------
-    sample_rate:
-        Capture sample rate.  16 kHz is the standard for STT.
-    silence_timeout_s:
-        How long the audio must remain below ``energy_threshold`` before
-        recording stops.
-    max_record_s:
-        Hard ceiling on recording length.
-    energy_threshold:
-        RMS amplitude (0..1) below which a frame counts as silent.
-        Used as the fallback when ``webrtcvad`` is unavailable.
-    on_chunk:
-        Optional callback ``f(rms_level: float)`` called once per frame
-        — useful for drawing a level meter in the REPL.
-    """
+    """Record until a stretch of silence is detected."""
     import numpy as np
     import sounddevice as sd
 

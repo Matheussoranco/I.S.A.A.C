@@ -28,26 +28,7 @@ class ToolResult:
 
 
 class IsaacTool(ABC):
-    """Abstract base class for all Isaac tools.
-
-    Attributes
-    ----------
-    name:
-        Human-readable tool name.
-    description:
-        What the tool does (shown to the LLM).
-    risk_level:
-        Risk level 1–5.  Level 4+ auto-requires approval.
-    requires_approval:
-        Whether human approval is needed before execution.
-    sandbox_required:
-        Whether the tool must run inside a Docker container.
-    effect:
-        What a call does to the world (``read``, ``reversible``, ``irreversible``); see
-        :mod:`isaac.security.approval`. ``None`` means undeclared and is treated as
-        irreversible. Tools whose effect depends on the arguments override
-        :meth:`classify_effect`.
-    """
+    """Abstract base class for all Isaac tools."""
 
     name: str = ""
     description: str = ""
@@ -62,7 +43,6 @@ class IsaacTool(ABC):
     parameters: dict[str, Any] = {"type": "object", "properties": {}}
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
-        """Auto-set requires_approval for high-risk tools."""
         super().__init_subclass__(**kwargs)
         if hasattr(cls, "risk_level") and cls.risk_level >= 4:
             cls.requires_approval = True
@@ -73,24 +53,10 @@ class IsaacTool(ABC):
 
         All concrete subclasses must implement this as ``async def`` so
         they can be uniformly awaited by the approval and connector nodes.
-
-        Parameters
-        ----------
-        **kwargs:
-            Tool-specific keyword arguments.
-
-        Returns
-        -------
-        ToolResult
-            The outcome of the tool invocation.
         """
 
     async def aclose(self) -> None:
-        """Release any long-lived resources held by the tool.
-
-        No-op by default.  Tools that hold persistent state (e.g. a browser
-        session) override this; the agent loop calls it when a run finishes.
-        """
+        """Release any long-lived resources held by the tool."""
         return None
 
     def to_schema(self) -> dict[str, Any]:
@@ -122,12 +88,7 @@ class IsaacTool(ABC):
         return self.effect
 
     def to_function_schema(self) -> dict[str, Any]:
-        """Return an OpenAI/Anthropic-style function schema for native tool calling.
-
-        The returned dict is accepted directly by LangChain's
-        :meth:`BaseChatModel.bind_tools`, which makes the tool callable by any
-        provider that supports function calling (Anthropic, OpenAI, Ollama).
-        """
+        """Return an OpenAI/Anthropic-style function schema for native tool calling."""
         params = self.parameters or {"type": "object", "properties": {}}
         return {
             "type": "function",
@@ -140,11 +101,7 @@ class IsaacTool(ABC):
 
 
 class ToolRegistry:
-    """Registry of all available tools.
-
-    Tools are registered at startup and looked up by name during
-    the Synthesis/Planner nodes' tool selection.
-    """
+    """Registry of all available tools."""
 
     def __init__(self) -> None:
         self._tools: dict[str, IsaacTool] = {}
@@ -175,7 +132,6 @@ class ToolRegistry:
         return [t for t in self._tools.values() if t.risk_level <= max_risk]
 
 
-# Module-level registry singleton
 _registry: ToolRegistry | None = None
 
 

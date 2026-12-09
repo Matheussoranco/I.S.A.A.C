@@ -26,17 +26,11 @@ logger = logging.getLogger(__name__)
 
 
 def _quote_imap_string(value: str) -> str:
-    """Quote *value* for safe embedding in an IMAP SEARCH string.
-
-    IMAP quoted-strings cannot contain raw ``"`` or ``\\``.  Strip CR/LF
-    (command injection) and escape backslash/quote per RFC 3501.
-    """
     cleaned = value.replace("\r", " ").replace("\n", " ")
     return cleaned.replace("\\", "\\\\").replace('"', '\\"')
 
 
 def _decode_payload(payload: object) -> str:
-    """Decode IMAP payloads without assuming the email package's broad union."""
     if isinstance(payload, bytes):
         return payload.decode("utf-8", errors="replace")
     return payload if isinstance(payload, str) else ""
@@ -58,7 +52,6 @@ class EmailConnector(BaseConnector):
     ]
 
     def _credentials(self) -> tuple[str, str, str, int]:
-        """Resolve IMAP credentials via settings (canonical + legacy fallback)."""
         from isaac.config.settings import get_settings, resolve_env
 
         s = get_settings()
@@ -84,22 +77,7 @@ class EmailConnector(BaseConnector):
         return conn
 
     def run(self, **kwargs: Any) -> dict[str, Any]:
-        """Run an email operation.
-
-        Parameters
-        ----------
-        action : str
-            ``"list"`` — list recent messages, ``"read"`` — read a specific
-            message, ``"search"`` — search messages.
-        folder : str
-            IMAP folder (default ``INBOX``).
-        uid : str
-            Message UID (for ``read``).
-        query : str
-            Search query string (for ``search``).
-        limit : int
-            Max messages to return (default 10).
-        """
+        """Run an email operation."""
         action: str = kwargs.get("action", "list")
 
         try:

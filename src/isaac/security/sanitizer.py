@@ -22,11 +22,7 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-# ---------------------------------------------------------------------------
-# Constants
-# ---------------------------------------------------------------------------
 
-# ANSI escape sequence pattern (CSI + OSC + misc)
 _ANSI_RE = re.compile(
     r"""
     \x1b          # ESC
@@ -40,27 +36,17 @@ _ANSI_RE = re.compile(
     re.VERBOSE,
 )
 
-# Control characters to strip (except \n, \r, \t)
 _CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
-# Null byte
 _NULL_RE = re.compile(r"\x00")
 
-# HTML tag pattern (basic)
 _HTML_TAG_RE = re.compile(r"</?[a-zA-Z][^>]*>")
 
-# Path traversal patterns
 _TRAVERSAL_RE = re.compile(r"(?:^|[/\\])\.\.(?:[/\\]|$)")
 
-# Default max lengths
 MAX_INPUT_LENGTH = 100_000  # 100 KB
 MAX_OUTPUT_LENGTH = 200_000  # 200 KB
 MAX_PATH_LENGTH = 500
-
-
-# ---------------------------------------------------------------------------
-# Core sanitizers
-# ---------------------------------------------------------------------------
 
 
 def sanitize_text(
@@ -71,21 +57,7 @@ def sanitize_text(
     strip_html: bool = False,
     strip_control: bool = True,
 ) -> str:
-    """Sanitize a text string by removing dangerous sequences.
-
-    Parameters
-    ----------
-    text:
-        Raw text to sanitize.
-    max_length:
-        Truncate to this many characters.
-    strip_ansi:
-        Remove ANSI escape sequences.
-    strip_html:
-        Remove HTML tags (set True for user-facing output).
-    strip_control:
-        Remove control characters (except \\n, \\r, \\t).
-    """
+    """Sanitize a text string by removing dangerous sequences."""
     if not text:
         return ""
 
@@ -94,7 +66,6 @@ def sanitize_text(
         text = text[:max_length]
         logger.debug("Text truncated to %d chars.", max_length)
 
-    # Null bytes first
     text = _NULL_RE.sub("", text)
 
     if strip_ansi:
@@ -123,56 +94,33 @@ def sanitize_output(text: str) -> str:
     )
 
 
-# ---------------------------------------------------------------------------
-# Path sanitization
-# ---------------------------------------------------------------------------
-
-
 def sanitize_path(
     path_str: str,
     *,
     root: Path | None = None,
     allow_absolute: bool = False,
 ) -> Path | None:
-    """Sanitize a file path string.
-
-    Returns the resolved path if safe, or ``None`` if the path is
-    dangerous (traversal, too long, contains null bytes, etc.).
-
-    Parameters
-    ----------
-    path_str:
-        The raw path string.
-    root:
-        If provided, the path must resolve within this root.
-    allow_absolute:
-        If ``False``, reject absolute paths.
-    """
+    """Sanitize a file path string."""
     if not path_str:
         return None
 
-    # Null bytes
     if "\x00" in path_str:
         logger.warning("Path contains null byte — rejected.")
         return None
 
-    # Length
     if len(path_str) > MAX_PATH_LENGTH:
         logger.warning("Path exceeds max length (%d) — rejected.", MAX_PATH_LENGTH)
         return None
 
-    # Traversal check on raw string
     if _TRAVERSAL_RE.search(path_str):
         logger.warning("Path contains traversal pattern — rejected: %s", path_str[:50])
         return None
 
-    # Absolute path check
     path = Path(path_str)
     if path.is_absolute() and not allow_absolute:
         logger.warning("Absolute path rejected: %s", path_str[:50])
         return None
 
-    # Root confinement
     if root is not None:
         resolved = (root / path).resolve()
         try:
@@ -185,18 +133,8 @@ def sanitize_path(
     return path
 
 
-# ---------------------------------------------------------------------------
-# JSON sanitization
-# ---------------------------------------------------------------------------
-
-
 def sanitize_json_value(value: Any, *, max_depth: int = 10, _depth: int = 0) -> Any:
-    """Recursively sanitize values in a JSON-like structure.
-
-    - Strings are sanitized with :func:`sanitize_text`.
-    - Dicts and lists are traversed recursively.
-    - Depth is limited to prevent stack overflow.
-    """
+    """Recursively sanitize values in a JSON-like structure."""
     if _depth > max_depth:
         return "<depth_limit>"
 

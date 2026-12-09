@@ -14,17 +14,7 @@ logger = logging.getLogger(__name__)
 
 
 class BaseConnector(ABC):
-    """Abstract base for host-side skill connectors.
-
-    Attributes
-    ----------
-    name:
-        Short identifier (e.g. ``"web_search"``).
-    description:
-        Human-readable description shown to the LLM during tool selection.
-    requires_env:
-        List of environment variable names required.  Empty means no auth.
-    """
+    """Abstract base for host-side skill connectors."""
 
     name: str = ""
     description: str = ""
@@ -47,18 +37,7 @@ class BaseConnector(ABC):
 
     @abstractmethod
     def run(self, **kwargs: Any) -> dict[str, Any]:
-        """Execute the connector action.
-
-        Parameters
-        ----------
-        **kwargs:
-            Connector-specific keyword arguments.
-
-        Returns
-        -------
-        dict
-            JSON-serialisable result dictionary.
-        """
+        """Execute the connector action."""
 
     def to_schema(self) -> dict[str, Any]:
         """Return a JSON-serialisable description for the LLM."""

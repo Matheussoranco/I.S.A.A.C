@@ -36,7 +36,6 @@ def test_records_solutions_and_compresses() -> None:
         grid = np.array([[1, 2], [3, 4]])
         new_fn = PRIMITIVES[first.name]
         out = new_fn(grid)
-        # The composite should equal applying the fragment manually
         expected = apply_program(first.fragment, grid)
         assert np.array_equal(out, expected)
         learner.close()

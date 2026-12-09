@@ -28,20 +28,17 @@ def meta_learner_node(state: IsaacState) -> dict[str, Any]:
 
     learner = get_learner()
 
-    # Determine success from current state
     errors = state.get("errors", [])
     logs = state.get("execution_logs", [])
     last_log = logs[-1] if logs else None
     success = (last_log is not None and last_log.exit_code == 0) if last_log else (len(errors) == 0)
 
-    # Extract strategy from world_model resources
     wm = state.get("world_model")
     resources = wm.resources if wm else {}
     strategy = resources.get("_last_strategy", "unknown")
     task_type = resources.get("_task_type", "general")
     session_id = state.get("session_id", "")
 
-    # Collect error info
     error_type = ""
     error_msg = ""
     if errors:
@@ -49,14 +46,11 @@ def meta_learner_node(state: IsaacState) -> dict[str, Any]:
         error_type = last_err.node
         error_msg = last_err.message
 
-    # Duration from last execution log
     duration_ms = last_log.duration_ms if last_log else 0.0
 
-    # Extract token usage if available
     input_tokens = int(resources.get("_input_tokens", 0))
     output_tokens = int(resources.get("_output_tokens", 0))
 
-    # Get user task from messages
     messages = state.get("messages", [])
     task_desc = ""
     for msg in messages:

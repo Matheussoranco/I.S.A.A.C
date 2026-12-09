@@ -57,11 +57,6 @@ EventCallback = Callable[[str, dict], None]
 ARMS = ("on", "off")
 
 
-# ---------------------------------------------------------------------------
-# Results
-# ---------------------------------------------------------------------------
-
-
 @dataclass
 class TrialResult:
     """One pass over the task set in one arm."""
@@ -115,8 +110,6 @@ class AblationReport:
     finished_at: float = 0.0
     notes: list[str] = field(default_factory=list)
 
-    # -- slicing -------------------------------------------------------
-
     def arm(self, arm: str) -> list[TrialResult]:
         return [t for t in self.trials if t.arm == arm]
 
@@ -158,8 +151,6 @@ class AblationReport:
         rows.sort(key=lambda r: (r["delta"], r["task_id"]))
         return rows
 
-    # -- statistics ----------------------------------------------------
-
     @property
     def delta(self) -> float:
         """ON minus OFF, in accuracy points (positive = learning helped)."""
@@ -167,7 +158,6 @@ class AblationReport:
 
     @staticmethod
     def _sign_flip_p(diffs: list[float], iterations: int, seed: int) -> float:
-        """Two-sided sign-flip permutation p-value for paired differences."""
         if not diffs:
             return 1.0
         observed = abs(statistics.fmean(diffs))
@@ -183,10 +173,6 @@ class AblationReport:
 
     def permutation_p(self, iterations: int = 20000, seed: int = 0) -> float:
         """Two-sided p-value for the ON/OFF difference, paired **by task**.
-
-        Each task contributes one difference: its ON pass-count minus its OFF
-        pass-count across trials.  The null is that the arm label carries no
-        information, so each task's difference may independently flip sign.
 
         Pairing by task rather than by trial is a deliberate power decision.
         With ``t`` trials there are only ``2**t`` distinct trial-level sign
@@ -249,13 +235,7 @@ class AblationReport:
         }
 
 
-# ---------------------------------------------------------------------------
-# Environment control
-# ---------------------------------------------------------------------------
-
-
 def _point_learner_at(db_path: Path) -> None:
-    """Rebind the MetaLearner + selector singletons to *db_path*."""
     from isaac.config.settings import get_settings
     from isaac.meta.learner import reset_learner
     from isaac.meta.specialist_selector import reset_selector
@@ -266,7 +246,6 @@ def _point_learner_at(db_path: Path) -> None:
 
 
 def _specialist_history() -> list[dict]:
-    """Snapshot the current per-specialist win/loss table."""
     from isaac.meta.specialist_selector import get_selector
 
     try:
@@ -282,26 +261,13 @@ def _git_rev() -> str:
     return rev()
 
 
-# ---------------------------------------------------------------------------
-# The team runner under test
-# ---------------------------------------------------------------------------
-
-
 def team_runner(
     *,
     use_meta_selection: bool,
     auto_approve: bool = True,
     on_plan: Callable[[str, list[str]], None] | None = None,
 ) -> Callable[[EvalTask], TaskAnswer]:
-    """Return a runner that drives every task through the Orchestrator.
-
-    Args:
-        use_meta_selection: The arm — whether the Orchestrator consults
-            MetaLearner win-rates when selecting specialists.
-        auto_approve: Allow high-risk tools (eval runs are unattended).
-        on_plan: Optional ``(task_id, [specialist, ...])`` callback so the
-            report can show *what the intervention actually changed*.
-    """
+    """Return a runner that drives every task through the Orchestrator."""
     from isaac.specialists import Orchestrator
 
     def run(task: EvalTask) -> TaskAnswer:
@@ -336,7 +302,6 @@ def _run_once(
     emit: Callable[..., None],
     runner_factory: RunnerFactory | None = None,
 ) -> TrialResult:
-    """Run the whole task set once and score it."""
     from isaac.eval.runner import execute_task
 
     out = TrialResult(arm=arm, trial=trial)
@@ -358,11 +323,6 @@ def _run_once(
     return out
 
 
-# ---------------------------------------------------------------------------
-# The ablation
-# ---------------------------------------------------------------------------
-
-
 def run_ablation(
     tasks: Sequence[EvalTask],
     *,
@@ -377,27 +337,7 @@ def run_ablation(
     checkpoint_path: Path | None = None,
     runner_factory: RunnerFactory | None = None,
 ) -> AblationReport:
-    """Run the paired ON/OFF self-improvement ablation.
-
-    Args:
-        tasks: The task set. Every task runs through the specialist team.
-        trials: Paired measured trials per arm.
-        warmup_trials: Passes used to build the MetaLearner history both arms
-            start from. ``0`` means both arms start cold, in which case the
-            selector is a provable no-op and the ablation can only return
-            "flat" — useful as a negative control, useless as a measurement.
-        workspace: Directory tasks may write into.
-        scratch: Where the per-arm SQLite snapshots live.
-        model / provider: Recorded for reproducibility.
-        on_event: ``(kind, data)`` progress callback.
-        checkpoint_path: If given, the partial report is written here after
-            every trial, so an interrupted run is still analysable.
-        runner_factory: Override for :func:`team_runner`; lets the harness be
-            tested offline against a scripted runner.
-
-    Returns:
-        A fully populated :class:`AblationReport`.
-    """
+    """Run the paired ON/OFF self-improvement ablation."""
     from isaac.config.settings import get_settings
 
     settings = get_settings()
@@ -444,7 +384,6 @@ def run_ablation(
             logger.debug("Ablation checkpoint failed", exc_info=True)
 
     try:
-        # -- 1. Warm-up: build the shared history -----------------------
         warm_db = scratch / "warmup.db"
         warm_db.unlink(missing_ok=True)
         _point_learner_at(warm_db)
@@ -475,7 +414,6 @@ def run_ablation(
                 "here is pure run-to-run noise."
             )
 
-        # -- 2. Paired measured trials ----------------------------------
         for trial in range(1, trials + 1):
             for arm in ARMS:
                 # Both arms start from a byte-identical copy of the frozen
@@ -510,11 +448,6 @@ def run_ablation(
     checkpoint()
     emit("ablation_done", verdict=report.verdict, delta=report.delta)
     return report
-
-
-# ---------------------------------------------------------------------------
-# Mechanism-level simulation (no LLM)
-# ---------------------------------------------------------------------------
 
 
 @dataclass
@@ -631,11 +564,6 @@ def _sim_dir() -> Path:
     d = Path(tempfile.gettempdir()) / "isaac-sim"
     d.mkdir(parents=True, exist_ok=True)
     return d
-
-
-# ---------------------------------------------------------------------------
-# Formatting
-# ---------------------------------------------------------------------------
 
 
 def format_report(report: AblationReport) -> str:

@@ -85,11 +85,7 @@ def python_syntax_verifier(require_expr: bool = False) -> Callable[[Any], float]
 
 
 def json_verifier(require_keys: Sequence[str] = ()) -> Callable[[Any], float]:
-    """Accept answers that are valid JSON containing every key in *require_keys*.
-
-    Scores partially when the JSON parses but keys are missing, so best-of-N
-    can still rank a near-miss above garbage.
-    """
+    """Accept answers that are valid JSON containing every key in *require_keys*."""
     fence = re.compile(r"```(?:json)?\s*\n?(.*?)```", re.DOTALL)
     keys = list(require_keys)
 

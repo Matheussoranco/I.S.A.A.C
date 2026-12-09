@@ -16,7 +16,6 @@ from isaac.tools.base import IsaacTool, ToolResult
 
 @pytest.fixture(autouse=True)
 def _fresh_token_store():
-    """Bind the singleton store to this test's temporary ISAAC home."""
     reset_token_store()
     yield
     reset_token_store()

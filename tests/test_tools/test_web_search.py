@@ -16,7 +16,6 @@ RESULT = {"title": "Example", "href": "https://example.com", "body": "Text"}
 
 @pytest.fixture
 def answers(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
-    """Answers the search engines give, in order."""
     queue: list[Any] = []
 
     class FakeDDGS:

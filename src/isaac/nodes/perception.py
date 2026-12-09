@@ -25,19 +25,7 @@ from isaac.nodes.classifier import classify_hypothesis, fast_classify
 logger = logging.getLogger(__name__)
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-
 def _extract_user_parts(message: HumanMessage) -> tuple[str, str]:
-    """Return ``(text_content, screenshot_b64)`` from a HumanMessage.
-
-    Handles both plain-string content and the OpenAI multimodal list format::
-
-        [{"type": "text", "text": "..."},
-         {"type": "image_url", "image_url": {"url": "data:...;base64,<b64>"}}]
-    """
     content = message.content
     if isinstance(content, str):
         return content, ""
@@ -59,18 +47,8 @@ def _extract_user_parts(message: HumanMessage) -> tuple[str, str]:
     return " ".join(text_parts).strip(), screenshot_b64
 
 
-# ---------------------------------------------------------------------------
-# Node
-# ---------------------------------------------------------------------------
-
-
 def perception_node(state: IsaacState) -> dict[str, Any]:
-    """LangGraph node: Perception.
-
-    Fast path: uses ``fast_classify()`` (< 1 ms) for obvious inputs.
-    Fall-through: invokes LLM with a 200-token cap for ambiguous inputs.
-    """
-    # -- Extract latest user message ----------------------------------------
+    """LangGraph node: Perception."""
     messages = state.get("messages", [])
     user_text = ""
     screenshot_b64 = ""
@@ -85,7 +63,6 @@ def perception_node(state: IsaacState) -> dict[str, Any]:
 
     world_model: WorldModel = state.get("world_model", WorldModel())
 
-    # === FAST PATH: heuristic classifier (zero LLM cost) ===================
     if not screenshot_b64:
         task_mode_hint, confidence = fast_classify(user_text)
         if task_mode_hint is not None and confidence >= 0.85:
@@ -108,7 +85,6 @@ def perception_node(state: IsaacState) -> dict[str, Any]:
                 "ui_cycle": 0,
                 "current_phase": "perception",
             }
-    # =======================================================================
 
     # -- LLM path: only reached for ambiguous or multimodal inputs -----------
     from isaac.llm.provider import get_perception_llm
@@ -125,7 +101,6 @@ def perception_node(state: IsaacState) -> dict[str, Any]:
     except Exception:
         pass
 
-    # -- User profile context -----------------------------------------------
     profile_context = ""
     try:
         from isaac.memory.user_profile import get_user_profile
@@ -136,7 +111,6 @@ def perception_node(state: IsaacState) -> dict[str, Any]:
 
     context = "\n\n".join(part for part in (ltm_context, profile_context) if part)
 
-    # -- Choose prompt based on modality ------------------------------------
     if screenshot_b64:
         prompt = perception_multimodal_prompt(user_text, world_model, screenshot_b64, context)
     else:
@@ -145,7 +119,6 @@ def perception_node(state: IsaacState) -> dict[str, Any]:
     response = llm.invoke(prompt)
     content = response.content if isinstance(response.content, str) else str(response.content)
 
-    # -- Parse structured JSON from response --------------------------------
     observations: list[str] = []
     hypothesis = ""
     task_mode = "code"
@@ -176,7 +149,6 @@ def perception_node(state: IsaacState) -> dict[str, Any]:
         if screenshot_b64:
             task_mode = "computer_use"
 
-    # -- Update world model -------------------------------------------------
     updated_world = merge_observations(world_model, observations)
 
     if screenshot_b64 or task_mode in ("computer_use", "hybrid"):

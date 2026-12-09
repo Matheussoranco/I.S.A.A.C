@@ -20,8 +20,6 @@ def memory(tmp_db: Path) -> SemanticMemory:
 
 
 class TestSemanticMemory:
-    """Unit tests for the SemanticMemory class."""
-
     def test_add_and_query_fact(self, memory: SemanticMemory) -> None:
         memory.add_fact("python", "is_a", "programming_language")
         facts = memory.query_facts(subject="python")
@@ -66,13 +64,10 @@ class TestSemanticMemory:
         memory.add_fact("A", "is_a", "B")
         memory.add_fact("B", "is_a", "C")
         inferred = memory.infer_transitive("A", "is_a")
-        # Should find C through transitive inference
         assert any(f.object == "C" for f in inferred)
 
 
 class TestFact:
-    """Tests for the Fact dataclass."""
-
     def test_to_dict(self) -> None:
         fact = Fact(
             subject="X",

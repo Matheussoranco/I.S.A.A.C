@@ -18,12 +18,7 @@ logger = logging.getLogger(__name__)
 
 
 def sandbox_node(state: IsaacState) -> dict[str, Any]:
-    """LangGraph node: Sandbox.
-
-    Takes ``code_buffer`` from the state, executes it inside an ephemeral
-    Docker container, and appends the ``ExecutionResult`` to
-    ``execution_logs``.
-    """
+    """LangGraph node: Sandbox."""
     code = state.get("code_buffer", "")
     if not code.strip():
         logger.warning("Sandbox: empty code_buffer — skipping execution.")

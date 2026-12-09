@@ -31,7 +31,6 @@ def _run(coro):
 
 @pytest.fixture()
 def allowed_root(tmp_path, monkeypatch):
-    """Confine the fs_* tools to a temp directory."""
     monkeypatch.setattr(get_settings(), "allowed_paths", [str(tmp_path)], raising=False)
     return tmp_path
 
@@ -41,9 +40,6 @@ def _workspace_root_fixture(monkeypatch, tmp_path):
     ws.mkdir()
     monkeypatch.setattr(get_settings(), "isaac_home", tmp_path, raising=False)
     return ws
-
-
-# ── fileops confinement ────────────────────────────────────────────────────
 
 
 def test_fs_write_and_list_within_root(allowed_root) -> None:
@@ -181,9 +177,6 @@ def test_fs_read_is_bounded(allowed_root) -> None:
     assert "truncated at 10 chars" in res.output
 
 
-# ── sensitive-path deny list ────────────────────────────────────────────────
-
-
 def test_fs_read_denies_ssh_keys_inside_allowed_root(allowed_root) -> None:
     secret = allowed_root / ".ssh" / "id_rsa"
     secret.parent.mkdir()
@@ -216,9 +209,6 @@ def test_fs_list_skips_sensitive_entries(allowed_root) -> None:
     assert "normal.txt" in res.output
     assert ".aws" not in res.output
     assert "credentials" not in res.output
-
-
-# ── file tools (workspace) dual-gate: constitutional + path_policy ─────────
 
 
 def test_file_read_requires_constitution_review(monkeypatch, tmp_path) -> None:
@@ -272,9 +262,6 @@ def test_file_delete_requires_constitution_review(monkeypatch, tmp_path) -> None
     assert res.success, res.error
 
 
-# ── fileops dual-gate: constitutional + path_policy ────────────────────────
-
-
 def test_fs_read_requires_constitution_review(monkeypatch, allowed_root) -> None:
     target = allowed_root / "notes.txt"
     target.write_text("hello", encoding="utf-8")
@@ -317,9 +304,6 @@ def test_fs_copy_requires_constitution_review(monkeypatch, allowed_root) -> None
     assert res.success, res.error
 
 
-# ── shell gating ────────────────────────────────────────────────────────────
-
-
 def test_shell_is_high_risk_and_needs_approval() -> None:
     tool = ShellTool()
     assert tool.risk_level == 4
@@ -355,9 +339,6 @@ def test_shell_allowlist_rejects_unknown_command(monkeypatch) -> None:
     res = _run(ShellTool().execute(command="totallybogus_xyz --do-thing"))
     assert res.success is False
     assert "allowlist" in res.error.lower()
-
-
-# ── system info ─────────────────────────────────────────────────────────────
 
 
 def test_system_info_reports_os() -> None:

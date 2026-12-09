@@ -8,11 +8,8 @@ import pytest
 
 
 class TestLongTermMemory:
-    """Tests for ``isaac.memory.long_term.LongTermMemory``."""
-
     @pytest.fixture(autouse=True)
     def _setup_ltm(self, tmp_path: Path) -> None:
-        """Create a fresh LTM for each test."""
         from isaac.memory.long_term import LongTermMemory, reset_long_term_memory
 
         reset_long_term_memory()
@@ -59,7 +56,6 @@ class TestLongTermMemory:
         self.ltm.remember("important fact", type="fact", importance=0.9)
         self.ltm.consolidate()
         results = self.ltm.recall("fact")
-        # Important fact should survive
         found_important = any("important fact" in r["content"] for r in results)
         assert found_important
 
@@ -71,8 +67,6 @@ class TestLongTermMemory:
 
 
 class TestUserProfile:
-    """Tests for ``isaac.memory.user_profile.UserProfile``."""
-
     @pytest.fixture(autouse=True)
     def _setup_profile(self, tmp_path: Path) -> None:
         from isaac.memory.user_profile import UserProfile, reset_user_profile

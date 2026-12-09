@@ -65,11 +65,6 @@ CREATE TABLE IF NOT EXISTS abstractions (
 """
 
 
-# ---------------------------------------------------------------------------
-# Data model
-# ---------------------------------------------------------------------------
-
-
 @dataclass
 class Abstraction:
     """A learned composite primitive."""
@@ -94,11 +89,6 @@ class Abstraction:
             s.get("op", "?") for s in fragment
         )
         return _composite
-
-
-# ---------------------------------------------------------------------------
-# Library
-# ---------------------------------------------------------------------------
 
 
 class LibraryLearner:
@@ -126,12 +116,7 @@ class LibraryLearner:
         self.min_len = min_len
         self.max_len = max_len
 
-        # Restore previously promoted abstractions into PRIMITIVES
         self._restore_abstractions()
-
-    # ------------------------------------------------------------------
-    # Recording solved tasks
-    # ------------------------------------------------------------------
 
     def record_solution(
         self,
@@ -157,15 +142,8 @@ class LibraryLearner:
         except Exception as exc:
             logger.debug("record_solution failed: %s", exc)
 
-    # ------------------------------------------------------------------
-    # Library compression (the DreamCoder step)
-    # ------------------------------------------------------------------
-
     def compress(self) -> list[Abstraction]:
-        """Mine frequent fragments and promote them to DSL primitives.
-
-        Returns the list of *newly* promoted abstractions.
-        """
+        """Mine frequent fragments and promote them to DSL primitives."""
         rows = self._conn.execute("SELECT program FROM solved_programs").fetchall()
         programs: list[list[dict[str, Any]]] = []
         for (prog_json,) in rows:
@@ -200,10 +178,6 @@ class LibraryLearner:
 
         return promoted
 
-    # ------------------------------------------------------------------
-    # Querying
-    # ------------------------------------------------------------------
-
     def list_abstractions(self) -> list[Abstraction]:
         rows = self._conn.execute(
             "SELECT name, fragment, support, created_at, last_used FROM abstractions "
@@ -229,15 +203,10 @@ class LibraryLearner:
             "primitive_count": len(PRIMITIVES),
         }
 
-    # ------------------------------------------------------------------
-    # Internals
-    # ------------------------------------------------------------------
-
     def _count_fragments(
         self,
         programs: list[list[dict[str, Any]]],
     ) -> Counter[str]:
-        """Count contiguous fragments by *task*-support (not raw frequency)."""
         per_task_seen: dict[str, set[int]] = {}
         for prog in programs:
             seen: set[str] = set()
@@ -262,7 +231,6 @@ class LibraryLearner:
         return f"{base}_{suffix}"
 
     def _register(self, abstraction: Abstraction) -> None:
-        """Inject the abstraction into PRIMITIVES and persist it."""
         PRIMITIVES[abstraction.name] = abstraction.to_callable()
         self._conn.execute(
             "INSERT OR REPLACE INTO abstractions "
@@ -291,11 +259,6 @@ class LibraryLearner:
 
     def close(self) -> None:
         self._conn.close()
-
-
-# ---------------------------------------------------------------------------
-# Singleton
-# ---------------------------------------------------------------------------
 
 
 _instance: LibraryLearner | None = None

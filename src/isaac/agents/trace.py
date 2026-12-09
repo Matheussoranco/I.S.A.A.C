@@ -79,7 +79,6 @@ class TraceStore:
                 if name not in columns:
                     conn.execute(f"ALTER TABLE agent_runs ADD COLUMN {name} {declaration}")
             if conn.execute("PRAGMA user_version").fetchone()[0] < 1:
-                # Existing trace databases may contain unredacted private text.
                 conn.execute(
                     "UPDATE agent_runs SET task='[content omitted]', output='[content omitted]'"
                 )
@@ -100,8 +99,6 @@ class TraceStore:
         conn = sqlite3.connect(self._path)
         conn.row_factory = sqlite3.Row
         return conn
-
-    # ------------------------------------------------------------------
 
     def start_run(self, task: str) -> str:
         run_id = uuid.uuid4().hex[:12]
@@ -180,8 +177,6 @@ class TraceStore:
         if isinstance(name, str) and re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]{0,63}", name):
             safe["name"] = name
         return safe
-
-    # ------------------------------------------------------------------
 
     def recent_runs(self, limit: int = 20) -> list[dict]:
         with self._connect() as conn:

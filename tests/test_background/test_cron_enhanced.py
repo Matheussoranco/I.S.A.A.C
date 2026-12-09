@@ -16,7 +16,6 @@ def test_nl_parsing():
 
 
 def test_cron_task_overrides():
-    # Test that adding a task preserves overrides
     task = add_task(
         name="Test Job",
         schedule="*/5 * * * *",
@@ -45,8 +44,6 @@ def test_context_chaining_config():
 @patch("isaac.background.cron_locks._acquire_lock")
 @patch("isaac.background.cron_locks._release_lock")
 def test_lock_mechanism(mock_release, mock_acquire):
-
-    # Mock CronTask
     CronTask(id="lock-test", name="Lock Test", command="echo 1", approved=True)
 
     # Simulate lock acquisition failure

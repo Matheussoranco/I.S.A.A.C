@@ -100,24 +100,20 @@ def build_scene_graph(grid: Grid) -> SceneGraph:
 
     sigs = [compute_object_signature(o) for o in objects]
 
-    # Size ranks
     size_order = sorted(range(len(objects)), key=lambda i: objects[i].size, reverse=True)
     size_rank = [0] * len(objects)
     for rank, idx in enumerate(size_order, 1):
         size_rank[idx] = rank
 
-    # Position ranks (reading order: row then col)
     pos_order = sorted(range(len(objects)), key=lambda i: (objects[i].bbox[0], objects[i].bbox[1]))
     pos_rank = [0] * len(objects)
     for rank, idx in enumerate(pos_order, 1):
         pos_rank[idx] = rank
 
-    # Colour groups
     colour_groups: dict[int, list[int]] = {}
     for i, obj in enumerate(objects):
         colour_groups.setdefault(obj.colour, []).append(i)
 
-    # Shape groups
     shape_groups: list[list[int]] = []
     used = [False] * len(objects)
     for i in range(len(objects)):
@@ -131,7 +127,6 @@ def build_scene_graph(grid: Grid) -> SceneGraph:
                 used[j] = True
         shape_groups.append(group)
 
-    # Neighbour detection
     from isaac.arc.priors import are_adjacent
 
     neighbours: list[list[int]] = [[] for _ in objects]
@@ -183,7 +178,6 @@ class ObjectRule:
 def _infer_recolour_by_size(
     in_scenes: list[SceneGraph], out_scenes: list[SceneGraph]
 ) -> ObjectRule | None:
-    """Detect: objects recoloured by their size rank."""
     if not in_scenes or not out_scenes:
         return None
 
@@ -192,7 +186,6 @@ def _infer_recolour_by_size(
         if len(in_sg.nodes) != len(out_sg.nodes):
             return None
 
-        # Match by position
         mapping: dict[int, int] = {}
         for in_node in in_sg.nodes:
             best_out = min(
@@ -209,7 +202,6 @@ def _infer_recolour_by_size(
 
         rank_colour_maps.append(mapping)
 
-    # Consistent across all pairs?
     if not all(m == rank_colour_maps[0] for m in rank_colour_maps):
         return None
 
@@ -262,7 +254,6 @@ def _infer_recolour_by_size(
 def _infer_move_to_gravity(
     in_scenes: list[SceneGraph], out_scenes: list[SceneGraph]
 ) -> list[ObjectRule]:
-    """Detect gravity-like movement patterns for individual objects."""
     rules: list[ObjectRule] = []
 
     for direction in ["down", "up", "left", "right"]:
@@ -318,7 +309,6 @@ def _infer_move_to_gravity(
 def _infer_copy_pattern(
     in_scenes: list[SceneGraph], out_scenes: list[SceneGraph]
 ) -> ObjectRule | None:
-    """Detect: a template object is copied to positions of marker objects."""
     if not in_scenes:
         return None
 
@@ -337,7 +327,6 @@ def _infer_unique_colour_rule(
     out_scenes: list[SceneGraph],
     train_pairs: list[tuple[Grid, Grid]],
 ) -> ObjectRule | None:
-    """Detect: the unique-coloured object defines the rule for others."""
     # If each pair has exactly one unique-colour object and it stays as anchor
     unique_colours: list[int] = []
     for sg in in_scenes:
@@ -360,28 +349,15 @@ def _infer_unique_colour_rule(
 def infer_object_rules(
     train_pairs: list[tuple[Grid, Grid]],
 ) -> list[ObjectRule]:
-    """Infer object-level transformation rules from all training pairs.
-
-    Parameters
-    ----------
-    train_pairs:
-        List of (input_grid, output_grid) numpy array pairs.
-
-    Returns
-    -------
-    list[ObjectRule]
-        Ranked list of inferred object-level rules (highest confidence first).
-    """
+    """Infer object-level transformation rules from all training pairs."""
     if not train_pairs:
         return []
 
-    # Build scene graphs for all pairs
     in_scenes = [build_scene_graph(inp) for inp, _ in train_pairs]
     out_scenes = [build_scene_graph(out) for _, out in train_pairs]
 
     rules: list[ObjectRule] = []
 
-    # Try each rule inference strategy
     r = _infer_recolour_by_size(in_scenes, out_scenes)
     if r:
         rules.append(r)
@@ -405,7 +381,6 @@ def _validate_rule_code(
     code: str,
     train_pairs: list[tuple[Grid, Grid]],
 ) -> float:
-    """Return training accuracy (0–1) for a rule's code template."""
     if not code.strip():
         return 0.0
     namespace: dict[str, Any] = {"np": np, "numpy": np}
@@ -432,11 +407,7 @@ def _safe_equal(a: Any, b: Grid) -> bool:
 def synthesise_from_object_rules(
     task: ArcTask,
 ) -> tuple[str, float] | None:
-    """Try to synthesise a solve() via object-level rule inference.
-
-    Returns (code, train_accuracy) if a rule with accuracy > 0 is found,
-    else None.
-    """
+    """Try to synthesise a solve() via object-level rule inference."""
 
     train_pairs = [(p.input, p.output) for p in task.train]
     rules = infer_object_rules(train_pairs)

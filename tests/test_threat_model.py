@@ -45,7 +45,6 @@ def _threats() -> list[list[str]]:
 
 @cache
 def _defined_tests(path: str) -> set[str]:
-    """Return ``func`` and ``Class::func`` names for every test in *path*."""
     tree = ast.parse((REPO_ROOT / path).read_text(encoding="utf-8"))
     names: set[str] = set()
     for node in tree.body:

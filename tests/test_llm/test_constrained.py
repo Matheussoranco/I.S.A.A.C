@@ -156,8 +156,6 @@ class TestParseEnvelope:
 
 
 class _FakeOllama:
-    """Minimal stand-in exposing the `.bind()` surface used by apply_constraint."""
-
     def __init__(self) -> None:
         self.bound: dict = {}
 
@@ -167,8 +165,6 @@ class _FakeOllama:
 
 
 class _NoBind:
-    """A client whose bind() fails — the constraint must degrade, not raise."""
-
     def bind(self, **kwargs):
         raise RuntimeError("unsupported")
 
@@ -211,8 +207,6 @@ class TestApplyConstraint:
 
 
 class _FakeClient:
-    """Minimal stand-in for a LangChain chat model with a base URL."""
-
     def __init__(self, base_url: str) -> None:
         self.base_url = base_url
 
@@ -251,9 +245,6 @@ class TestChannelDetection:
 
 
 class TestApplyConstraintHonoursPerTool:
-    """``per_tool`` was accepted and then dropped on the grammar path, so a
-    caller asking for the flat schema silently got the branched grammar."""
-
     def test_grammar_channel_passes_per_tool_through(self) -> None:
         client = _FakeClient("http://localhost:8080")
         flat = apply_constraint(client, TOOLS, per_tool=False)["extra_body"]["grammar"]

@@ -76,7 +76,6 @@ def _has_pending_steps(plan: list[PlanStep]) -> bool:
 
 
 def _deps_satisfied(step: PlanStep, plan: list[PlanStep]) -> bool:
-    """Return True if all steps listed in ``depends_on`` are done."""
     if not step.depends_on:
         return True
     done_ids = {s.id for s in plan if s.status == "done"}
@@ -93,11 +92,6 @@ def _advance_plan(plan: list[PlanStep]) -> None:
         if step.status == "pending" and _deps_satisfied(step, plan):
             step.status = "active"
             return
-
-
-# ---------------------------------------------------------------------------
-# UI / Playwright abstraction
-# ---------------------------------------------------------------------------
 
 
 def _abstract_ui_skill(
@@ -174,19 +168,11 @@ def _abstract_ui_skill(
     return _extract_code(content)
 
 
-# ---------------------------------------------------------------------------
-# Public entry point
-# ---------------------------------------------------------------------------
-
-
 def skill_abstraction_node(state: IsaacState) -> dict[str, Any]:
     """LangGraph node: Skill Abstraction.
 
     Generalises the ``skill_candidate`` into a library-worthy function and
     commits it.  Then routes to Planner if steps remain, or END otherwise.
-
-    Dispatches to the Playwright-based UI abstraction path when
-    ``candidate.skill_type == "ui"``.
     """
     from isaac.config.settings import settings
     from isaac.llm.provider import get_llm
@@ -208,7 +194,6 @@ def skill_abstraction_node(state: IsaacState) -> dict[str, Any]:
     skill_type = getattr(candidate, "skill_type", "code")
 
     if skill_type == "ui":
-        # ── UI / Playwright path ─────────────────────────────────────────
         generalised_code = _abstract_ui_skill(candidate, state, llm)
         candidate.code = generalised_code
         candidate.success_count += 1
@@ -219,7 +204,6 @@ def skill_abstraction_node(state: IsaacState) -> dict[str, Any]:
                 existing_tags.append(tag)
         candidate.tags = existing_tags
     else:
-        # ── Code / default path ──────────────────────────────────────────
         prompt = skill_abstraction_prompt(
             concrete_code=candidate.code,
             task_context=candidate.task_context,
@@ -253,7 +237,6 @@ def skill_abstraction_node(state: IsaacState) -> dict[str, Any]:
             getattr(outcome, "reason", "unknown"),
         )
 
-    # Activate next pending step if any remain
     if _has_pending_steps(plan):
         _advance_plan(plan)
 

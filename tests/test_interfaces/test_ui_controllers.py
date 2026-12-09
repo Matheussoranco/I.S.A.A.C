@@ -3,7 +3,6 @@ from unittest.mock import MagicMock
 
 import pytest
 
-# Mock the heavy dependencies before importing the app
 sys.modules["playwright"] = MagicMock()
 sys.modules["playwright.async_api"] = MagicMock()
 
@@ -16,7 +15,6 @@ from isaac.interfaces.web_app import create_app  # noqa: E402
 def client():
     app = create_app()
     with TestClient(app) as c:
-        # Add the test header to all requests
         c.headers.update({"x-test-client": "true"})
         yield c
 

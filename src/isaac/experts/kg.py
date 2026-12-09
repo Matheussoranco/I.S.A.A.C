@@ -36,12 +36,10 @@ class KGExpert(Expert):
             return 0.0
 
         q = query.lower()
-        # Match against known node labels
         labels = [str(d.get("label", "")).lower() for _, d in kg._graph.nodes(data=True)]  # type: ignore[attr-defined]
         for label in labels:
             if label and label in q:
                 return 0.8
-        # Relational phrasing
         if any(
             p in q
             for p in (
@@ -67,7 +65,6 @@ class KGExpert(Expert):
         q = query.lower()
         evidence: list[str] = []
 
-        # Find mentioned entities
         mentioned: list[str] = []
         for node_id, data in kg._graph.nodes(data=True):  # type: ignore[attr-defined]
             label = str(data.get("label", "")).lower()
@@ -77,7 +74,6 @@ class KGExpert(Expert):
         if not mentioned:
             raise ExpertNotApplicable("no KG entities mentioned")
 
-        # Path query
         m = re.search(r"path\s+from\s+(\w+)\s+to\s+(\w+)", q)
         if m and len(mentioned) >= 2:
             src, tgt = mentioned[0], mentioned[1]
@@ -91,7 +87,6 @@ class KGExpert(Expert):
                     artifacts={"path": path},
                 )
 
-        # Neighbour / facts query
         ent = mentioned[0]
         neighbours = kg.neighbours(ent, direction="out")
         node = kg.get_node(ent)

@@ -25,23 +25,7 @@ class CalendarConnector(BaseConnector):
     requires_env: ClassVar[list[str]] = []
 
     def run(self, **kwargs: Any) -> dict[str, Any]:
-        """Run a calendar operation.
-
-        Parameters
-        ----------
-        action : str
-            ``"read"`` — list upcoming events, ``"add"`` — create a new event.
-        ics_path : str | None
-            Path to the .ics file (default ``calendar.ics`` in the ISAAC data directory).
-        summary : str
-            Event summary / title (for ``add``).
-        start : str
-            ISO-format start datetime (for ``add``).
-        duration_minutes : int
-            Duration in minutes (default 60, for ``add``).
-        description : str
-            Optional event description (for ``add``).
-        """
+        """Run a calendar operation."""
         action: str = kwargs.get("action", "read")
         ics_path = Path(kwargs.get("ics_path") or get_settings().isaac_home / "calendar.ics")
 
@@ -76,7 +60,6 @@ class CalendarConnector(BaseConnector):
                         "uid": str(component.get("uid", "")),
                     }
                 )
-        # Sort by start ascending
         events.sort(key=lambda e: e["start"])
         return {"ics_path": str(ics_path), "events": events[:50]}
 
@@ -94,7 +77,6 @@ class CalendarConnector(BaseConnector):
         dt_start = datetime.fromisoformat(start_str)
         dt_end = dt_start + timedelta(minutes=duration_minutes)
 
-        # Load existing or create new calendar
         if ics_path.exists():
             cal = Calendar.from_ical(ics_path.read_text(encoding="utf-8", errors="replace"))
         else:

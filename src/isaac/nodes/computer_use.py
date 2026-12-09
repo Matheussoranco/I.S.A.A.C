@@ -33,7 +33,6 @@ from isaac.llm.prompts import computer_use_prompt
 
 logger = logging.getLogger(__name__)
 
-# Module-level UI executor singleton (lazy init)
 _ui_executor: Any = None
 
 
@@ -66,7 +65,6 @@ def _get_active_step(plan: list[PlanStep]) -> PlanStep | None:
 
 
 def _parse_llm_decision(content: str) -> dict[str, Any]:
-    """Parse the vision LLM's done/action JSON response."""
     try:
         cleaned = content.strip()
         if cleaned.startswith("```"):
@@ -86,7 +84,6 @@ def _parse_llm_decision(content: str) -> dict[str, Any]:
 
 
 def _dict_to_ui_action(d: dict[str, Any]) -> UIAction:
-    """Convert a JSON dict from the LLM into a ``UIAction`` dataclass."""
     action_type = d.get("type", "screenshot")
     if action_type not in {
         "screenshot",
@@ -166,19 +163,7 @@ def _approve_ui_action(state: IsaacState, action: UIAction) -> bool:
 
 
 def computer_use_node(state: IsaacState) -> dict[str, Any]:
-    """LangGraph node: ComputerUse.
-
-    Drives the screenshot → vision LLM → UIAction → execute loop for the
-    active ``PlanStep`` with ``mode == 'ui'``.
-
-    On success:
-        - Marks the active step as ``'done'``
-        - Sets ``skill_candidate`` with the complete UIAction trace
-
-    On max-cycle exhaustion:
-        - Marks the step as ``'failed'``
-        - Appends an ``ErrorEntry``
-    """
+    """LangGraph node: ComputerUse."""
     from datetime import datetime
 
     from isaac.config.settings import settings
@@ -198,7 +183,6 @@ def computer_use_node(state: IsaacState) -> dict[str, Any]:
 
     executor = get_ui_executor()
 
-    # -- Screenshot → LLM → Action loop ------------------------------------
     new_results: list[UIActionResult] = []
     step_done = False
     done_summary = ""
@@ -207,7 +191,6 @@ def computer_use_node(state: IsaacState) -> dict[str, Any]:
     while current_ui_cycle < max_cycles:
         current_ui_cycle += 1
 
-        # Capture current state
         gui_state: GUIState = executor.get_gui_state()
         screenshot_b64 = gui_state.screenshot_b64
 
@@ -215,7 +198,6 @@ def computer_use_node(state: IsaacState) -> dict[str, Any]:
             logger.error("ComputerUse: empty screenshot — aborting cycle.")
             break
 
-        # Ask vision LLM: done or next action?
         pending = state.get("ui_actions", [])
         prompt = computer_use_prompt(
             step_description=active_step.description,
@@ -239,7 +221,6 @@ def computer_use_node(state: IsaacState) -> dict[str, Any]:
             )
             break
 
-        # Execute the suggested action
         action_dict = decision.get("action", {"type": "screenshot"})
         if not isinstance(action_dict, dict):
             failure_reason = "Vision model returned a malformed UI action."
@@ -322,7 +303,6 @@ def computer_use_node(state: IsaacState) -> dict[str, Any]:
                 task_id=session_task_id,
             )
 
-        # Refresh GUI state in world model
         updated_gui = executor.get_gui_state()
         world_model.gui_state = updated_gui
         if updated_gui.current_url:
@@ -335,7 +315,6 @@ def computer_use_node(state: IsaacState) -> dict[str, Any]:
             result.success,
         )
 
-    # -- Build output -------------------------------------------------------
     updates: dict[str, Any] = {
         "world_model": world_model,
         "ui_cycle": current_ui_cycle,
@@ -347,7 +326,6 @@ def computer_use_node(state: IsaacState) -> dict[str, Any]:
         active_step.status = "done"
         updates["plan"] = plan
 
-        # Build a UIAction trace for SkillAbstraction
         trace = [r.action for r in new_results]
         first_b64 = new_results[0].screenshot_before_b64 if new_results else ""
         last_b64 = new_results[-1].screenshot_after_b64 if new_results else ""
@@ -378,7 +356,6 @@ def computer_use_node(state: IsaacState) -> dict[str, Any]:
             success_count=1,
         )
     else:
-        # Exhausted cycles without success
         active_step.status = "failed"
         updates["plan"] = plan
         updates["errors"] = [

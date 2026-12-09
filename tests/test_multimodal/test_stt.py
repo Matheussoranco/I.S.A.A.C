@@ -9,7 +9,6 @@ from isaac.multimodal.voice.stt import STTManager
 
 
 def test_stt_provider_fallback():
-    """Test that STTManager falls back to cloud providers if local fails."""
     audio_file = Path("test_audio.wav")
 
     # We mock the LocalWhisperProvider in the STTManager's providers list
@@ -35,7 +34,6 @@ def test_stt_provider_fallback():
 
 
 def test_stt_all_fail():
-    """Test that STTManager raises RuntimeError when all providers fail."""
     audio_file = Path("test_audio.wav")
 
     with patch("pathlib.Path.exists", return_value=True):
@@ -53,7 +51,6 @@ def test_stt_all_fail():
 
 
 def test_stt_file_not_found():
-    """Test that STTManager raises FileNotFoundError for missing files."""
     stt = STTManager()
     with pytest.raises(FileNotFoundError):
         stt.transcribe(Path("non_existent_audio.wav"))
@@ -113,7 +110,6 @@ def test_stt_manager_default_has_no_cloud_provider(tmp_path, monkeypatch):
 
 
 def test_stt_manager_explicit_openai_opt_in(monkeypatch):
-    """STTManager attaches OpenAISTTProvider only when explicitly requested in cloud_priority."""
     from isaac.multimodal.voice import stt as stt_module
 
     monkeypatch.setattr(stt_module, "WhisperModel", None)

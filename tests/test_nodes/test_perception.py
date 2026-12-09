@@ -48,17 +48,11 @@ class TestPerceptionNode:
         ):
             result = perception_node(state)
 
-        # Should degrade gracefully
         assert result["current_phase"] == "perception"
         wm: WorldModel = result["world_model"]
         assert len(wm.observations) > 0  # raw response captured
 
-    # ------------------------------------------------------------------
-    # Multimodal input (Computer-Use path)
-    # ------------------------------------------------------------------
-
     def test_multimodal_input_extracts_task_mode(self) -> None:
-        """HumanMessage with list content (text + image) is handled correctly."""
         state = make_initial_state()
         # Simulate a multimodal message: text part + base64 screenshot part
         state["messages"] = [
@@ -87,7 +81,6 @@ class TestPerceptionNode:
         assert any("login" in obs.lower() for obs in wm.observations)
 
     def test_multimodal_input_populates_gui_state(self) -> None:
-        """A screenshot in the HumanMessage should populate world_model.gui_state."""
         state = make_initial_state()
         state["messages"] = [
             HumanMessage(
@@ -115,7 +108,6 @@ class TestPerceptionNode:
             assert wm.gui_state.screenshot_b64 == "aGVsbG8="
 
     def test_multimodal_falls_back_gracefully_without_image(self) -> None:
-        """List content with only text (no image_url) should not crash."""
         state = make_initial_state()
         state["messages"] = [
             HumanMessage(

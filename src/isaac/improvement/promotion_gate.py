@@ -25,8 +25,6 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class PromotionGateResult:
-    """Result of the behavioural promotion gate."""
-
     skill_name: str
     passed: bool
     reason: str
@@ -42,8 +40,6 @@ def extract_main_function(code: str) -> tuple[str, list[str]] | None:
     - Has a docstring mentioning "skill" or "entry"
     - Or is the only top-level function
     - Or is named "run", "execute", "main", "skill"
-
-    Returns (function_name, [param_names]) or None if not found.
     """
     try:
         tree = ast.parse(code)
@@ -54,14 +50,12 @@ def extract_main_function(code: str) -> tuple[str, list[str]] | None:
     if not functions:
         return None
 
-    # Prefer functions with skill-like names
     skill_names = {"run", "execute", "main", "skill", "process", "handle"}
     for fn in functions:
         if fn.name.lower() in skill_names:
             params = [arg.arg for arg in fn.args.args]
             return fn.name, params
 
-    # Look for functions with docstrings mentioning skill/entry
     for fn in functions:
         if (
             fn.body
@@ -75,18 +69,13 @@ def extract_main_function(code: str) -> tuple[str, list[str]] | None:
                 params = [arg.arg for arg in fn.args.args]
                 return fn.name, params
 
-    # Fall back to first function
     fn = functions[0]
     params = [arg.arg for arg in fn.args.args]
     return fn.name, params
 
 
 def synthesize_test_args(param_names: list[str], code: str) -> list[dict]:
-    """Synthesize test arguments for a function based on parameter names and type hints.
-
-    Uses heuristics to generate sensible test values.
-    """
-    # Look for type hints in the code
+    """Synthesize test arguments for a function based on parameter names and type hints."""
     type_hints = {}
     try:
         tree = ast.parse(code)
@@ -122,7 +111,6 @@ def synthesize_test_args(param_names: list[str], code: str) -> list[dict]:
             elif "path" in hint or "file" in hint:
                 args[param] = f"/tmp/test_{i}.txt"
             else:
-                # Default to string
                 args[param] = f"test_value_{i}"
         test_cases.append(args)
 
@@ -131,7 +119,6 @@ def synthesize_test_args(param_names: list[str], code: str) -> list[dict]:
 
 def build_test_harness(skill_code: str, func_name: str, test_args: dict) -> str:
     """Build a test harness that calls the skill function with test args."""
-    # Serialize test args as JSON for safe embedding
     args_json = json.dumps(test_args)
 
     harness = f"""
@@ -158,10 +145,7 @@ if __name__ == "__main__":
 
 
 def validate_output_schema(output: str, expected_schema: dict | None = None) -> tuple[bool, str]:
-    """Validate output against expected schema.
-
-    If no schema provided, just check that output is valid JSON.
-    """
+    """Validate output against expected schema."""
     if not output.strip():
         return False, "Empty output"
 
@@ -174,7 +158,6 @@ def validate_output_schema(output: str, expected_schema: dict | None = None) -> 
         # Basic validation: output should be a JSON value (not necessarily object)
         return True, "Valid JSON output"
 
-    # Simple schema validation
     def check_type(value: Any, schema: dict, path: str = "") -> tuple[bool, str]:
         expected_type = schema.get("type")
         if expected_type == "object":
@@ -222,7 +205,6 @@ def validate_output_schema(output: str, expected_schema: dict | None = None) -> 
                 return False, f"{path}: expected null, got {type(value).__name__}"
             return True, "OK"
         else:
-            # Unknown type, accept anything
             return True, "OK"
 
     ok, msg = check_type(parsed, expected_schema)
@@ -236,19 +218,7 @@ def run_promotion_gate(
     max_test_cases: int = 3,
     timeout_seconds: float = 30.0,
 ) -> PromotionGateResult:
-    """Run the behavioural promotion gate on a skill.
-
-    Args:
-        skill_name: Name of the skill
-        skill_code: Python source code of the skill
-        expected_schema: Optional JSON schema for output validation
-        max_test_cases: Maximum number of test cases to run
-        timeout_seconds: Timeout for each sandbox execution
-
-    Returns:
-        PromotionGateResult with pass/fail status and details
-    """
-    # Extract main function
+    """Run the behavioural promotion gate on a skill."""
     extracted = extract_main_function(skill_code)
     if not extracted:
         return PromotionGateResult(
@@ -262,7 +232,6 @@ def run_promotion_gate(
 
     func_name, param_names = extracted
 
-    # Synthesize test arguments
     test_cases = synthesize_test_args(param_names, skill_code)
     test_cases = test_cases[:max_test_cases]
 
@@ -276,7 +245,6 @@ def run_promotion_gate(
             errors=["No test cases generated"],
         )
 
-    # Run test cases in sandbox
     policy = default_policy()
     policy = policy.__class__(**{**policy.__dict__, "timeout_seconds": int(timeout_seconds)})
     executor = CodeExecutor(policy=policy)
@@ -299,7 +267,6 @@ def run_promotion_gate(
             )
             continue
 
-        # Validate output
         output = result.stdout.strip()
         ok, msg = validate_output_schema(output, expected_schema)
         if not ok:
@@ -331,21 +298,12 @@ def run_promotion_gate_for_tracked_skill(
     skill_name: str,
     expected_schema: dict | None = None,
 ) -> PromotionGateResult:
-    """Run promotion gate for a skill loaded from procedural memory.
-
-    Args:
-        skill_name: Name of the skill in procedural memory
-        expected_schema: Optional JSON schema for output validation
-
-    Returns:
-        PromotionGateResult
-    """
+    """Run promotion gate for a skill loaded from procedural memory."""
     from isaac.memory.manager import get_memory_manager
 
     mm = get_memory_manager()
     proc = mm.procedural
 
-    # Try to get skill code from procedural memory
     skill_code = None
     if hasattr(proc, "get_code"):
         skill_code = proc.get_code(skill_name)
@@ -368,7 +326,6 @@ def run_promotion_gate_for_tracked_skill(
 
 
 if __name__ == "__main__":
-    # Quick self-test
     test_skill = '''
 def run(text: str, count: int = 1) -> dict:
     """Echo skill for testing."""

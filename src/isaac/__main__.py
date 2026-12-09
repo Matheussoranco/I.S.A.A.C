@@ -11,7 +11,6 @@ import sys
 
 
 def _ensure_utf8_streams() -> None:
-    """Force stdout/stderr to UTF-8 so Rich/Typer help text with non-ASCII works on Windows."""
     for stream_name in ("stdout", "stderr"):
         stream = getattr(sys, stream_name, None)
         reconfigure = getattr(stream, "reconfigure", None)

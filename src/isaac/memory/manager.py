@@ -41,18 +41,7 @@ class RecallResult:
 
 
 class MemoryManager:
-    """Unified memory orchestrator across all three layers.
-
-    Provides a single ``recall()`` method that queries all memory layers
-    and returns a combined context for LLM prompts.
-
-    Parameters
-    ----------
-    isaac_home:
-        Root directory for Isaac persistent data.
-    skills_dir:
-        Directory for the skill library.
-    """
+    """Unified memory orchestrator across all three layers."""
 
     def __init__(
         self,
@@ -64,13 +53,10 @@ class MemoryManager:
         self._isaac_home = isaac_home or settings.isaac_home
         self._skills_dir = skills_dir or settings.skills_dir
 
-        # Lazy-init memory layers
         self._episodic: Any = None
         self._semantic: Any = None
         self._procedural: Any = None
         self._kg: Any = None
-
-    # -- Lazy access --------------------------------------------------------
 
     @property
     def episodic(self) -> Any:
@@ -110,38 +96,17 @@ class MemoryManager:
             self._kg = WorldModelKG(persist_dir=persist_dir)
         return self._kg
 
-    # -- Unified recall -----------------------------------------------------
-
     def recall(self, query: str, k: int = 5, session_id: str = "") -> RecallResult:
-        """Query all memory layers and return unified context.
-
-        Parameters
-        ----------
-        query:
-            Natural language query to search across all layers.
-        k:
-            Maximum number of results per layer.
-        session_id:
-            When provided, episodic recall is scoped to the given session so
-            concurrent server sessions don’t bleed into each other’s context.
-
-        Returns
-        -------
-        RecallResult
-            Combined context from all memory layers.
-        """
+        """Query all memory layers and return unified context."""
         result = RecallResult()
 
-        # Episodic: query-relevant and recent experience
         try:
             result.episodic_context = self.episodic.recall_context(query, k, session_id)
         except Exception:
             logger.warning("MemoryManager: episodic recall failed.", exc_info=True)
             result.episodic_context = "No episodic context available."
 
-        # Semantic: knowledge graph facts
         try:
-            # Embedding-based semantic search
             all_facts: list[dict[str, Any]] = []
             if hasattr(self.semantic, "search_similar_facts"):
                 facts_semantic = self.semantic.search_similar_facts(query, top_k=k * 2)
@@ -157,7 +122,6 @@ class MemoryManager:
                 facts_obj = self.semantic.query_facts(object=word)
                 all_facts.extend(f.to_dict() for f in facts_obj[:k])
 
-            # Deduplicate
             seen: set[str] = set()
             unique_facts: list[dict[str, Any]] = []
             for f in all_facts:
@@ -169,13 +133,11 @@ class MemoryManager:
         except Exception:
             logger.warning("MemoryManager: semantic recall failed.", exc_info=True)
 
-        # Procedural: relevant skills
         try:
             result.relevant_skills = self.procedural.search(query, top_k=k)
         except Exception:
             logger.warning("MemoryManager: procedural recall failed.", exc_info=True)
 
-        # World-model KG: add entity/relation context
         kg_context = ""
         try:
             if self.kg.node_count > 0:
@@ -183,7 +145,6 @@ class MemoryManager:
         except Exception:
             logger.warning("MemoryManager: KG recall failed.", exc_info=True)
 
-        # Build combined context string
         parts: list[str] = []
         if result.episodic_context and result.episodic_context != "No prior episodes.":
             parts.append(f"## Recent Experience\n{result.episodic_context}")
@@ -200,8 +161,6 @@ class MemoryManager:
 
         result.combined_context = "\n\n".join(parts) if parts else "No prior memory context."
         return result
-
-    # -- Storage helpers ----------------------------------------------------
 
     def store_episode(
         self,
@@ -303,10 +262,6 @@ def _record_completed_turn(completion: _TurnCompletion) -> None:
             )
             return
 
-
-# ---------------------------------------------------------------------------
-# Module-level singleton
-# ---------------------------------------------------------------------------
 
 _manager: MemoryManager | None = None
 

@@ -30,7 +30,6 @@ def client():
 @pytest.mark.asyncio
 async def test_api_auth_failure(client):
     async with client:
-        # No auth header
         resp = await client.post(
             f"{BASE_URL}/chat/completions",
             json={"model": "isaac-strong", "messages": [{"role": "user", "content": "Hello"}]},

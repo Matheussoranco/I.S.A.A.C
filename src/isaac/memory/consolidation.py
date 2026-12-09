@@ -96,7 +96,6 @@ def consolidate_now(
         else:
             extracted.extend(_extract_heuristic(episode_text))
 
-    # Filter, dedupe, promote
     seen: dict[tuple[str, str, str], tuple[str, str, str, float]] = {}
     for fact in extracted:
         s = str(fact.get("subject", "")).strip()
@@ -145,11 +144,6 @@ def consolidate_now(
     return report
 
 
-# ---------------------------------------------------------------------------
-# Extraction helpers
-# ---------------------------------------------------------------------------
-
-
 def _episode_to_text(episode: Any) -> str:
     if isinstance(episode, dict):
         parts = [f"{k}: {v}" for k, v in episode.items() if isinstance(v, (str, int, float))]
@@ -178,9 +172,7 @@ def _extract_with_llm(episode_text: str) -> list[dict[str, Any]]:
 
 
 def _extract_heuristic(episode_text: str) -> list[dict[str, Any]]:
-    """Regex-only extraction — fallback when no LLM is available."""
     facts: list[dict[str, Any]] = []
-    # "X is a Y" / "X is Y"
     for m in re.finditer(
         r"([A-Z][\w\s]{1,40})\s+is\s+(?:a|an)\s+([A-Za-z][\w\s]{1,40})", episode_text
     ):
@@ -192,7 +184,6 @@ def _extract_heuristic(episode_text: str) -> list[dict[str, Any]]:
                 "confidence": 0.7,
             }
         )
-    # "X has Y"
     for m in re.finditer(r"([A-Z][\w\s]{1,40})\s+has\s+([A-Za-z][\w\s]{1,40})", episode_text):
         facts.append(
             {
@@ -205,18 +196,8 @@ def _extract_heuristic(episode_text: str) -> list[dict[str, Any]]:
     return facts
 
 
-# ---------------------------------------------------------------------------
-# Scheduler integration
-# ---------------------------------------------------------------------------
-
-
 def schedule_consolidation(every_seconds: int = 900) -> Any:
-    """Register a heartbeat callback that runs ``consolidate_now`` periodically.
-
-    Returns the registered callable handle (or ``None`` if scheduler is
-    unavailable). The default cadence (15 min) is light enough to run
-    alongside normal interaction.
-    """
+    """Register a heartbeat callback that runs ``consolidate_now`` periodically."""
     try:
         from isaac.scheduler.heartbeat import register_callback
     except Exception as exc:

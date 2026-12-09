@@ -19,15 +19,7 @@ logger = logging.getLogger(__name__)
 
 
 class CodeExecutor:
-    """Execute a Python code string inside an ephemeral Docker container.
-
-    Parameters
-    ----------
-    image:
-        Docker image tag for the sandbox.
-    policy:
-        Security policy (defaults to settings-derived policy).
-    """
+    """Execute a Python code string inside an ephemeral Docker container."""
 
     def __init__(
         self,

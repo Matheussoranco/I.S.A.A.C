@@ -19,7 +19,6 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/desktop", tags=["desktop"])
 
 
-# --- Cron Endpoints ---
 @router.get("/cron/list")
 async def cron_list():
     from isaac.background.cron_engine import list_tasks
@@ -60,7 +59,6 @@ async def cron_logs(job_id: str):
     return {"ok": True, "logs": task_logs(job_id)}
 
 
-# --- Profile Endpoints ---
 @router.get("/profile/list")
 async def profile_list():
     active = get_active_profile()
@@ -82,7 +80,6 @@ async def profile_switch(payload: dict[str, Any]):
     return {"ok": True, "active_profile": name, "restart_required": True}
 
 
-# --- Skills Endpoints ---
 @router.get("/skills/list")
 async def skills_list():
     from isaac.memory.procedural import ProceduralMemory
@@ -121,7 +118,6 @@ async def skills_toggle(payload: dict[str, Any]):
     return {"ok": True, "enabled": enabled}
 
 
-# --- Command Palette Endpoints ---
 @router.post("/command/run")
 async def command_run(payload: dict[str, Any]):
     cmd = payload.get("command")
@@ -146,10 +142,6 @@ async def palette_search(q: str):
     return {"results": results}
 
 
-# --- Dashboard Endpoints ---
-
-
-# Config Editor
 @router.get("/dashboard/config")
 async def dash_config_get(profile: str | None = None):
     return config_editor.get_config_content(profile)
@@ -160,7 +152,6 @@ async def dash_config_set(payload: dict, profile: str | None = None):
     return config_editor.update_config(payload, profile)
 
 
-# API Keys
 @router.get("/dashboard/keys")
 async def dash_keys_list():
     return api_keys.list_keys()
@@ -175,7 +166,6 @@ async def dash_keys_set(payload: dict):
     return api_keys.set_key(provider, value)
 
 
-# Memory Browser
 @router.get("/dashboard/memory/search")
 async def dash_mem_search(query: str):
     return memory_browser.search_memory(query)
@@ -186,13 +176,11 @@ async def dash_mem_graph():
     return memory_browser.inspect_semantic_graph()
 
 
-# Gateway Status
 @router.get("/dashboard/gateways")
 async def dash_gateways_status():
     return gateway_status.get_gateway_status()
 
 
-# Session Search
 @router.get("/dashboard/sessions/search")
 async def dash_session_search(query: str, limit: int = 20):
     return session_search.search_sessions(query, limit=limit)

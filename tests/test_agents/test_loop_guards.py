@@ -33,8 +33,6 @@ class StaticTool(IsaacTool):
 
 
 class DistinctTool(IsaacTool):
-    """Succeeds with a fresh output every call — always makes progress."""
-
     name = "distinct"
     effect = Effect.READ
     description = "Returns a counter."

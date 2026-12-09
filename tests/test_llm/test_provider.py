@@ -8,16 +8,12 @@ import pytest
 
 
 class TestGetLLMTiers:
-    """Verify that get_llm respects tier-specific model overrides."""
-
     def setup_method(self) -> None:
-        """Clear the lru_cache between tests."""
         from isaac.llm.provider import get_llm
 
         get_llm.cache_clear()
 
     def _make_mock_settings(self, **overrides):
-        """Build a mock settings object with LLM config."""
         mock_llm_cfg = MagicMock()
         mock_llm_cfg.llm_provider = "openai"
         mock_llm_cfg.model_name = "gpt-4o"

@@ -50,7 +50,6 @@ def audit_connector(connector_name: str, action: str, detail: str = "") -> None:
 
 
 def _discover_connectors() -> dict[str, BaseConnector]:
-    """Import all modules in ``isaac.skills.connectors`` and collect subclasses."""
     import isaac.skills.connectors as pkg
 
     registry: dict[str, BaseConnector] = {}
@@ -116,11 +115,7 @@ def run_connector(
     capability_token: str = "",
     **kwargs: Any,
 ) -> dict[str, Any]:
-    """Run a connector by name with structured, reconstructible audit logging.
-
-    Returns the connector result dict, or an error dict if the connector
-    is not found / not available.
-    """
+    """Run a connector by name with structured, reconstructible audit logging."""
     import json
     import time
 

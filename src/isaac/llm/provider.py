@@ -119,7 +119,6 @@ def _preflight_once(model: str, base_url: str) -> None:
 
 
 def _build_ollama(model: str, temperature: float, max_tokens: int | None = None) -> BaseChatModel:
-    """Build an Ollama chat model after preflighting daemon + model tag."""
     from isaac.config.settings import settings
     from isaac.llm.providers.ollama import DEFAULT_BASE_URL
     from isaac.llm.providers.ollama import build as build_ollama
@@ -134,11 +133,6 @@ def _build_ollama(model: str, temperature: float, max_tokens: int | None = None)
 
 
 def _capped_llm(max_tokens: int) -> BaseChatModel:
-    """Return a token-capped model on the *fast* tier for the given budget.
-
-    Shared by :func:`get_perception_llm` and :func:`get_direct_response_llm`,
-    each of which caches its own instance.
-    """
     from isaac.config.settings import settings
 
     cfg = settings.llm
@@ -194,34 +188,13 @@ def get_perception_llm() -> BaseChatModel:
 
 @lru_cache(maxsize=1)
 def get_direct_response_llm() -> BaseChatModel:
-    """Return a token-capped LLM for the DirectResponse fast-path node.
-
-    400 tokens is enough for conversational replies, greetings, and short
-    answers.  Keeping it capped prevents runaway generation on a local model.
-    """
+    """Return a token-capped LLM for the DirectResponse fast-path node."""
     return _capped_llm(400)
 
 
 @lru_cache(maxsize=4)
 def get_llm(tier: ModelTier = "default") -> BaseChatModel:
-    """Build and cache a chat model for the given *tier*.
-
-    Parameters
-    ----------
-    tier:
-        ``"default"``  — uses ``ISAAC_MODEL_NAME``.
-        ``"fast"``     — uses ``ISAAC_FAST_MODEL`` (falls back to default).
-        ``"strong"``   — uses ``ISAAC_STRONG_MODEL`` (falls back to default).
-
-    Raises
-    ------
-    ValueError
-        If the configured provider is not one of ``ollama``, ``llamacpp``,
-        ``openai_compat``, ``openai`` or ``anthropic``.
-    isaac.llm.providers.ollama.OllamaUnavailableError
-        If the (default) Ollama backend is selected but the daemon is down or
-        the configured model has not been pulled.
-    """
+    """Build and cache a chat model for the given *tier*."""
     from isaac.config.settings import settings
 
     cfg = settings.llm
@@ -269,7 +242,6 @@ def get_llm(tier: ModelTier = "default") -> BaseChatModel:
             temperature=temperature,
         )
 
-    # ── Cloud providers (opt-in) ────────────────────────────────────────
     if provider == "openai":
         api_key = provider_api_key("openai", settings)
         from langchain_openai import ChatOpenAI

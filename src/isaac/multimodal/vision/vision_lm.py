@@ -37,7 +37,6 @@ def is_vision_available() -> bool:
 
 
 def _image_to_data_url(image: str | Path | bytes) -> str:
-    """Return a ``data:image/...;base64,...`` URL for the input image."""
     if isinstance(image, bytes):
         b64 = base64.b64encode(image).decode("ascii")
         return f"data:image/png;base64,{b64}"
@@ -78,8 +77,6 @@ class VisionLM:
             self._model = router.route(Modality.TEXT, Complexity.DEFAULT)
         return self._model
 
-    # -- Public API ---------------------------------------------------------
-
     def ask(
         self,
         prompt: str,
@@ -114,10 +111,6 @@ class VisionLM:
             image,
         )
 
-
-# ---------------------------------------------------------------------------
-# Module-level singleton
-# ---------------------------------------------------------------------------
 
 _vision: VisionLM | None = None
 

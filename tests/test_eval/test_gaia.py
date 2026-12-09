@@ -15,9 +15,6 @@ from isaac.eval.suite import load_suite, suite_hash
 GOLDEN = Path(__file__).resolve().parents[2] / "evals" / "golden_v1.jsonl"
 
 
-# ── official scorer semantics ───────────────────────────────────────────────
-
-
 def test_scorer_numbers_strip_units_and_commas() -> None:
     assert question_scorer("42", "42") is True
     assert question_scorer("$1,234.5", "1234.5") is True
@@ -63,9 +60,6 @@ def test_gaia_checker_spec(tmp_path) -> None:
     )
     assert out.passed is True
     assert "right whale" in out.detail.lower()
-
-
-# ── loader ───────────────────────────────────────────────────────────────────
 
 
 def _write_gaia_split(tmp_path: Path) -> Path:
@@ -152,9 +146,6 @@ def test_load_gaia_parquet_layout(tmp_path) -> None:
     assert [t.id for t in got] == [t.id for t in expected]
     assert [t.prompt for t in got] == [t.prompt for t in expected]
     assert [t.checks for t in got] == [t.checks for t in expected]
-
-
-# ── binary attachment seeding through the runner ─────────────────────────────
 
 
 def test_runner_copies_binary_attachments(tmp_path) -> None:

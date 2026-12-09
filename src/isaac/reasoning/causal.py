@@ -39,11 +39,6 @@ Observation = dict[str, Any]
 """A single observation: variable name → value (any hashable)."""
 
 
-# ---------------------------------------------------------------------------
-# Data model
-# ---------------------------------------------------------------------------
-
-
 @dataclass
 class CausalGraph:
     """Directed acyclic graph over named variables with tabular CPTs."""
@@ -55,8 +50,6 @@ class CausalGraph:
     """``cpts[child][parent_values_tuple] = Counter(child_value -> count)``."""
     parent_order: dict[str, list[str]] = field(default_factory=dict)
     """Stable ordering of parents per child (for tuple keys)."""
-
-    # ----- queries ----------------------------------------------------
 
     def parents(self, node: str) -> list[str]:
         return self.parent_order.get(node, [p for (p, c) in self.edges if c == node])
@@ -83,11 +76,6 @@ class CausalGraph:
         return f"CausalGraph(nodes={len(self.nodes)}, edges={len(self.edges)}):\n" + "\n".join(
             f"  {p} → {c}" for p, c in sorted(self.edges)
         )
-
-
-# ---------------------------------------------------------------------------
-# Information-theoretic helpers
-# ---------------------------------------------------------------------------
 
 
 def _mutual_information(observations: Sequence[Observation], x: str, y: str) -> float:
@@ -120,7 +108,6 @@ def _conditional_mi(
     y: str,
     z: Sequence[str],
 ) -> float:
-    """I(X;Y | Z) — pure-Python tabular estimate."""
     if not z:
         return _mutual_information(observations, x, y)
     groups: dict[tuple[Any, ...], list[Observation]] = defaultdict(list)
@@ -139,11 +126,6 @@ def _conditional_mi(
     return cmi
 
 
-# ---------------------------------------------------------------------------
-# Structure learning (lightweight PC-style)
-# ---------------------------------------------------------------------------
-
-
 def learn_structure(
     observations: Sequence[Observation],
     *,
@@ -152,18 +134,7 @@ def learn_structure(
     max_cond_set: int = 2,
     variable_order: Sequence[str] | None = None,
 ) -> CausalGraph:
-    """Discover causal structure from observations.
-
-    Steps
-    -----
-    1. Extract the union of variables appearing in observations.
-    2. Add an undirected edge X-Y if I(X;Y) > ``mi_threshold``.
-    3. For every pair, search for a separating set Z (|Z| ≤ ``max_cond_set``)
-       such that I(X;Y|Z) < ``cmi_threshold``. If found, drop the edge.
-    4. Orient edges using the supplied ``variable_order`` (or temporal index
-       within each observation if absent), preferring earlier→later.
-    5. Estimate tabular CPTs from observations.
-    """
+    """Discover causal structure from observations."""
     variables = sorted({k for obs in observations for k in obs})
     if variable_order:
         variables = [v for v in variable_order if v in variables] + [
@@ -225,11 +196,6 @@ def _fit_cpts(graph: CausalGraph, observations: Sequence[Observation]) -> None:
         graph.cpts[child] = dict(cpt)
 
 
-# ---------------------------------------------------------------------------
-# Inference
-# ---------------------------------------------------------------------------
-
-
 def _normalise(counter: Counter) -> dict[Any, float]:
     total = sum(counter.values())
     if total == 0:
@@ -244,11 +210,7 @@ def predict(
     evidence: Observation | None = None,
     interventions: Observation | None = None,
 ) -> dict[Any, float]:
-    """Estimate ``P(target | evidence, do(interventions))``.
-
-    Interventions cut incoming edges to the intervened variables and replace
-    their CPT with a deterministic assignment (do-calculus, simplified).
-    """
+    """Estimate ``P(target | evidence, do(interventions))``."""
     evidence = evidence or {}
     interventions = interventions or {}
 
@@ -258,15 +220,12 @@ def predict(
     # When intervening, we copy the graph and sever incoming edges to do(X).
     g = _intervene(graph, interventions)
 
-    # Tabular inference: condition on (evidence ∪ interventions) over parents
     parents = g.parent_order.get(target, [])
     cpt = g.cpts.get(target, {})
     if not parents:
-        # Marginal — use the empty-tuple key
         counter = cpt.get((), Counter())
         return _normalise(counter)
 
-    # If all parents are observed/intervened, direct lookup
     parent_assignment = {**evidence, **interventions}
     if all(p in parent_assignment for p in parents):
         key = tuple(parent_assignment[p] for p in parents)
@@ -312,11 +271,6 @@ def _intervene(graph: CausalGraph, interventions: Observation) -> CausalGraph:
     return g
 
 
-# ---------------------------------------------------------------------------
-# Counterfactual queries
-# ---------------------------------------------------------------------------
-
-
 def counterfactual(
     graph: CausalGraph,
     factual: Observation,
@@ -325,18 +279,9 @@ def counterfactual(
 ) -> dict[Any, float]:
     """Twin-network counterfactual: "given factual world ``factual`` was
     observed, what would ``target`` have been if we had set ``intervention``?"
-
-    Implemented as the simplified Pearl three-step abduction-action-prediction:
-    we condition on the factual values that *aren't* being intervened on, then
-    predict under the intervention.
     """
     held_evidence = {k: v for k, v in factual.items() if k not in intervention}
     return predict(graph, target, evidence=held_evidence, interventions=intervention)
-
-
-# ---------------------------------------------------------------------------
-# High-level API
-# ---------------------------------------------------------------------------
 
 
 @dataclass
@@ -362,11 +307,7 @@ class CausalReasoner:
         return counterfactual(self.graph, factual, intervention, target)
 
     def from_episodic(self, limit: int = 200) -> CausalReasoner:
-        """Pull recent episodic memories and treat each as one observation.
-
-        Each memory is parsed as a flat dict of features. Strings are tokenised
-        into ``(key=value)`` segments via simple regex.
-        """
+        """Pull recent episodic memories and treat each as one observation."""
         try:
             from isaac.memory.episodic import get_episodic_memory
 

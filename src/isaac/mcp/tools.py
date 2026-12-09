@@ -9,9 +9,6 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-# ---------------------------------------------------------------------------
-# Tool schemas (MCP format)
-# ---------------------------------------------------------------------------
 
 TOOL_SCHEMAS: list[dict[str, Any]] = [
     {
@@ -212,13 +209,7 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
 ]
 
 
-# ---------------------------------------------------------------------------
-# Handler dispatch
-# ---------------------------------------------------------------------------
-
-
 def _handle_ask(args: dict[str, Any]) -> dict[str, Any]:
-    """Run a full Isaac cognitive cycle and return the result."""
     import uuid
 
     from langchain_core.messages import HumanMessage
@@ -371,7 +362,6 @@ def _handle_knowledge_query(args: dict[str, Any]) -> dict[str, Any]:
 
 
 def _handle_agent(args: dict[str, Any]) -> dict[str, Any]:
-    """Run the autonomous tool-use agent loop and return a structured result."""
     from isaac.agents.agent_loop import build_default_agent
 
     task = args["task"]

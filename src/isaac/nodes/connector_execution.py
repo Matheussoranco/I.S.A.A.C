@@ -51,7 +51,6 @@ _CONNECTOR_HINTS: dict[str, str] = {
 
 
 def _detect_connectors(description: str) -> list[str]:
-    """Return connector names that match keywords in the step description."""
     lower = description.lower()
     found: list[str] = []
     for keyword, connector in _CONNECTOR_HINTS.items():
@@ -61,16 +60,13 @@ def _detect_connectors(description: str) -> list[str]:
 
 
 def _extract_kwargs_from_description(connector_name: str, description: str) -> dict[str, Any]:
-    """Best-effort extraction of kwargs from the plan step description."""
     kwargs: dict[str, Any] = {}
 
     if connector_name == "web_search":
-        # Use the full description as the query
         kwargs["query"] = description[:200]
         kwargs["max_results"] = 5
 
     elif connector_name == "web_fetch":
-        # Look for URLs in the description
         import re
 
         urls = re.findall(r"https?://[^\s\"'>]+", description)
@@ -106,12 +102,7 @@ def _extract_kwargs_from_description(connector_name: str, description: str) -> d
 
 
 def connector_execution_node(state: IsaacState) -> dict[str, Any]:
-    """LangGraph node: ConnectorExecution.
-
-    Scans the active PlanStep's description for connector hints.  For each
-    matched connector that is available, runs it and collects results.
-    Results are appended to ``connector_results`` for downstream nodes.
-    """
+    """LangGraph node: ConnectorExecution."""
     from isaac.skills.connectors.registry import get_available_connectors, run_connector
 
     plan: list[PlanStep] = state.get("plan", [])

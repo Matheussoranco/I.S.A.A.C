@@ -12,7 +12,6 @@ from isaac.identity import persona_builder as pb
 
 @pytest.fixture(autouse=True)
 def _isolated_home(tmp_path, monkeypatch):
-    """Point isaac_home at a temp dir and clear soul_path for every test."""
     settings = get_settings()
     monkeypatch.setattr(settings, "isaac_home", tmp_path, raising=False)
     monkeypatch.setattr(settings, "soul_path", "", raising=False)
@@ -59,7 +58,6 @@ def test_activate_persona_sets_active_soul() -> None:
     assert on_disk["name"] == "Nova"
     assert pb.active_persona() == "nova"
 
-    # And the live identity now reflects the persona.
     from isaac.identity.soul import get_soul
 
     assert get_soul()["name"] == "Nova"
@@ -81,5 +79,4 @@ def test_install_examples() -> None:
     assert "atlas" in saved and "sage" in saved
     listed = pb.list_personas()
     assert "atlas" in listed and "sage" in listed
-    # Idempotent — running again saves nothing new.
     assert pb.install_examples() == []

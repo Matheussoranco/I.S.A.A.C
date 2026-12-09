@@ -4,19 +4,16 @@
 
 set -euo pipefail
 
-# --- Constants ---
 readonly ISAAC_VERSION="1.6.2"
 readonly DEFAULT_MODEL="nemotron-3-nano:4b"
 readonly REPO_OWNER="Matheussoranco"
 readonly REPO_NAME="I.S.A.A.C"
 
-# --- Helpers ---
 info()  { printf '\033[1;34m[INFO]\033[0m %s\n' "$*"; }
 warn()  { printf '\033[1;33m[WARN]\033[0m %s\n' "$*"; }
 error() { printf '\033[1;31m[ERROR]\033[0m %s\n' "$*"; }
 die()   { error "$*"; exit 1; }
 
-# --- OS/Arch detection ---
 detect_os() {
     case "$(uname -s)" in
         Linux)  OS="linux" ;;
@@ -34,7 +31,6 @@ detect_arch() {
     esac
 }
 
-# --- Docker ---
 ensure_docker() {
     if command -v docker >/dev/null 2>&1; then
         info "Docker already installed: $(docker --version)"
@@ -71,7 +67,6 @@ ensure_docker() {
     esac
 }
 
-# --- Ollama ---
 ensure_ollama() {
     if command -v ollama >/dev/null 2>&1; then
         info "Ollama already installed: $(ollama --version)"
@@ -110,7 +105,6 @@ start_ollama() {
             ;;
     esac
 
-    # Wait for Ollama to be ready
     local retries=30
     while ! curl -sf http://localhost:11434/api/tags >/dev/null 2>&1; do
         ((retries--)) || die "Ollama failed to start within 30 seconds"
@@ -125,7 +119,6 @@ pull_model() {
     ollama pull "$model" || die "Failed to pull model $model"
 }
 
-# --- Python / pip ---
 ensure_python() {
     if ! command -v python3 >/dev/null 2>&1; then
         die "Python 3.12+ not found. Install Python first."
@@ -148,14 +141,12 @@ install_isaac() {
     info "isaac-agent installed successfully."
 }
 
-# --- Post-install ---
 run_doctor() {
     info "Running isaac doctor --auto-fix..."
     isaac doctor --auto-fix || warn "isaac doctor reported issues (see output above)."
     info "Installation complete! Run 'isaac --help' to get started."
 }
 
-# --- Main ---
 main() {
     info "I.S.A.A.C. Installer v$ISAAC_VERSION"
     info "Detecting platform..."

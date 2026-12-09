@@ -31,8 +31,6 @@ jobs:
         run: pip install -e ".[dev]"
 
       - name: Ruff lint
-        # src/ AND tests/ — same scope as the sibling projects. Test code that
-        # nobody lints is where the dead imports and unused bindings collect.
         run: ruff check src/ tests/ scripts/doctor_smoke.py scripts/validate_release_tag.py
 
       - name: Ruff format check

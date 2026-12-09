@@ -50,7 +50,6 @@ INDEPENDENT_ROUND_TESTS = [
 
 @pytest.fixture(autouse=True)
 def host_verifier(monkeypatch: pytest.MonkeyPatch) -> SkillVerifier:
-    """Host fallback, explicitly opted in for this unit module only."""
     from isaac.memory import skill_verification
 
     verifier = SkillVerifier(timeout=VERIFY_TIMEOUT, require_sandbox=False)
@@ -136,7 +135,6 @@ class TestIndependence:
     def test_expected_stdout_matches_a_returned_value_printed_by_the_original(
         self, host_verifier: SkillVerifier
     ) -> None:
-        """The concrete run printed ``[[3, 1], [4, 2]]``; the skill returns the list."""
         code = "def rotate(grid):\n    return [list(r) for r in zip(*grid[::-1])]\n"
         outcome = host_verifier.verify(
             _candidate(
@@ -214,7 +212,6 @@ class TestLibraryStatus:
 
 class TestReclassification:
     def _legacy_library(self, root: Path) -> None:
-        """A 0.2.0 manifest as written before T05: doctest and import evidence."""
         (root / "doubler.py").write_text("def double(x):\n    return x * 2\n", encoding="utf-8")
         (root / "adder.py").write_text("def add(a, b):\n    return a + b\n", encoding="utf-8")
         manifest = {

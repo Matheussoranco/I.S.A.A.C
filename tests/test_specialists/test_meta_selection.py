@@ -47,8 +47,6 @@ class _StubLLM:
 
 
 class _RosterCapturingPlanner:
-    """Planner stub that records the roster it was handed."""
-
     def __init__(self, specialist: str = "coder") -> None:
         self.roster: list[dict] = []
         self._specialist = specialist
@@ -139,8 +137,6 @@ class TestRosterBiasing:
         assert planner.roster[0]["track_record"] == "10/10 succeeded (100%)"
 
     def test_on_with_no_history_is_a_no_op(self, selector: SpecialistSelector) -> None:
-        """ON and OFF must be identical until evidence exists — the ablation
-        depends on this being true."""
         planner = _RosterCapturingPlanner()
         orch = Orchestrator(
             planner=planner,
@@ -262,8 +258,6 @@ class TestPerSpecialistRecording:
         assert selector.scores(["coder"])["coder"].losses == 1
 
     def test_recording_happens_even_with_selection_off(self, selector: SpecialistSelector) -> None:
-        """Evidence collection is free; only its *use* is ablated."""
-
         def planner(goal, roster, context):
             return [SubTask(id="t1", description="a", specialist="coder")]
 

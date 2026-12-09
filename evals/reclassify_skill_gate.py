@@ -37,7 +37,6 @@ SOURCE = REPO / "evals" / "results" / "skill_gate.json"
 DEFAULT_OUT = REPO / "evals" / "results" / "skill_gate_t05.json"
 
 CURATED: dict[str, list[dict]] = {
-    # print(len(text.split()))
     "count_words": [
         {"args": {"source": "one two  three\nfour"}, "expected": 4},
         {
@@ -46,7 +45,6 @@ CURATED: dict[str, list[dict]] = {
             "expected": 3,
         },
     ],
-    # print(sum(float(r['amount']) for r in rows))
     "sum_csv_column": [
         {
             "args": {"file_path": "sales.csv", "column_name": "amount"},
@@ -54,12 +52,10 @@ CURATED: dict[str, list[dict]] = {
             "expected": 3.5,
         }
     ],
-    # print([list(r) for r in zip(*grid[::-1])])
     "rotate_grid": [
         {"args": {"grid": [[1, 2], [3, 4]]}, "expected": [[3, 1], [4, 2]]},
         {"args": {"grid": [[1, 2, 3], [4, 5, 6]]}, "expected": [[4, 1], [5, 2], [6, 3]]},
     ],
-    # first-occurrence order, duplicates dropped
     "dedupe_lines": [
         {
             "args": {"source": "log.txt"},
@@ -95,14 +91,12 @@ CURATED: dict[str, list[dict]] = {
         {"function": "iso_date_weekday", "args": {"date": "2026-01-02"}, "expected": 4},
         {"function": "iso_date_weekday", "args": {"date": "2026-01-05"}, "expected": 0},
     ],
-    # nested keys joined with '.'
     "flatten_json": [
         {
             "args": {"data": {"a": {"b": 1, "c": {"d": 2}}, "e": 3}},
             "expected": {"a.b": 1, "a.c.d": 2, "e": 3},
         }
     ],
-    # Counter(text.lower().split()).most_common(5)
     "top_n_frequent": [
         {
             "args": {"file_path": "book.txt", "n": 2},

@@ -10,7 +10,6 @@ from isaac.background.goals import (
 
 
 def test_goal_crud(tmp_path):
-    # Setup
     isaac_home = tmp_path / ".isaac"
 
     # 1. Add

@@ -25,11 +25,6 @@ from isaac.arc.grid_ops import Grid, format_grid_for_prompt, grid_diff
 logger = logging.getLogger(__name__)
 
 
-# ---------------------------------------------------------------------------
-# Data structures
-# ---------------------------------------------------------------------------
-
-
 @dataclass
 class ArcPair:
     """A single input→output example."""
@@ -72,11 +67,6 @@ class EvalReport:
     accuracy: float = 0.0
     results: list[TaskResult] = field(default_factory=list)
     total_time_ms: float = 0.0
-
-
-# ---------------------------------------------------------------------------
-# Task loading
-# ---------------------------------------------------------------------------
 
 
 def load_tasks(path: Path) -> list[ArcTask]:
@@ -131,19 +121,12 @@ def load_tasks_from_dir(directory: Path) -> list[ArcTask]:
     return tasks
 
 
-# ---------------------------------------------------------------------------
-# DSL brute-force solver
-# ---------------------------------------------------------------------------
-
-
 def _try_single_primitive(
     task: ArcTask,
 ) -> TaskResult | None:
-    """Try each single DSL primitive and check if it solves all training pairs."""
     for name, fn in PRIMITIVES.items():
         try:
             if all(np.array_equal(fn(pair.input), pair.output) for pair in task.train):
-                # Verify on test pairs
                 predictions: list[Grid | None] = [fn(pair.input) for pair in task.test]
                 correct = all(
                     pred is not None and np.array_equal(pred, pair.output)
@@ -165,7 +148,6 @@ def _try_two_primitive_composition(
     task: ArcTask,
     max_combinations: int = 2000,
 ) -> TaskResult | None:
-    """Try all 2-primitive compositions."""
     names = list(PRIMITIVES.keys())
     tried = 0
     for name_a in names:
@@ -194,10 +176,7 @@ def _try_two_primitive_composition(
 
 
 def solve_with_dsl(task: ArcTask) -> TaskResult:
-    """Attempt to solve a task using DSL primitive search.
-
-    Tries single primitives first, then 2-compositions.
-    """
+    """Attempt to solve a task using DSL primitive search."""
     t0 = time.perf_counter()
 
     # Level 1: single primitive
@@ -223,26 +202,17 @@ def solve_with_dsl(task: ArcTask) -> TaskResult:
     )
 
 
-# ---------------------------------------------------------------------------
 # LLM-guided solver (uses the I.S.A.A.C. cognitive graph)
-# ---------------------------------------------------------------------------
 
 
 def build_arc_prompt(task: ArcTask) -> str:
-    """Format an ARC task into a text prompt for the LLM-based solver.
-
-    Enriched with:
-    - Prior analysis (objects, topology, symmetry)
-    - Analogy engine findings (cross-pair hypotheses)
-    - Chain-of-thought instruction
-    """
+    """Format an ARC task into a text prompt for the LLM-based solver."""
     lines: list[str] = []
     lines.append("## ARC Task")
     if task.description:
         lines.append(f"Description: {task.description}")
     lines.append("")
 
-    # ── Prior + analogy context ──────────────────────────────────────────
     try:
         from isaac.arc.analogy import format_analogy_for_prompt, run_analogy_engine
         from isaac.arc.priors import describe_prior_analysis, full_prior_analysis
@@ -263,7 +233,6 @@ def build_arc_prompt(task: ArcTask) -> str:
     except Exception:
         pass
 
-    # ── Training examples ────────────────────────────────────────────────
     for i, pair in enumerate(task.train):
         lines.append(f"### Training Example {i + 1}")
         lines.append("Input:")
@@ -337,7 +306,6 @@ def solve_with_llm(
         response = llm.invoke(messages)
         content = response.content if isinstance(response.content, str) else str(response.content)
 
-        # Extract code
         import re
 
         match = re.search(r"```(?:python)?\s*\n(.*?)```", content, re.DOTALL)
@@ -354,10 +322,8 @@ def solve_with_llm(
 
         if not train_ok:
             logger.info("LLM solution failed training validation for %s.", task.id)
-            # Fall back to DSL
             return solve_with_dsl(task)
 
-        # Run on test data
         predictions = run_candidate(code, [pair.input for pair in task.test])
         if predictions is None or any(pred is None for pred in predictions):
             return solve_with_dsl(task)
@@ -381,11 +347,6 @@ def solve_with_llm(
         return solve_with_dsl(task)
 
 
-# ---------------------------------------------------------------------------
-# Evaluation harness
-# ---------------------------------------------------------------------------
-
-
 def evaluate(
     tasks: list[ArcTask],
     solver: str = "synthesis",
@@ -394,31 +355,7 @@ def evaluate(
     beam_width: int = 30,
     max_depth: int = 3,
 ) -> EvalReport:
-    """Run evaluation across all tasks.
-
-    Parameters
-    ----------
-    tasks:
-        List of ARC tasks to evaluate.
-    solver:
-        ``"synthesis"`` — full multi-strategy synthesis engine (default, best).
-        ``"dsl"`` — DSL search only (fast, limited).
-        ``"llm"`` — LLM solver only.
-        ``"hybrid"`` — DSL first, then LLM for unsolved.
-    llm:
-        Optional LLM instance.  If ``None``, auto-loads from settings.
-    time_budget_per_task_s:
-        Per-task compute budget for the synthesis engine.
-    beam_width:
-        Beam width for DSL beam search.
-    max_depth:
-        Maximum program depth in beam search.
-
-    Returns
-    -------
-    EvalReport
-        Aggregate results with per-task details.
-    """
+    """Run evaluation across all tasks."""
     report = EvalReport(total_tasks=len(tasks))
     t_start = time.perf_counter()
 
@@ -448,7 +385,6 @@ def evaluate(
         elif solver == "llm":
             result = solve_with_llm(task, llm)
         else:
-            # Hybrid: DSL first, then LLM
             result = solve_with_dsl(task)
             if not result.correct:
                 result = solve_with_llm(task, llm)

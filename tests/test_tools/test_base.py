@@ -10,8 +10,6 @@ from isaac.tools.base import IsaacTool, ToolRegistry, ToolResult
 
 
 class DummyTool(IsaacTool):
-    """Minimal tool for testing."""
-
     name = "dummy"
     description = "A dummy tool for testing"
     risk_level = 1
@@ -21,8 +19,6 @@ class DummyTool(IsaacTool):
 
 
 class HighRiskTool(IsaacTool):
-    """Tool with risk level >= 4 (auto-requires approval)."""
-
     name = "high_risk"
     description = "Dangerous tool"
     risk_level = 4

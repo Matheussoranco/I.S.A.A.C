@@ -26,12 +26,10 @@ logger = logging.getLogger(__name__)
 
 
 def _get_independent_steps(plan: list[PlanStep]) -> list[PlanStep]:
-    """Return the active frontier selected by the planner."""
     return [s for s in plan if s.status == "active"]
 
 
 def _map_role(mode: str, description: str) -> str:
-    """Heuristically assign a sub-agent role from step mode and description."""
     desc_lower = description.lower()
     if mode == "ui":
         return "coder"
@@ -52,7 +50,6 @@ def parallel_synthesis_node(state: IsaacState) -> dict[str, Any]:
     independent = _get_independent_steps(plan)
 
     if len(independent) < 2:
-        # Fall back to sequential synthesis — nothing to parallelize
         logger.debug("ParallelSynthesis: <2 independent steps; skipping to sequential synthesis")
         return {}
 

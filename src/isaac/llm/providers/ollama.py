@@ -44,20 +44,10 @@ Single source of truth for the project-wide default model:
 
 
 class OllamaUnavailableError(RuntimeError):
-    """The Ollama daemon is unreachable, or the requested model is not installed.
-
-    The message is written to be pasted straight into a terminal — it names
-    the exact ``ollama serve`` / ``ollama pull <model>`` command needed.
-    """
+    """The Ollama daemon is unreachable, or the requested model is not installed."""
 
 
 def _normalise_tag(tag: str) -> str:
-    """Return *tag* with an explicit version, matching Ollama's own display.
-
-    ``ollama pull qwen3.6`` installs a model that ``/api/tags`` reports as
-    ``qwen3.6:latest``.  Comparing raw strings would report a freshly pulled
-    model as missing, so both sides are normalised before comparison.
-    """
     tag = tag.strip()
     return tag if ":" in tag else f"{tag}:latest"
 
@@ -114,13 +104,7 @@ def preflight(
     base_url: str = DEFAULT_BASE_URL,
     timeout: float = 5.0,
 ) -> None:
-    """Verify the daemon is up and *model* is installed, or raise.
-
-    Raises
-    ------
-    OllamaUnavailableError
-        With a message naming the exact command to run.
-    """
+    """Verify the daemon is up and *model* is installed, or raise."""
     base_url = base_url or DEFAULT_BASE_URL
     if not health_check(base_url, timeout=timeout):
         raise OllamaUnavailableError(daemon_unreachable_message(base_url, model))
@@ -148,32 +132,7 @@ def build(
     check: bool = False,
     **extra: Any,
 ) -> BaseChatModel:
-    """Construct a ChatOllama (or OpenAI-shim) client.
-
-    Parameters
-    ----------
-    model:
-        Ollama model tag (``qwen3.6``, ``llava:13b``, ...).
-    base_url:
-        Ollama server URL.
-    temperature:
-        Sampling temperature.
-    max_tokens:
-        Hard cap on generated tokens (``num_predict`` in Ollama).
-    vision:
-        Hint that the caller expects multimodal input.  No effect on
-        construction — but downstream code can inspect this.
-    check:
-        Run :func:`preflight` before constructing the client.  Off by default
-        so construction stays offline-pure (and unit-testable); callers that
-        are about to issue a real request opt in.
-    extra:
-        Arbitrary kwargs forwarded to the underlying client.
-
-    Returns
-    -------
-    BaseChatModel
-    """
+    """Construct a ChatOllama (or OpenAI-shim) client."""
     base_url = base_url.rstrip("/")
     if check:
         preflight(model, base_url)

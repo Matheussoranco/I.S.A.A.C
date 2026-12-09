@@ -99,7 +99,6 @@ class TokenStore:
             self._tokens.clear()
 
     def _refresh(self) -> None:
-        """Pick up grants and revocations written by another process."""
         try:
             mtime_ns = self._path.stat().st_mtime_ns
         except FileNotFoundError:
@@ -110,7 +109,6 @@ class TokenStore:
             self._load()
 
     def _save(self) -> None:
-        """Atomically persist grants before reporting an authorization change."""
         temporary = self._path.with_name(f".{self._path.name}.{secrets.token_hex(8)}.tmp")
         try:
             data = {tid: asdict(t) for tid, t in self._tokens.items()}
@@ -157,7 +155,6 @@ class TokenStore:
                 del self._tokens[token.token_id]
                 raise
 
-        # Audit
         try:
             from isaac.security.audit import audit
 
@@ -200,7 +197,6 @@ class TokenStore:
                 self._tokens.setdefault(token.token_id, token)
                 return False
 
-        # Audit
         try:
             from isaac.security.audit import audit
 
@@ -328,10 +324,6 @@ class TokenStore:
                     raise
         return len(to_remove)
 
-
-# ---------------------------------------------------------------------------
-# Singleton
-# ---------------------------------------------------------------------------
 
 _instance: TokenStore | None = None
 

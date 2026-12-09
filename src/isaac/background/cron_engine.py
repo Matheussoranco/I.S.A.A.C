@@ -34,11 +34,6 @@ from uuid import uuid4
 logger = logging.getLogger(__name__)
 
 
-# ---------------------------------------------------------------------------
-# Data model
-# ---------------------------------------------------------------------------
-
-
 @dataclass
 class CronTask:
     """A single cron-scheduled task."""
@@ -84,9 +79,7 @@ def _task_from_dict(d: dict[str, Any]) -> CronTask:
     return CronTask(**{k: v for k, v in d.items() if k in CronTask.__dataclass_fields__})
 
 
-# ---------------------------------------------------------------------------
 # Unattended approval (ADR 0004, T06 #79)
-# ---------------------------------------------------------------------------
 
 #: Defaults for ``--approve-unattended``: the approval lapses after this many
 #: days or runs, whichever comes first.
@@ -152,11 +145,6 @@ def unattended_approval_problem(task: CronTask) -> str:
     return ""
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-
 def _isaac_home() -> Path:
     from isaac.config.settings import get_settings
 
@@ -206,10 +194,6 @@ def task_logs(task_id: str, limit: int = 200) -> list[str]:
     return list(matches)
 
 
-# ---------------------------------------------------------------------------
-# Natural-language schedules (roadmap 4.2.1)
-# ---------------------------------------------------------------------------
-
 _WEEKDAY_CRON = {
     "monday": "* * * * 1",
     "tuesday": "* * * * 2",
@@ -223,10 +207,6 @@ _WEEKDAY_CRON = {
 
 from isaac.background.cron_locks import _acquire_lock, _release_lock  # noqa: E402
 from isaac.scheduler.cron_parser import schedule_from_nl  # noqa: E402
-
-# ---------------------------------------------------------------------------
-# Persistence
-# ---------------------------------------------------------------------------
 
 
 class CronManifestError(RuntimeError):
@@ -268,7 +248,6 @@ def save_tasks(tasks: list[CronTask]) -> None:
 
 @contextmanager
 def _manifest_guard(timeout: float = 10.0) -> Iterator[None]:
-    """Serialise read-modify-write cycles across CLI and daemon processes."""
     lock_path = _manifest_path().with_name("cron_tasks.lock")
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     deadline = _time.monotonic() + timeout
@@ -302,18 +281,9 @@ _TASK_KEY_RE = re.compile(r"^[\w@]{1,64}$", re.UNICODE)
 
 
 def _step(task_id: str, note: str) -> None:
-    """Append a lifecycle note to the execution log for *task_id*.
-
-    The task id is validated and the note capped so log output stays
-    single-line and injection-safe."""
     if not _TASK_KEY_RE.fullmatch(task_id):
         task_id = task_id[:64]
     _append_log(task_id, "step", note)
-
-
-# ---------------------------------------------------------------------------
-# CRUD API
-# ---------------------------------------------------------------------------
 
 
 def add_task(
@@ -334,16 +304,7 @@ def add_task(
     approval_days: int = UNATTENDED_APPROVAL_DAYS,
     approval_runs: int = UNATTENDED_APPROVAL_RUNS,
 ) -> CronTask:
-    """Create and persist a new cron task.  Returns the created task.
-
-    With ``approved=True`` the stored step is approved for unattended runs for at
-    most ``approval_days`` days and ``approval_runs`` runs (ADR 0004).
-
-    ``schedule`` accepts a 5-field cron expression or a short natural
-    language schedule ("every 30m", "every monday 9am"); the latter is
-    converted via :func:`schedule_from_nl` and the original text kept in
-    ``CronTask.schedule_nl``.
-    """
+    """Create and persist a new cron task.  Returns the created task."""
     schedule_nl = ""
     if not re.fullmatch(r"\S+(\s+\S+){4,5}", schedule.strip()):
         schedule_nl = schedule
@@ -461,16 +422,6 @@ def list_tasks() -> list[dict[str, Any]]:
     return [asdict(t) for t in load_tasks()]
 
 
-# ---------------------------------------------------------------------------
-# Execution
-# ---------------------------------------------------------------------------
-
-
-# ---------------------------------------------------------------------------
-# Phase 4.2 execution helpers
-# ---------------------------------------------------------------------------
-
-
 def _outputs_path() -> Path:
     return _isaac_home() / "cron_outputs.json"
 
@@ -500,7 +451,6 @@ def record_run_output(task_id: str, task_name: str, result_text: str) -> None:
 
 
 def _gather_context(task: CronTask) -> str:
-    """Collect latest outputs from ``context_from`` jobs (4.2.5)."""
     if not task.context_from:
         return ""
     path = _outputs_path()
@@ -560,7 +510,6 @@ def run_agent_job(
 
 
 def _run_script(script: str, timeout: int) -> str:
-    """Run the pre-run script / script-only job with a hard timeout and egress controls."""
     import subprocess
 
     from isaac.security.egress import managed_subprocess_egress
@@ -586,7 +535,6 @@ def _run_script(script: str, timeout: int) -> str:
 
 
 def _deliver(task: CronTask, status: str, output: str) -> None:
-    """Multi-platform delivery targets per job (roadmap 4.2)."""
     text = f"[cron:{task.name or task.id}] {status}: {output[:800]}"
     for target in task.deliver_to:
         try:
@@ -599,7 +547,6 @@ def _deliver(task: CronTask, status: str, output: str) -> None:
 
 
 def _execute_task(task: CronTask) -> str:
-    """Execute a single cron task.  Returns status string."""
     from isaac.security.audit import audit_task_context, record_action
 
     logger.info("Cron executing: %s (%s)", task.id, task.name)
@@ -630,7 +577,6 @@ def _execute_task_audited(task: CronTask, cron_task_id: str, record_action: Any)
         )
         return "approval_required"
 
-    # --- Phase 4.2: context chaining -------------------------------------
     context = _gather_context(task)
     if "{context}" in task.command:
         command = task.command.replace("{context}", context or "")
@@ -817,7 +763,6 @@ def _execute_task_audited(task: CronTask, cron_task_id: str, record_action: Any)
 
 
 def _parse_connector_call(command: str) -> tuple[str, dict[str, Any]] | None:
-    """Parse ``connector:key=value ...`` only when the connector exists."""
     head, sep, rest = command.partition(":")
     if not sep:
         return None
@@ -851,7 +796,6 @@ def _parse_connector_call(command: str) -> tuple[str, dict[str, Any]] | None:
 
 
 def _split_connector_args(text: str) -> list[str]:
-    """Split ``key=value`` arguments while preserving quoted spaces/backslashes."""
     args: list[str] = []
     buf: list[str] = []
     quote = ""
@@ -911,16 +855,11 @@ def _is_due(task: CronTask) -> bool:
     return now >= next_run
 
 
-# ---------------------------------------------------------------------------
-# Daemon loop
-# ---------------------------------------------------------------------------
-
 _stop_event = threading.Event()
 _daemon_thread: threading.Thread | None = None
 
 
 def _daemon_loop(poll_seconds: int = 30) -> None:
-    """Main loop: polls tasks file and executes due tasks."""
     logger.info("Cron daemon loop started (poll=%ds).", poll_seconds)
     while not _stop_event.is_set():
         try:
@@ -961,11 +900,7 @@ def _daemon_loop(poll_seconds: int = 30) -> None:
 
 
 def _pid_alive(pid: int) -> bool:
-    """Check whether *pid* refers to a running process (never signals it).
-
-    ``os.kill(pid, 0)`` is unsafe on Windows: CPython implements it with
-    ``TerminateProcess``, so probing a live daemon would kill it.
-    """
+    """Check whether *pid* refers to a running process (never signals it)."""
     if pid <= 0:
         return False
     if sys.platform == "win32":
@@ -976,7 +911,7 @@ def _pid_alive(pid: int) -> bool:
         if handle:
             kernel32.CloseHandle(handle)
             return True
-        return int(ctypes.get_last_error()) == 5  # ERROR_ACCESS_DENIED = alive
+        return int(ctypes.get_last_error()) == 5
     try:
         os.kill(pid, 0)
     except PermissionError:
@@ -994,7 +929,6 @@ def _read_pid(path: Path) -> int | None:
 
 
 def _claim_pid_file(path: Path) -> bool:
-    """Atomically create the PID file, reclaiming it if its owner is dead."""
     path.parent.mkdir(parents=True, exist_ok=True)
     for _ in range(2):
         try:
@@ -1019,10 +953,7 @@ def _release_pid_file(path: Path) -> None:
 
 
 def start_cron_daemon(poll_seconds: int = 30) -> None:
-    """Start the cron daemon as a background thread in this process.
-
-    Uses an atomically-created PID file to prevent multiple daemons.
-    """
+    """Start the cron daemon as a background thread in this process."""
     global _daemon_thread
     from isaac.security.egress import activate_runtime_egress_guard
 

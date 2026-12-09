@@ -104,24 +104,11 @@ class SpecialistSelector:
         prior_strength: float = DEFAULT_PRIOR_STRENGTH,
         task_type: str = SPECIALIST_TASK_TYPE,
     ) -> None:
-        """Initialise the selector.
-
-        Args:
-            learner: A :class:`~isaac.meta.learner.MetaLearner`.  Resolved
-                lazily from :func:`~isaac.meta.learner.get_learner` when omitted
-                so importing this module never touches SQLite.
-            prior_mean: Beta prior mean — the score of an untried specialist.
-            prior_strength: Beta prior weight in pseudo-runs.
-            task_type: MetaLearner ``task_type`` bucket to read and write.
-        """
+        """Initialise the selector."""
         self._learner = learner
         self.prior_mean = max(0.0, min(1.0, prior_mean))
         self.prior_strength = max(0.0, prior_strength)
         self.task_type = task_type
-
-    # ------------------------------------------------------------------
-    # History
-    # ------------------------------------------------------------------
 
     def _get_learner(self) -> Any | None:
         if self._learner is not None:
@@ -136,7 +123,6 @@ class SpecialistSelector:
         return self._learner
 
     def _history(self) -> dict[str, tuple[int, int]]:
-        """Return ``{specialist: (wins, losses)}`` from the MetaLearner."""
         learner = self._get_learner()
         if learner is None:
             return {}
@@ -152,10 +138,6 @@ class SpecialistSelector:
                 continue
             out[name] = (int(row.get("wins", 0) or 0), int(row.get("losses", 0) or 0))
         return out
-
-    # ------------------------------------------------------------------
-    # Scoring
-    # ------------------------------------------------------------------
 
     def scores(self, names: Sequence[str]) -> dict[str, SpecialistScore]:
         """Return a :class:`SpecialistScore` for every name in *names*."""
@@ -174,12 +156,7 @@ class SpecialistSelector:
         return out
 
     def rank(self, names: Sequence[str]) -> list[str]:
-        """Return *names* ordered best-first by smoothed win-rate.
-
-        The sort is **stable**: equally scored names (in particular, the
-        all-cold case where every score equals the prior) keep their incoming
-        order, so an empty history makes this an exact no-op.
-        """
+        """Return *names* ordered best-first by smoothed win-rate."""
         scored = self.scores(names)
         return sorted(names, key=lambda n: -scored[str(n)].score)
 
@@ -194,13 +171,6 @@ class SpecialistSelector:
         The orchestrator hands the annotated roster to the planner LLM, so the
         accumulated evidence reaches the actual selection decision instead of
         sitting unread in SQLite.
-
-        Args:
-            roster: Cards from ``list_specialists()``; each needs a ``name``.
-
-        Returns:
-            A new list of shallow-copied cards, ordered by score, each with
-            ``track_record`` (human-readable) and ``score`` (float) added.
         """
         cards = [dict(c) for c in roster]
         names = [str(c.get("name", "")) for c in cards]
@@ -215,10 +185,6 @@ class SpecialistSelector:
             )
         cards.sort(key=lambda c: -float(c.get("score", 0.0)))
         return cards
-
-    # ------------------------------------------------------------------
-    # Recording
-    # ------------------------------------------------------------------
 
     def record(
         self,
@@ -256,10 +222,6 @@ class SpecialistSelector:
         scored = self.scores(names)
         return sorted((scored[str(n)] for n in names), key=lambda s: -s.score)
 
-
-# ---------------------------------------------------------------------------
-# Module singleton
-# ---------------------------------------------------------------------------
 
 _selector: SpecialistSelector | None = None
 

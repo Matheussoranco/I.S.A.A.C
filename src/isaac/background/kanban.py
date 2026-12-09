@@ -26,7 +26,6 @@ from uuid import uuid4
 
 logger = logging.getLogger(__name__)
 
-#: Valid board columns (status values).
 COLUMNS: tuple[str, ...] = ("backlog", "ready", "running", "review", "complete", "blocked")
 
 _SCHEMA = """
@@ -85,11 +84,6 @@ COMMIT;
 """
 
 
-# ---------------------------------------------------------------------------
-# Data model
-# ---------------------------------------------------------------------------
-
-
 @dataclass
 class Task:
     """A single card on the kanban board."""
@@ -125,11 +119,6 @@ def _default_db_path() -> Path:
     return _isaac_home() / "kanban.db"
 
 
-# ---------------------------------------------------------------------------
-# Board
-# ---------------------------------------------------------------------------
-
-
 class KanbanError(Exception):
     """Raised for invalid board operations (bad transitions, missing tasks)."""
 
@@ -140,8 +129,6 @@ class KanbanBoard:
     def __init__(self, db_path: Path | str | None = None) -> None:
         self.db_path = Path(db_path) if db_path else _default_db_path()
         self._local = threading.local()
-
-    # -- connection handling ------------------------------------------------
 
     def _conn(self) -> sqlite3.Connection:
         conn = getattr(self._local, "conn", None)
@@ -160,8 +147,6 @@ class KanbanBoard:
             conn.close()
             self._local.conn = None
 
-    # -- schema -------------------------------------------------------------
-
     def init_board(self) -> Path:
         """Create the database schema (idempotent).  Returns the db path."""
         conn = self._conn()
@@ -171,8 +156,6 @@ class KanbanBoard:
         conn.commit()
         logger.info("Kanban board initialised at %s", self.db_path)
         return self.db_path
-
-    # -- CRUD ---------------------------------------------------------------
 
     def create_task(
         self,
@@ -243,8 +226,6 @@ class KanbanBoard:
             rows = conn.execute("SELECT * FROM tasks ORDER BY priority, created_at").fetchall()
         return [Task(**{k: r[k] for k in r.keys()}) for r in rows]  # noqa: SIM118
 
-    # -- state transitions --------------------------------------------------
-
     def _update(self, task_id: str, **fields: Any) -> Task:
         task = self.get_task(task_id)
         if task is None:
@@ -268,11 +249,7 @@ class KanbanBoard:
         return self._update(task_id, assignee=assignee)
 
     def claim_task(self, task_id: str, agent: str) -> Task:
-        """Atomically claim a ready (or unclaimed assigned) task for an agent.
-
-        Moves the task to ``running`` and stamps claim + heartbeat times.
-        Raises :class:`KanbanError` if already claimed by someone else.
-        """
+        """Atomically claim a ready (or unclaimed assigned) task for an agent."""
         conn = self._conn()
         task = self.get_task(task_id)
         if task is None:
@@ -329,15 +306,12 @@ class KanbanBoard:
         done = self._update(task_id, status="complete", blocked_reason="")
         if result:
             self.add_comment(task_id, author=task.assignee or "agent", body=result)
-        # promote dependents whose deps are now all satisfied
         self._promote_dependents(task_id)
         return done
 
     def block_task(self, task_id: str, reason: str = "") -> Task:
         """Move a task to ``blocked`` with a reason (needs human help)."""
         return self._update(task_id, status="blocked", blocked_reason=reason)
-
-    # -- dependencies -------------------------------------------------------
 
     def link_tasks(self, task_id: str, depends_on: str) -> None:
         """Declare that ``task_id`` depends on ``depends_on`` being complete."""
@@ -373,7 +347,6 @@ class KanbanBoard:
         return [r["task_id"] for r in rows]
 
     def _creates_cycle(self, task_id: str, depends_on: str) -> bool:
-        """True if adding task_id->depends_on closes a dependency cycle."""
         seen, stack = set(), [depends_on]
         while stack:
             cur = stack.pop()
@@ -395,8 +368,6 @@ class KanbanBoard:
             if t and t.status == "backlog" and self._deps_satisfied(dep_id):
                 self._update(dep_id, status="ready")
 
-    # -- readiness / queries ------------------------------------------------
-
     def list_ready(self) -> list[Task]:
         """Backlog/ready tasks whose dependencies are all complete,
         promoted to ``ready`` on the fly.  Ordered by priority then age."""
@@ -408,8 +379,6 @@ class KanbanBoard:
                 ready.append(self._update(task.id, status="ready"))
         ready.sort(key=lambda t: (t.priority, t.created_at))
         return ready
-
-    # -- comments -----------------------------------------------------------
 
     def add_comment(self, task_id: str, body: str, author: str = "agent") -> dict[str, Any]:
         if not self.get_task(task_id):
@@ -436,8 +405,6 @@ class KanbanBoard:
         )
         return [dict(r) for r in rows]
 
-    # -- board state --------------------------------------------------------
-
     def get_board_state(self) -> dict[str, Any]:
         """Snapshot: per-column task lists + counts (JSON-serialisable)."""
         tasks = self.list_tasks()
@@ -452,10 +419,6 @@ class KanbanBoard:
     def board_json(self) -> str:
         return json.dumps(self.get_board_state(), indent=2)
 
-
-# ---------------------------------------------------------------------------
-# Module-level convenience (shared default board)
-# ---------------------------------------------------------------------------
 
 _default_board: KanbanBoard | None = None
 

@@ -17,10 +17,6 @@ from typing import Annotated, Any, Literal, TypedDict
 from langchain_core.messages import BaseMessage
 from langgraph.graph.message import add_messages
 
-# ---------------------------------------------------------------------------
-# Sub-schemas — GUI / Computer-Use
-# ---------------------------------------------------------------------------
-
 
 @dataclass
 class ScreenElement:
@@ -97,11 +93,6 @@ class UIActionResult:
     duration_ms: float = 0.0
 
 
-# ---------------------------------------------------------------------------
-# Sub-schemas — core cognitive
-# ---------------------------------------------------------------------------
-
-
 @dataclass
 class WorldModel:
     """Structured representation of the current environment state."""
@@ -115,7 +106,6 @@ class WorldModel:
     observations: list[str] = field(default_factory=list)
     """Recent environment observations produced by the Perception node."""
 
-    # ── Computer-Use extensions ─────────────────────────────────────────────
     gui_state: GUIState | None = None
     """Current desktop GUI state; ``None`` when not in computer-use mode."""
     clipboard: str = ""
@@ -181,31 +171,15 @@ class ErrorEntry:
     attempt: int = 0
 
 
-# ---------------------------------------------------------------------------
-# Reducers
-# ---------------------------------------------------------------------------
-
-
 def _append_list(left: list[Any], right: list[Any]) -> list[Any]:
-    """Reducer that appends new items to an existing list."""
     return left + right
 
 
 def _replace(left: Any, right: Any) -> Any:
-    """Reducer that always takes the newer value."""
     return right
 
 
-# ---------------------------------------------------------------------------
-# Type aliases
-# ---------------------------------------------------------------------------
-
 TaskMode = Literal["direct", "code", "computer_use", "hybrid"]
-
-
-# ---------------------------------------------------------------------------
-# IsaacState
-# ---------------------------------------------------------------------------
 
 
 class IsaacState(TypedDict, total=False):
@@ -247,11 +221,9 @@ class IsaacState(TypedDict, total=False):
     iteration: Annotated[int, _replace]
     current_phase: Annotated[str, _replace]
 
-    # ── Perception / clarification ──────────────────────────────────────────
     perception_confidence: Annotated[float, _replace]
     needs_clarification: Annotated[bool, _replace]
 
-    # ── Computer-Use ────────────────────────────────────────────────────────
     task_mode: Annotated[TaskMode, _replace]
     ui_actions: Annotated[list[UIAction], _replace]
     ui_results: Annotated[list[UIActionResult], _replace]
@@ -259,26 +231,20 @@ class IsaacState(TypedDict, total=False):
     # Callable is intentionally kept out of prompts and is only used by local
     # graph hosts to approve side-effecting computer-use actions.
     ui_approval_callback: Annotated[Any, _replace]
-    # ── Guard ───────────────────────────────────────────────────────────────
     guard_blocked: Annotated[bool, _replace]
     """Set to True by the Guard node when a prompt-injection attempt is detected."""
 
-    # ── Session ─────────────────────────────────────────────────────────────
     session_id: Annotated[str, _replace]
     """Unique identifier for this cognitive session, set once at startup.
     Used to isolate episodic memory recalls across concurrent server sessions."""
-    # ── Connector execution context ────────────────────────────────────────
     connector_results: Annotated[list[dict[str, Any]], _append_list]
 
-    # ── Multimodal ──────────────────────────────────────────────────────────
     multimodal_done: Annotated[bool, _replace]
     """True after the MultimodalInput node has processed attachments."""
 
-    # ── Parallel synthesis ──────────────────────────────────────────────────
     parallel_done: Annotated[bool, _replace]
     """True when ParallelSynthesis has handled the current plan batch."""
 
-    # ── Sub-agent results ───────────────────────────────────────────────────
     agent_results: Annotated[list[dict[str, Any]], _append_list]
     """Structured results from ClaudeSubAgent runs."""
 

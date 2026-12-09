@@ -66,7 +66,6 @@ class CodeExpert(Expert):
         for lang in _CODE_LANG_HINTS:
             if lang in q:
                 score = max(score, 0.65)
-        # Caller hint
         if context and context.get("task_mode") == "code":
             score = max(score, 0.6)
         return score
@@ -76,7 +75,6 @@ class CodeExpert(Expert):
         artifacts: dict[str, Any] = {}
         confidence = 0.6
 
-        # Symbolic: try to retrieve a matching skill
         skill_hit = self._retrieve_skill(query)
         if skill_hit:
             evidence.append(f"skill_match: {skill_hit['name']}")
@@ -110,7 +108,6 @@ class CodeExpert(Expert):
 
     @staticmethod
     def _retrieve_skill(query: str) -> dict[str, Any] | None:
-        """Look up a matching skill in the persistent library."""
         try:
             from isaac.config.settings import settings
             from isaac.memory.skill_library import SkillLibrary

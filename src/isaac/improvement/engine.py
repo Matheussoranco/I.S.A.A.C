@@ -94,12 +94,10 @@ class ImprovementEngine:
             mm = get_memory_manager()
             proc = mm.procedural
 
-            # Check promoted skills for behavioural validation
             for decision in decisions:
                 if decision.action == "promote":
                     gate_result = run_promotion_gate_for_tracked_skill(decision.skill_name)
                     if not gate_result.passed:
-                        # If behavioural gate fails, revert the promotion
                         if hasattr(proc, "set_status"):
                             proc.set_status(
                                 decision.skill_name,
@@ -196,10 +194,6 @@ class ImprovementEngine:
         result.finished_at = time.time()
         return result
 
-
-# ---------------------------------------------------------------------------
-# Singleton
-# ---------------------------------------------------------------------------
 
 _engine: ImprovementEngine | None = None
 _engine_lock = Lock()

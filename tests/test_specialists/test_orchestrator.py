@@ -13,8 +13,6 @@ from isaac.specialists.orchestrator import Orchestrator, SubTask, orchestrate
 
 
 class _StubSpecialist(Specialist):
-    """A minimal specialist whose run() echoes the task and flags dependency context."""
-
     def __init__(self, name: str) -> None:
         self.name = name
         self.last_context = ""
@@ -30,8 +28,6 @@ class _StubSpecialist(Specialist):
 
 
 class _StubLLM:
-    """A fake LangChain chat model whose invoke() returns fixed content."""
-
     def __init__(self, content: str = "SYNTH") -> None:
         self._content = content
         self.calls = 0

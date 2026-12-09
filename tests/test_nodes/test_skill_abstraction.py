@@ -12,10 +12,6 @@ from tests.conftest import MockLLM
 
 
 def _configure(mock_settings, skills_dir: Path) -> None:
-    """Give the patched settings singleton real values for every flag the node
-    reads.  A bare ``MagicMock`` attribute is truthy, which since 1.5.0 would
-    silently switch on ``skill_verification_require_sandbox`` and make the
-    promotion gate refuse everything."""
     mock_settings.skills_dir = skills_dir
     mock_settings.skill_verification_enabled = True
     mock_settings.skill_verification_require_sandbox = False
@@ -61,11 +57,9 @@ class TestSkillAbstractionNode:
             result = skill_abstraction_node(state)
 
         assert result["skill_candidate"] is None  # cleared
-        # Verify file written
         skill_file = tmp_path / "add_two.py"
         assert skill_file.exists()
         assert "def add" in skill_file.read_text()
-        # Verify index updated
         index = json.loads((tmp_path / "_index.json").read_text())
         assert "add_two" in index["skills"]
         assert index["skills"]["add_two"]["status"] == "stable"
@@ -131,12 +125,7 @@ class TestSkillAbstractionNode:
 
         assert result["plan"][1].status == "active"
 
-    # ------------------------------------------------------------------
-    # UI / Playwright macro path
-    # ------------------------------------------------------------------
-
     def test_ui_skill_generates_playwright_function(self, tmp_path: Path) -> None:
-        """skill_type='ui' candidates get converted to a Playwright function."""
         action_trace = [
             {"type": "click", "x": 100, "y": 200, "description": "click login btn"},
             {"type": "type", "text": "admin", "description": "type username"},
@@ -185,7 +174,6 @@ class TestSkillAbstractionNode:
         assert "async def login_flow" in content
 
     def test_ui_skill_tags_include_playwright(self, tmp_path: Path) -> None:
-        """Auto-adds 'playwright' tag if not already present on UI skills."""
         state = make_initial_state()
         candidate = SkillCandidate(
             name="scroll_skill",

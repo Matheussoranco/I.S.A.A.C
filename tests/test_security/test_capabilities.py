@@ -17,7 +17,6 @@ def store(tmp_path: Path) -> TokenStore:
 
 class TestCapabilityToken:
     def test_default_is_valid(self) -> None:
-        # No expiry, not revoked, no max_uses
         t = CapabilityToken(
             token_id="test",
             tool_name="*",

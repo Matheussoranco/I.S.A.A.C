@@ -22,10 +22,7 @@ def merge_observations(
     model: WorldModel,
     new_observations: list[str],
 ) -> WorldModel:
-    """Return a *new* WorldModel with ``new_observations`` appended.
-
-    Older observations beyond a rolling window of 50 are discarded.
-    """
+    """Return a *new* WorldModel with ``new_observations`` appended."""
     combined = model.observations + new_observations
     return replace(
         model,

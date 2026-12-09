@@ -109,7 +109,6 @@ class ReasonLLM:
         class R:
             content = "REASON: flaky output from run history"
 
-        # Accept both [HumanMessage] and raw prompt
         assert messages
         return R()
 

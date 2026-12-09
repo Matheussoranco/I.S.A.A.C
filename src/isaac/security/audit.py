@@ -100,12 +100,7 @@ def current_audit_task_id() -> str:
 
 @contextlib.contextmanager
 def audit_task_context(task_id: str, *, preserve_outer: bool = True) -> Iterator[str]:
-    """Bind *task_id* as the active audit task ID for nested execution paths.
-
-    When ``preserve_outer=True`` (the default), an existing outer task ID
-    (for example a cron job or parent agent run) is preserved so all nested
-    subagent, tool, and connector actions replay under the same task timeline.
-    """
+    """Bind *task_id* as the active audit task ID for nested execution paths."""
     existing = _ACTIVE_TASK_ID.get()
     effective = (
         existing if (preserve_outer and existing) else (task_id or f"task-{uuid.uuid4().hex[:12]}")
@@ -128,7 +123,6 @@ def _is_sensitive_key(key: str) -> bool:
 
 
 def _redact_for_audit(value: Any, *, _depth: int = 0) -> Any:
-    """Recursively convert *value* to JSON-safe data with secrets redacted."""
     if _depth > 12:
         return "[TRUNCATED:depth]"
     if value is None or isinstance(value, (bool, int, float)):
@@ -335,7 +329,6 @@ def format_task_replay(replay: TaskReplay) -> str:
 
 
 def _read_checkpoint_file(path: Path) -> tuple[dict[str, Any] | None, str]:
-    """Read a checkpoint JSON file; return ``(data, error_reason)``."""
     if not path.exists():
         return None, ""
     try:
@@ -410,7 +403,6 @@ class AuditLog:
             anchor_path = Path(env_anchor) if env_anchor else None
         self._anchor_path = anchor_path
 
-        # Resume chain hash from last entry
         with process_file_lock(self._lock_path):
             self._resume_chain()
 
@@ -433,12 +425,6 @@ class AuditLog:
         return count
 
     def _check_anchors_against(self, entry_hashes: list[str]) -> AuditVerificationResult | None:
-        """Compare observed verified *entry_hashes* against stored anchors.
-
-        Truncation means an anchored entry disappeared or changed — NOT that the
-        log grew by valid hash-chained appends before an anchor file was updated
-        (crash between fsync of ``audit.jsonl`` and anchor writes).
-        """
         actual_count = len(entry_hashes)
         actual_hash = entry_hashes[-1] if entry_hashes else _GENESIS_HASH
 
@@ -544,7 +530,6 @@ class AuditLog:
         return None
 
     def _scan_verified_hashes(self) -> tuple[AuditVerificationResult | None, list[str]]:
-        """Walk ``audit.jsonl`` and return ``(error_or_None, verified_entry_hashes)``."""
         if not self._log_path.exists():
             return None, []
         try:
@@ -705,7 +690,6 @@ class AuditLog:
             raise ValueError(f"Cannot append to corrupt audit log: {exc}") from exc
 
     def _write_anchors(self) -> None:
-        """Persist monotonic checkpoint, legacy ``prev_hash`` sidecar, and external anchor."""
         payload = {
             "entry_count": self._entry_count,
             "last_hash": self._prev_hash,
@@ -733,10 +717,7 @@ class AuditLog:
         actor: str = "system",
         details: dict[str, Any] | None = None,
     ) -> AuditEntry:
-        """Append an entry to the audit log.
-
-        Returns the entry with its computed hash.
-        """
+        """Append an entry to the audit log."""
         from isaac.security.secret_broker import scrub, scrub_obj
 
         # T09: the audit log records references to credentials, never their values.
@@ -959,10 +940,6 @@ class AuditLog:
         return TaskReplay(task_id=task_id, integrity=integrity, actions=actions)
 
 
-# ---------------------------------------------------------------------------
-# Singleton
-# ---------------------------------------------------------------------------
-
 _instance: AuditLog | None = None
 _instance_dir: Path | None = None
 _instance_anchor: Path | None = None
@@ -998,11 +975,6 @@ def reset_audit_log() -> None:
     _instance = None
     _instance_dir = None
     _instance_anchor = None
-
-
-# ---------------------------------------------------------------------------
-# Convenience functions
-# ---------------------------------------------------------------------------
 
 
 def audit(

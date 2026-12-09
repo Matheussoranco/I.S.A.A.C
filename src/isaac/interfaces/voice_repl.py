@@ -34,11 +34,6 @@ from isaac.memory.context_manager import compress_messages
 logger = logging.getLogger(__name__)
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-
 def _print(msg: str, *, color: str = "", end: str = "\n") -> None:
     if color and sys.stdout.isatty():
         sys.stdout.write(f"\033[{color}m{msg}\033[0m{end}")
@@ -48,36 +43,17 @@ def _print(msg: str, *, color: str = "", end: str = "\n") -> None:
 
 
 def _level_meter(rms: float, width: int = 30) -> str:
-    """Return an ASCII meter for an RMS amplitude (0..~0.3)."""
     norm = min(1.0, rms * 4)
     n = int(norm * width)
     return "[" + "#" * n + "-" * (width - n) + "]"
 
 
-# ---------------------------------------------------------------------------
-# Main loop
-# ---------------------------------------------------------------------------
-
-
 def run_voice_repl(hands_free: bool = False) -> int:
-    """Launch the voice REPL.
-
-    Parameters
-    ----------
-    hands_free:
-        If True, don't wait for ENTER between utterances.  The mic stays
-        open and VAD decides when to capture.
-
-    Returns
-    -------
-    int
-        Exit code (0 = normal, 2 = missing dependencies).
-    """
+    """Launch the voice REPL."""
     logging.basicConfig(level=logging.WARNING)
     for noisy in ("httpx", "apscheduler", "chromadb", "isaac"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
-    # -- Capability check ---------------------------------------------------
     from isaac.config.settings import get_settings
     from isaac.multimodal.voice import is_stt_available, is_tts_available
     from isaac.multimodal.voice.audio_io import is_audio_available
@@ -103,7 +79,6 @@ def run_voice_repl(hands_free: bool = False) -> int:
             color="33",
         )
 
-    # -- Pre-warm --------------------------------------------------------
     from isaac.multimodal.voice.audio_io import (
         record_until_silence,
     )
@@ -123,7 +98,6 @@ def run_voice_repl(hands_free: bool = False) -> int:
             _print(f"TTS load failed: {exc} — falling back to text-only.", color="33")
             tts = None
 
-    # -- Build graph + state ------------------------------------------------
     try:
         from isaac.tools import register_all_tools
 
@@ -141,7 +115,6 @@ def run_voice_repl(hands_free: bool = False) -> int:
     else:
         _print("Push-to-talk mode. Press ENTER, speak, then stop talking.\n", color="36")
 
-    # -- Loop --------------------------------------------------------------
     try:
         while True:
             if not hands_free:
@@ -172,7 +145,6 @@ def run_voice_repl(hands_free: bool = False) -> int:
                 _print("(nothing heard)", color="33")
                 continue
 
-            # STT
             t0 = time.monotonic()
             wav_path: str | None = None
             try:
@@ -209,7 +181,6 @@ def run_voice_repl(hands_free: bool = False) -> int:
             if user_text.strip().lower() in ("/q", "/quit", "/exit", "exit", "quit"):
                 break
 
-            # Sanitise
             try:
                 from isaac.security.sanitizer import sanitize_input
 
@@ -221,7 +192,6 @@ def run_voice_repl(hands_free: bool = False) -> int:
                 [*state.get("messages", []), HumanMessage(content=user_text)]
             )
 
-            # Run the cognitive graph
             try:
                 result: dict[str, Any] = {}
                 for event in compiled.stream(dict(state)):
@@ -230,7 +200,6 @@ def run_voice_repl(hands_free: bool = False) -> int:
                             result.update(node_output)
                 state.update(result)
 
-                # Extract the assistant's reply
                 reply_text = ""
                 for msg in result.get("messages", []):
                     if isinstance(msg, AIMessage):
@@ -241,7 +210,6 @@ def run_voice_repl(hands_free: bool = False) -> int:
 
                 _print(f"[I.S.A.A.C.] {reply_text}\n", color="1;36")
 
-                # Speak
                 if tts is not None:
                     try:
                         asyncio.run(tts.speak(reply_text))

@@ -24,11 +24,7 @@ _TYPE_CHECKS: dict[str, tuple[type, ...]] = {
 
 
 def validate_args(schema: dict[str, Any], args: dict[str, Any]) -> list[str]:
-    """Return a list of problems (empty = valid) for *args* against *schema*.
-
-    Checks: required fields present, declared property types match, and no
-    unknown properties (a strong signal of a hallucinated parameter name).
-    """
+    """Return a list of problems (empty = valid) for *args* against *schema*."""
     problems: list[str] = []
     properties: dict[str, Any] = schema.get("properties") or {}
     required = schema.get("required") or []

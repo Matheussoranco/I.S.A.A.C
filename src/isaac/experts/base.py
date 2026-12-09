@@ -92,8 +92,6 @@ class Expert(abc.ABC):
     def _answer(self, query: str, context: dict[str, Any]) -> ExpertResponse:
         """Produce an answer (raise :class:`ExpertNotApplicable` if you can't)."""
 
-    # -- Public answer wrapper with timing ----------------------------------
-
     def answer(
         self,
         query: str,
@@ -123,8 +121,6 @@ class Expert(abc.ABC):
                 error=str(exc),
                 elapsed_ms=(time.perf_counter() - t0) * 1000.0,
             )
-
-    # -- Convenience --------------------------------------------------------
 
     def __repr__(self) -> str:
         return f"<Expert {self.name} domains={self.domains}>"

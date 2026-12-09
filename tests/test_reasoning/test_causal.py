@@ -15,10 +15,6 @@ from isaac.reasoning.causal import (
 
 
 def _generate_data(n: int = 400, seed: int = 0) -> list[dict[str, int]]:
-    """Ground truth: A → B → C (and A → C is independent given B).
-
-    Each variable is binary 0/1.
-    """
     rng = random.Random(seed)
     data: list[dict[str, int]] = []
     for _ in range(n):

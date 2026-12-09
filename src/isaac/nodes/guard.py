@@ -106,19 +106,7 @@ class GuardResult:
 
 
 class PromptInjectionGuard:
-    """Analyses input for prompt injection attacks before processing.
-
-    Uses a two-stage approach:
-    1. Fast regex pre-filter for obvious patterns
-    2. LLM-based deep analysis for subtle attacks
-
-    Parameters
-    ----------
-    threshold:
-        Suspicion score above which input is sanitized or rejected (0.0–1.0).
-    use_llm:
-        Whether to use the LLM for deep analysis (can be disabled for speed).
-    """
+    """Analyses input for prompt injection attacks before processing."""
 
     def __init__(
         self,
@@ -129,13 +117,6 @@ class PromptInjectionGuard:
         self._use_llm = use_llm
 
     def _regex_prefilter(self, text: str) -> tuple[float, list[str]]:
-        """Fast regex scan for known injection patterns.
-
-        Returns
-        -------
-        tuple[float, list[str]]
-            ``(score, flagged_patterns)`` where score is 0.0–1.0.
-        """
         flagged: list[str] = []
         for name, pattern in _INJECTION_PATTERNS:
             if pattern.search(text):
@@ -156,7 +137,6 @@ class PromptInjectionGuard:
         return score, flagged
 
     def _llm_analysis(self, text: str) -> GuardResult:
-        """Deep analysis using the local Ollama guard model."""
         try:
             from isaac.llm.router import get_router
 
@@ -220,18 +200,7 @@ class PromptInjectionGuard:
             )
 
     def analyse(self, text: str) -> GuardResult:
-        """Analyse input text for prompt injection attacks.
-
-        Parameters
-        ----------
-        text:
-            The raw user input to analyse.
-
-        Returns
-        -------
-        GuardResult
-            Analysis result with suspicion score and sanitized input.
-        """
+        """Analyse input text for prompt injection attacks."""
         if not text or not text.strip():
             return GuardResult(sanitized_input=text)
 
@@ -251,7 +220,6 @@ class PromptInjectionGuard:
         # Stage 2: LLM deep analysis (if enabled and regex was inconclusive)
         if self._use_llm and regex_score < self._threshold:
             llm_result = self._llm_analysis(text)
-            # Combine regex and LLM results
             combined_score = max(regex_score, llm_result.suspicion_score)
             combined_flags = list(set(regex_flags + llm_result.flagged_patterns))
 
@@ -283,18 +251,13 @@ class PromptInjectionGuard:
 
 
 def guard_node(state: IsaacState) -> dict[str, Any]:
-    """LangGraph node: Prompt Injection Guard.
-
-    Inserted before Perception.  Analyses the latest user message for
-    injection attacks.  If blocked, routes to END with an explanation.
-    """
+    """LangGraph node: Prompt Injection Guard."""
     from isaac.config.settings import settings
 
     messages = state.get("messages", [])
     if not messages:
         return {"current_phase": "guard", "guard_blocked": False}
 
-    # Get latest user message text
     user_text = ""
     for msg in reversed(messages):
         if isinstance(msg, HumanMessage):
@@ -318,7 +281,6 @@ def guard_node(state: IsaacState) -> dict[str, Any]:
     )
     result = guard.analyse(user_text)
 
-    # Log to audit
     try:
         from isaac.security.audit import get_audit_log
 

@@ -88,12 +88,7 @@ RouteSpec = Route | list[Route]
 
 
 class MultimodalRouter:
-    """Route requests across (modality × complexity) and local/cloud providers.
-
-    Each (modality, complexity) slot holds an ordered candidate list; the
-    first healthy backend is built.  Local providers are probed, cloud
-    providers are assumed reachable and surface errors on call.
-    """
+    """Route requests across (modality × complexity) and local/cloud providers."""
 
     _HEALTH_TTL_SECONDS = 60.0
 
@@ -115,10 +110,7 @@ class MultimodalRouter:
             for complexity, route in routes.items()
         }
 
-    # -- Health check -------------------------------------------------------
-
     def _is_healthy(self, route: Route) -> bool:
-        """Cheap (cached) health check for a route's provider."""
         if not is_local(route.provider):
             return True  # cloud — assumed reachable, errors surface on call
 
@@ -161,8 +153,6 @@ class MultimodalRouter:
             except Exception:
                 return False
         return True
-
-    # -- Public API ---------------------------------------------------------
 
     def route(
         self,
@@ -219,10 +209,6 @@ class MultimodalRouter:
     def local_providers(self) -> list[str]:
         return list(LOCAL_PROVIDERS)
 
-
-# ---------------------------------------------------------------------------
-# Default router from settings
-# ---------------------------------------------------------------------------
 
 _router: MultimodalRouter | None = None
 

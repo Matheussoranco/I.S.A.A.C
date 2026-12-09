@@ -29,7 +29,6 @@ def test_solve_quadratic(expert: MathExpert) -> None:
 def test_integrate(expert: MathExpert) -> None:
     response = expert.answer("integrate sin(x) dx")
     assert response.is_useful()
-    # SymPy returns -cos(x)
     assert "cos" in response.answer.lower()
 
 

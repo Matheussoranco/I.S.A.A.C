@@ -9,14 +9,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-# ---------------------------------------------------------------------------
-# BaseConnector
-# ---------------------------------------------------------------------------
-
 
 class TestBaseConnector:
-    """Tests for ``isaac.skills.connectors.base.BaseConnector``."""
-
     def test_is_available_all_env_set(self) -> None:
         from isaac.skills.connectors.base import BaseConnector
 
@@ -89,14 +83,7 @@ class TestWebFetchConnector:
             WebFetchConnector._read_limited(response)
 
 
-# ---------------------------------------------------------------------------
-# FileSystemConnector
-# ---------------------------------------------------------------------------
-
-
 class TestFileSystemConnector:
-    """Tests for ``FileSystemConnector``."""
-
     def test_list_directory(self, tmp_path: Path) -> None:
         from isaac.skills.connectors.filesystem import FileSystemConnector
 
@@ -146,14 +133,7 @@ class TestFileSystemConnector:
         assert [entry["name"] for entry in listed["entries"]] == ["safe.txt"]
 
 
-# ---------------------------------------------------------------------------
-# ShellConnector
-# ---------------------------------------------------------------------------
-
-
 class TestShellConnector:
-    """Tests for ``ShellConnector``."""
-
     def test_blocked_metacharacters(self) -> None:
         from isaac.skills.connectors.shell import ShellConnector
 
@@ -187,14 +167,7 @@ class TestShellConnector:
         assert "allowlist" in result["error"].lower() or "blocked" in result["error"].lower()
 
 
-# ---------------------------------------------------------------------------
-# ObsidianConnector
-# ---------------------------------------------------------------------------
-
-
 class TestObsidianConnector:
-    """Tests for ``ObsidianConnector``."""
-
     def test_list_notes(self, tmp_path: Path) -> None:
         from isaac.skills.connectors.obsidian import ObsidianConnector
 
@@ -251,21 +224,13 @@ class TestObsidianConnector:
         assert "escapes" in result["error"]
 
 
-# ---------------------------------------------------------------------------
-# Registry
-# ---------------------------------------------------------------------------
-
-
 class TestConnectorRegistry:
-    """Tests for ``isaac.skills.connectors.registry``."""
-
     def test_get_registry_returns_dict(self) -> None:
         from isaac.skills.connectors.registry import get_registry, reset_registry
 
         reset_registry()
         reg = get_registry()
         assert isinstance(reg, dict)
-        # Should discover at least the connectors we created
         assert len(reg) >= 1
 
     def test_list_connector_schemas(self) -> None:

@@ -65,7 +65,6 @@ class MathExpert(Expert):
                 score = max(score, 0.7)
         if _MATH_SYMBOL_RE.search(query):
             score = max(score, 0.55)
-        # Pure arithmetic
         if re.fullmatch(r"\s*[\d\.\+\-\*\/\^\(\)\s]+\s*", query):
             score = max(score, 0.95)
         return score if self._available else min(score, 0.3)
@@ -86,10 +85,6 @@ class MathExpert(Expert):
             evidence=evidence,
             artifacts={"sympy": artifact},
         )
-
-    # ------------------------------------------------------------------
-    # Symbolic kernel
-    # ------------------------------------------------------------------
 
     def _symbolic(self, query: str) -> tuple[str, list[str], str] | None:
         import sympy as sp

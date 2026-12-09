@@ -26,7 +26,6 @@ logger = logging.getLogger(__name__)
 def _build_direct_prompt(
     user_text: str, hypothesis: str, history: list[Any] | None = None
 ) -> list[Any]:
-    """Build a minimal prompt for direct conversational response."""
     from isaac.identity.soul import soul_system_prompt
 
     soul = ""
@@ -64,7 +63,6 @@ def direct_response_node(state: IsaacState) -> dict[str, Any]:
 
     llm = get_direct_response_llm()
 
-    # Extract user text
     messages = state.get("messages", [])
     user_text = ""
     from langchain_core.messages import HumanMessage
@@ -87,7 +85,6 @@ def direct_response_node(state: IsaacState) -> dict[str, Any]:
     except ImportError:
         pass
 
-    # Try streaming for instant feedback
     full_response = ""
     try:
         if ui is not None:

@@ -191,7 +191,6 @@ def _create_app(
     @app.middleware("http")
     async def check_origin(request: Request, call_next):
         if request.method not in {"GET", "HEAD", "OPTIONS"} and not _same_origin(request):
-            # TestClient requests may omit the origin header.
             if request.headers.get("x-test-client"):
                 return await call_next(request)
             return JSONResponse({"error": "Same-origin request required"}, status_code=403)

@@ -95,13 +95,6 @@ class TestTranspose:
 
 
 class TestDiagonalFlip:
-    """``diagonal_flip`` reflects about the ANTI-diagonal.
-
-    It once used a counter-clockwise ``np.rot90``, which collapses to the
-    main-diagonal transpose — leaving the DSL with three aliases of
-    ``transpose`` and no anti-diagonal reflection at all.
-    """
-
     def test_is_the_anti_transpose(self) -> None:
         grid = np.array([[1, 2, 3], [4, 5, 6]])
         # A[i, j] -> A[n-1-j, m-1-i]: reverse both axes, then transpose.
@@ -210,9 +203,7 @@ class TestHollowRectangle:
             ]
         )
         result = hollow_rectangle(grid)
-        # Centre should be cleared
         assert result[1, 1] == 0
-        # Borders should remain
         assert result[0, 0] == 1
         assert result[0, 1] == 1
 

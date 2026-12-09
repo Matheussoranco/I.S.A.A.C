@@ -24,11 +24,6 @@ def schedule_from_nl(text: str) -> str:
     Convert a short colloquial schedule into a cron expression.
     Returns the input unchanged when it already looks like a 5-field cron expression
     or cannot be parsed.
-
-    Examples:
-    - "every 30m" -> "*/30 * * * *"
-    - "every monday 9am" -> "0 9 * * 1"
-    - "daily" -> "0 0 * * *"
     """
     t = text.strip().lower()
     if not t:
@@ -44,22 +39,18 @@ def schedule_from_nl(text: str) -> str:
         # Standard cron has no seconds field; the engine handles this marker.
         return f"* * * * * */{m.group(1)}"
 
-    # 'every X minutes'
     m = re.fullmatch(r"every\s+(\d+)\s*(m|min|mins|minutes)", t)
     if m:
         return f"*/{m.group(1)} * * * *"
 
-    # 'every X hours'
     m = re.fullmatch(r"every\s+(\d+)\s*(h|hr|hrs|hours)", t)
     if m:
         return f"0 */{m.group(1)} * * *"
 
-    # 'every X days'
     m = re.fullmatch(r"every\s+(\d+)\s*(d|day|days)", t)
     if m:
         return f"0 0 */{m.group(1)} * *"
 
-    # 'every [weekday] [at] [time]'
     m = re.fullmatch(
         r"every\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday)"
         r"(?:\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?)?",
@@ -79,7 +70,6 @@ def schedule_from_nl(text: str) -> str:
 
         return f"{mm} {hh} * * {_WEEKDAY_CRON[day]}"
 
-    # Common presets
     presets = {
         "hourly": "0 * * * *",
         "daily": "0 0 * * *",

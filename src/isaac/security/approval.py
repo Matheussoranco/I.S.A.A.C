@@ -52,11 +52,7 @@ def _canonical(args: Any) -> str:
 
 
 def format_approval_request(tool: str, args: dict[str, Any], risk: int) -> str:
-    """Text for a human approval prompt: the tool and every argument, in full.
-
-    Every approval channel (CLI, computer-use prompt, web UI) uses this so nothing is
-    summarised or truncated between what is shown and what runs.
-    """
+    """Text for a human approval prompt: the tool and every argument, in full."""
     rendered = json.dumps(args, indent=2, sort_keys=True, ensure_ascii=False, default=repr)
     return f"Tool: {tool} · risk {risk}/5\nArguments (exactly what will run):\n{rendered}"
 

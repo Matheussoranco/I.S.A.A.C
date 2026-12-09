@@ -9,14 +9,12 @@ from fastapi.testclient import TestClient
 
 from isaac.interfaces.desktop_api import router
 
-# Setup a dummy app for testing the router
 app = FastAPI()
 app.include_router(router)
 client = TestClient(app)
 
 
 def test_config_get_post():
-    """Test retrieving and updating profile configuration."""
     with (
         patch("isaac.interfaces.dashboard.config_editor.get_config_content") as mock_get,
         patch("isaac.interfaces.dashboard.config_editor.update_config") as mock_set,
@@ -62,7 +60,6 @@ def test_dashboard_config_does_not_return_legacy_yaml_credentials(monkeypatch, t
 
 
 def test_memory_search_endpoint():
-    """Test the unified memory search endpoint."""
     with patch("isaac.interfaces.dashboard.memory_browser.search_memory") as mock_search:
         mock_search.return_value = {
             "episodic": "Recent experience...",
@@ -78,7 +75,6 @@ def test_memory_search_endpoint():
 
 
 def test_api_keys_management():
-    """Test API key listing and setting."""
     with (
         patch("isaac.interfaces.dashboard.api_keys.list_keys") as mock_list,
         patch("isaac.interfaces.dashboard.api_keys.set_key") as mock_set,

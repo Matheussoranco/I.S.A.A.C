@@ -59,21 +59,17 @@ def compute_object_signature(obj: GridObject) -> ObjectSignature:
     r1, c1, r2, c2 = obj.bbox
     h, w = r2 - r1 + 1, c2 - c1 + 1
 
-    # Normalised binary mask
     cells_set = set(obj.cells)
     mask = tuple(
         tuple(1 if (r1 + dr, c1 + dc) in cells_set else 0 for dc in range(w)) for dr in range(h)
     )
 
-    # Rectangle test: all cells in bbox present
     is_rect = obj.size == h * w
 
-    # Line test
     is_hline = h == 1 and w > 1
     is_vline = w == 1 and h > 1
     is_diag = False
     if not is_hline and not is_vline and h == w:
-        # Check main or anti diagonal
         is_diag = all((r1 + i, c1 + i) in cells_set for i in range(h)) or all(
             (r1 + i, c2 - i) in cells_set for i in range(h)
         )
@@ -204,15 +200,10 @@ def relative_position(obj_a: GridObject, obj_b: GridObject) -> str:
 
 
 def detect_enclosed_regions(grid: Grid, background: int = 0) -> list[list[tuple[int, int]]]:
-    """Detect background-coloured cells that are fully enclosed by non-background cells.
-
-    Uses flood-fill from the border to identify reachable background, then
-    returns the unreachable interior regions.
-    """
+    """Detect background-coloured cells that are fully enclosed by non-background cells."""
     h, w = grid.shape
     reachable = np.zeros((h, w), dtype=bool)
 
-    # Flood fill from all border background cells
     stack: list[tuple[int, int]] = []
     for r in range(h):
         for c in [0, w - 1]:
@@ -238,7 +229,6 @@ def detect_enclosed_regions(grid: Grid, background: int = 0) -> list[list[tuple[
     if not enclosed_mask.any():
         return []
 
-    # Flood fill to find separate enclosed regions
     visited = np.zeros((h, w), dtype=bool)
     regions: list[list[tuple[int, int]]] = []
     for r in range(h):
@@ -294,7 +284,6 @@ def infer_colour_correspondence(in_grid: Grid, out_grid: Grid) -> dict[int, int]
         return None
     mapping: dict[int, int] = {}
     for in_c, out_c in zip(sorted(in_colours.tolist()), sorted(out_colours.tolist()), strict=False):
-        # Verify the mapping is consistent
         mask = in_grid == in_c
         if not np.all(out_grid[mask] == out_c):
             return None
@@ -369,7 +358,6 @@ def find_line_segments(grid: Grid, background: int = 0) -> list[dict[str, Any]]:
     lines: list[dict[str, Any]] = []
     h, w = grid.shape
 
-    # Horizontal lines
     for r in range(h):
         c = 0
         while c < w:
@@ -393,7 +381,6 @@ def find_line_segments(grid: Grid, background: int = 0) -> list[dict[str, Any]]:
             else:
                 c += 1
 
-    # Vertical lines
     for col in range(w):
         r = 0
         while r < h:
@@ -481,11 +468,9 @@ def full_prior_analysis(grid: Grid) -> PriorAnalysis:
     objects = extract_objects(grid, bg)
     sigs = [compute_object_signature(o) for o in objects]
 
-    # Shape groups
     shape_groups_objs = group_objects_by_shape(objects)
     shape_groups = [[objects.index(o) for o in g] for g in shape_groups_objs]
 
-    # Largest / smallest
     largest = find_largest_object(objects)
     smallest = find_smallest_object(objects)
 

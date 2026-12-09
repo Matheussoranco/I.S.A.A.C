@@ -13,8 +13,6 @@ from isaac.interfaces.telegram_gateway import TelegramGateway, start_bot
 
 
 class FakeGateway(Gateway):
-    """Concrete fake gateway for exercising base-class behaviour."""
-
     def __init__(self, agent_runner=None) -> None:
         super().__init__(agent_runner)
         self.sent: list[tuple[str, str]] = []
@@ -87,9 +85,6 @@ def test_running_flag_tracks_lifecycle() -> None:
     assert gw.running is False
 
 
-# ── Discord adapter ──────────────────────────────────────────────
-
-
 def test_discord_construct_fails_cleanly_without_token(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("DISCORD_BOT_TOKEN", raising=False)
     from isaac.interfaces.discord_gateway import DiscordGateway
@@ -111,7 +106,6 @@ def test_discord_module_imports_without_discord_py() -> None:
 
         importlib.reload(dg)
         assert issubclass(dg.DiscordGateway, Gateway)
-        # Registered in the shared registry.
         assert Gateway.GATEWAY_REGISTRY["discord"] is dg.DiscordGateway
     finally:
         if saved is not None:
@@ -120,10 +114,8 @@ def test_discord_module_imports_without_discord_py() -> None:
 
 
 def test_discord_lazy_import_error_message(monkeypatch: pytest.MonkeyPatch) -> None:
-    """start() raises a helpful error when discord.py is missing."""
     monkeypatch.setenv("DISCORD_BOT_TOKEN", "fake-token")
 
-    # Simulate discord.py absence.
     monkeypatch.setitem(sys.modules, "discord", None)
 
     from isaac.interfaces.discord_gateway import DiscordGateway
@@ -170,17 +162,10 @@ def test_discord_should_respond(monkeypatch: pytest.MonkeyPatch) -> None:
 
     # Ignore bots
     assert check(author_bot=True, dm=True) is False
-    # DMs
     assert check(dm=True) is True
-    # Mention in guild channel
     assert check(mentioned=True) is True
-    # Allowlisted channel
     assert check(channel_id=42) is True
-    # Regular channel without mention
     assert check(channel_id=5) is False
-
-
-# ── Dispatcher ───────────────────────────────────────────────────
 
 
 def test_dispatcher_load_enabled_gateways_default(monkeypatch: pytest.MonkeyPatch) -> None:

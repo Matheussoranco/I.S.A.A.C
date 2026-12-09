@@ -20,14 +20,12 @@ from langchain_core.messages import (
 
 logger = logging.getLogger(__name__)
 
-# Default thresholds
 DEFAULT_MAX_MESSAGES = 40
 DEFAULT_KEEP_RECENT = 10
 DEFAULT_SUMMARY_PREFIX = "[Context Summary] "
 
 
 def _estimate_tokens(messages: Sequence[BaseMessage]) -> int:
-    """Rough token estimate — ~4 chars per token heuristic."""
     total_chars = sum(
         len(m.content) if isinstance(m.content, str) else len(str(m.content)) for m in messages
     )
@@ -35,11 +33,9 @@ def _estimate_tokens(messages: Sequence[BaseMessage]) -> int:
 
 
 def _extract_text(message: BaseMessage) -> str:
-    """Get plain text from a message, handling multimodal content."""
     content = message.content
     if isinstance(content, str):
         return content
-    # Multimodal list format
     parts: list[str] = []
     if isinstance(content, list):
         for block in content:
@@ -63,7 +59,6 @@ def summarise_messages(
 
 
 def _summarise_extractive(messages: Sequence[BaseMessage]) -> str:
-    """Extractive fallback — concatenates condensed excerpts."""
     lines: list[str] = []
     for msg in messages:
         role = type(msg).__name__.replace("Message", "")
@@ -74,7 +69,6 @@ def _summarise_extractive(messages: Sequence[BaseMessage]) -> str:
 
 
 def _summarise_with_llm(messages: Sequence[BaseMessage], llm: Any) -> str:
-    """Use the LLM to produce an abstractive summary."""
     conversation = _summarise_extractive(messages)
     prompt = [
         SystemMessage(
@@ -108,28 +102,10 @@ def compress_messages(
     2. Otherwise, split into ``old_messages`` and ``recent_messages``.
     3. Summarise the old messages into a single ``SystemMessage``.
     4. Return ``[summary] + recent_messages``.
-
-    Parameters
-    ----------
-    messages:
-        Full message history.
-    max_messages:
-        Threshold above which compression is triggered.
-    keep_recent:
-        Number of most-recent messages to preserve verbatim.
-    llm:
-        Optional LLM for abstractive summarisation.  If ``None``, uses
-        extractive fallback.
-
-    Returns
-    -------
-    list[BaseMessage]
-        Compressed message list.
     """
     if len(messages) <= max_messages:
         return list(messages)
 
-    # Preserve system messages at the start
     system_prefix: list[BaseMessage] = []
     non_system: list[BaseMessage] = []
     for msg in messages:

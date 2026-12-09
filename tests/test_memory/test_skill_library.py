@@ -10,7 +10,6 @@ from isaac.memory.skill_verification import SkillVerifier
 
 
 def _commit_trusted_fixture(lib: SkillLibrary, candidate: SkillCandidate) -> None:
-    """Verify deterministic test fixtures with the explicit host-only fallback."""
     lib.commit(candidate, verifier=SkillVerifier(require_sandbox=False))
 
 
@@ -83,7 +82,6 @@ class TestSkillLibrary:
             ),
         )
 
-        # Re-open from same directory
         lib2 = SkillLibrary(tmp_path)
         assert lib2.size == 1
         assert "my_skill" in lib2.list_names()

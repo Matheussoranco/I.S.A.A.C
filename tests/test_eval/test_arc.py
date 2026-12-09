@@ -15,7 +15,6 @@ from isaac.eval.suite import load_suite, suite_hash
 GOLDEN = Path(__file__).resolve().parents[2] / "evals" / "golden_v1.jsonl"
 
 FLIP_H_TASK = {
-    # flip_horizontal solves it: every row reversed.
     "train": [
         {"input": [[1, 2], [3, 4]], "output": [[2, 1], [4, 3]]},
         {"input": [[5, 0], [0, 5]], "output": [[0, 5], [5, 0]]},
@@ -29,9 +28,6 @@ def _write_split(tmp_path: Path) -> Path:
     split.mkdir()
     (split / "fliph001.json").write_text(json.dumps(FLIP_H_TASK), encoding="utf-8")
     return split
-
-
-# ── scoring ──────────────────────────────────────────────────────────────────
 
 
 def test_score_exact_match_passes() -> None:
@@ -68,9 +64,6 @@ def test_arc_checker_spec(tmp_path) -> None:
     assert out.passed is False
 
 
-# ── task loading ─────────────────────────────────────────────────────────────
-
-
 def test_load_arc_tasks(tmp_path) -> None:
     split = _write_split(tmp_path)
     tasks = load_arc_tasks(split, time_budget_s=5.0)
@@ -93,9 +86,6 @@ def test_load_skips_taskfile_without_test_pairs(tmp_path) -> None:
     (split / "broken.json").write_text(json.dumps({"train": [], "test": []}), encoding="utf-8")
     tasks = load_arc_tasks(split)
     assert [t.id for t in tasks] == ["fliph001"]
-
-
-# ── end-to-end: symbolic runner through run_suite ────────────────────────────
 
 
 def test_symbolic_runner_solves_flip_task(tmp_path) -> None:

@@ -71,10 +71,8 @@ class DiscordGateway(Gateway):
             await channel.send(chunk)
 
     def _should_respond(self, message: Any) -> bool:
-        """True when the gateway should reply to this message."""
         if message.author.bot:
             return False
-        # DMs — message.guild is None
         if message.guild is None:
             return True
         if (
@@ -107,7 +105,6 @@ class DiscordGateway(Gateway):
             if not self._should_respond(message):
                 return
             text = message.content or ""
-            # Strip the bot mention from guild messages.
             if client.user is not None:
                 for mention in (f"<@{client.user.id}>", f"<@!{client.user.id}>"):
                     text = text.replace(mention, "").strip()

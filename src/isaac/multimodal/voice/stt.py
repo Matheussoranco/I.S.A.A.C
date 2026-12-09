@@ -97,7 +97,6 @@ class STTManager:
                 self.providers.append(OpenAISTTProvider(api_key))
 
     def _load(self) -> None:
-        """Compatibility hook; providers are prepared during construction."""
         return None
 
     def transcribe(self, audio_path: str | Path) -> str:
@@ -123,7 +122,6 @@ class STTManager:
         )
 
 
-# Aliases to satisfy existing __init__.py imports
 SpeechToText = STTManager
 
 

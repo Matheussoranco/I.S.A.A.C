@@ -9,7 +9,6 @@ from isaac.multimodal.vision.vlm import VisionManager
 
 @pytest.mark.asyncio
 async def test_vision_manager_fallback():
-    """Test that VisionManager falls back to cloud when local fails."""
     manager = VisionManager()
     manager._cloud_key = "test-key"
     image_path = Path("tests/test_multimodal/sample.jpg")
@@ -44,7 +43,6 @@ async def test_vision_manager_does_not_send_without_cloud_key():
 
 @pytest.mark.asyncio
 async def test_clipboard_capture_and_analyze():
-    """Test the clipboard capture and analysis flow."""
     prompt = "Analyze this screenshot"
 
     with (
@@ -53,7 +51,6 @@ async def test_clipboard_capture_and_analyze():
             "isaac.multimodal.vision.vlm.VisionManager.analyze", new_callable=AsyncMock
         ) as mock_analyze,
     ):
-        # Mock mss behavior
         mock_sct = mock_mss.return_value.__enter__.return_value
         mock_sct.monitors = [None, {"width": 1920, "height": 1080}]
         mock_sct.shot.return_value = (

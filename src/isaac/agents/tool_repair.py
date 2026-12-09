@@ -51,7 +51,6 @@ _TAG_RE = re.compile(
     r"<\s*(tool_call|function_call|tool)\s*>(?P<body>.*?)<\s*/\s*\1\s*>",
     re.DOTALL | re.IGNORECASE,
 )
-# Fenced block, optionally tagged ```json / ```tool_code / ```python.
 _FENCE_RE = re.compile(
     r"```(?:json|tool_code|tool_call|python|py)?\s*\n(?P<body>.*?)```",
     re.DOTALL | re.IGNORECASE,
@@ -88,12 +87,7 @@ class RepairOutcome:
 
 
 def repair_json(raw: str) -> Any | None:
-    """Parse JSON that a small model *nearly* got right.
-
-    Handles, in order of escalation: clean JSON; Python literals (single
-    quotes, ``True``/``None``); trailing commas; unquoted keys; and smart
-    quotes.  Returns ``None`` if the text cannot be coerced into a value.
-    """
+    """Parse JSON that a small model *nearly* got right."""
     text = (raw or "").strip()
     if not text:
         return None
@@ -103,7 +97,6 @@ def repair_json(raw: str) -> Any | None:
     except Exception:
         pass
 
-    # Python dict syntax: single quotes, True/False/None.
     try:
         value = ast.literal_eval(text)
     except Exception:
@@ -113,7 +106,6 @@ def repair_json(raw: str) -> Any | None:
             return value
 
     patched = text
-    # Smart quotes → straight quotes.
     patched = patched.translate(_SMART_QUOTES)
     patched = _repair_loose_json(patched)
     try:
@@ -123,7 +115,6 @@ def repair_json(raw: str) -> Any | None:
 
 
 def _repair_loose_json(text: str) -> str:
-    """Drop trailing commas and quote bare keys outside string literals."""
     out: list[str] = []
     index = 0
     in_string = False
@@ -226,12 +217,10 @@ def _first_key(obj: dict[str, Any], keys: tuple[str, ...]) -> Any | None:
 
 
 def _normalise(obj: Any, known: set[str] | None) -> dict[str, Any] | None:
-    """Turn one candidate object into a ``{"name", "args", "id"}`` call."""
     if not isinstance(obj, dict):
         return None
 
     name = _first_key(obj, _NAME_KEYS)
-    # ``{"function": {"name": ..., "arguments": ...}}`` — OpenAI wire shape.
     if isinstance(name, dict):
         inner = name
         name = _first_key(inner, _NAME_KEYS)
@@ -271,10 +260,6 @@ def _normalise(obj: Any, known: set[str] | None) -> dict[str, Any] | None:
 
 def _from_pycall(text: str, known: set[str]) -> list[dict[str, Any]]:
     """Parse ``tool(arg="x", n=3)`` expressions naming a known tool.
-
-    Positional arguments are rejected: without the tool's signature there is no
-    way to map them onto parameter names, and inventing names is worse than
-    letting Reflexion ask again.
 
     A *zero-argument* call is accepted only when it is the whole message.
     Several real tools (``system_info``, ``file_list``) legitimately take no
@@ -316,24 +301,7 @@ def salvage_tool_calls(
     text: str,
     known_tools: set[str] | list[str] | None = None,
 ) -> list[dict[str, Any]]:
-    """Recover tool calls embedded in free-form model output.
-
-    Parameters
-    ----------
-    text:
-        The assistant turn's text content.
-    known_tools:
-        Names currently bound to the loop.  Strongly recommended: it is what
-        separates a real call from prose that merely *mentions* JSON, and it
-        gates the riskier dialects (bare Python calls, name-as-key objects)
-        that would otherwise fire on ordinary text.
-
-    Returns
-    -------
-    list of dict
-        Normalised ``{"name", "args", "id"}`` calls, in the order found.
-        Empty when nothing looked like a call.
-    """
+    """Recover tool calls embedded in free-form model output."""
     if not text or not text.strip():
         return []
     known = {str(t) for t in known_tools} if known_tools else None
@@ -420,12 +388,7 @@ def reflexion_prompt(
     known_tools: set[str] | list[str] | None = None,
     error: str = "",
 ) -> str:
-    """Build the corrective turn shown to a model that emitted a bad call.
-
-    Names the specific defect, restates the required shape, and lists the legal
-    tool names.  Small models correct far more reliably from a concrete
-    contract than from a generic "try again".
-    """
+    """Build the corrective turn shown to a model that emitted a bad call."""
     names = sorted({str(t) for t in known_tools}) if known_tools else []
     tool_line = f"Available tools: {', '.join(names)}.\n" if names else ""
     detail = f"Parser error: {error}\n" if error else ""

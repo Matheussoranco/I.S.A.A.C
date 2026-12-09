@@ -224,11 +224,6 @@ class RepeatedSuiteReport:
         }
 
 
-# ---------------------------------------------------------------------------
-# Freezing, hashing, and loading
-# ---------------------------------------------------------------------------
-
-
 def sha256_file(path: Path) -> str:
     """Compute a normalized-LF SHA-256 hex digest so hashes match across Windows & Linux."""
     raw = path.read_bytes().replace(b"\r\n", b"\n")
@@ -329,11 +324,6 @@ def load_personal_suite(
     return selected, corpus, manifest
 
 
-# ---------------------------------------------------------------------------
-# Hardware & git metadata helpers
-# ---------------------------------------------------------------------------
-
-
 def collect_hardware_info() -> dict[str, Any]:
     """Collect lightweight hardware/OS metadata (Constraint #2) without external calls."""
     info: dict[str, Any] = {
@@ -378,13 +368,10 @@ def _git_rev() -> str:
         return ""
 
 
-# ---------------------------------------------------------------------------
 # Default ISAAC runner adapter & multi-repetition execution
-# ---------------------------------------------------------------------------
 
 
 def _extract_token_usage(messages: list[Any]) -> tuple[int, int]:
-    """Sum ``(prompt_tokens, completion_tokens)`` across assistant messages."""
     prompt_tokens = 0
     completion_tokens = 0
     for msg in messages:

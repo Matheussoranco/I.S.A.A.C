@@ -69,9 +69,6 @@ from isaac.nodes.synthesis import synthesis_node
 
 logger = logging.getLogger(__name__)
 
-# ---------------------------------------------------------------------------
-# Node name constants
-# ---------------------------------------------------------------------------
 
 _GUARD = "guard"
 _PERCEPTION = "perception"
@@ -90,24 +87,14 @@ _META_LEARNER = "meta_learner"
 _CLARIFICATION = "clarification"
 
 
-# ---------------------------------------------------------------------------
-# Graph builder
-# ---------------------------------------------------------------------------
-
-
 def build_graph() -> Any:
-    """Construct and compile the I.S.A.A.C. cognitive graph.
-
-    Returns a compiled ``StateGraph`` ready for ``.invoke()`` or
-    ``.stream()``.  See the module docstring for the full topology.
-    """
+    """Construct and compile the I.S.A.A.C. cognitive graph."""
     graph = StateGraph(IsaacState)
 
     # Wrap each node with the telemetry decorator so per-node duration /
     # success metrics flow into the self-improvement engine.
     from isaac.core.telemetry import track_node
 
-    # Register nodes (telemetry-wrapped)
     graph.add_node(_GUARD, track_node(_GUARD)(guard_node))
     graph.add_node(_MULTIMODAL_INPUT, track_node(_MULTIMODAL_INPUT)(multimodal_input_node))
     graph.add_node(_PERCEPTION, track_node(_PERCEPTION)(perception_node))
@@ -124,7 +111,6 @@ def build_graph() -> Any:
     graph.add_node(_CONNECTOR_EXEC, track_node(_CONNECTOR_EXEC)(connector_execution_node))
     graph.add_node(_DIRECT_RESPONSE, track_node(_DIRECT_RESPONSE)(direct_response_node))
 
-    # Entry: Guard → {MultimodalInput | Perception | END}
     graph.set_entry_point(_GUARD)
     graph.add_conditional_edges(
         _GUARD,
@@ -160,7 +146,6 @@ def build_graph() -> Any:
         },
     )
 
-    # DirectResponse → MetaLearner → END
     graph.add_edge(_DIRECT_RESPONSE, _META_LEARNER)
 
     # Full pipeline continues: sequential work first gathers connector context;
@@ -188,11 +173,9 @@ def build_graph() -> Any:
         },
     )
 
-    # Both execution paths converge on Reflection
     graph.add_edge(_COMPUTER_USE, _REFLECTION)
     graph.add_edge(_SANDBOX, _REFLECTION)
 
-    # Reflection → SkillAbstraction | Planner | END
     graph.add_conditional_edges(
         _REFLECTION,
         after_reflection,
@@ -206,7 +189,6 @@ def build_graph() -> Any:
     # SkillAbstraction → MetaLearner (always — record outcome then route)
     graph.add_edge(_SKILL_ABSTRACTION, _META_LEARNER)
 
-    # MetaLearner → Planner | END
     graph.add_conditional_edges(
         _META_LEARNER,
         after_meta_learner,
@@ -217,11 +199,6 @@ def build_graph() -> Any:
     )
 
     return graph.compile()
-
-
-# ---------------------------------------------------------------------------
-# Interactive runner
-# ---------------------------------------------------------------------------
 
 
 def _prepare_turn_messages(previous: list[BaseMessage], user_input: str) -> list[BaseMessage]:
@@ -235,7 +212,6 @@ def _retain_turn_messages(
 
 
 def _approve_ui_action(name: str, args: dict[str, Any], risk: int) -> bool:
-    """The CLI's explicit approval channel for computer use (T06: full, exact arguments)."""
     from isaac.security.approval import format_approval_request
 
     print("\nApproval required for a computer action:")
@@ -247,16 +223,7 @@ def _approve_ui_action(name: str, args: dict[str, Any], risk: int) -> bool:
 
 
 def build_and_run() -> int:
-    """Entry-point for ``python -m isaac``.
-
-    Launches an interactive REPL that feeds user input into the cognitive
-    graph and streams partial state updates.
-
-    Returns
-    -------
-    int
-        Exit code (0 = normal exit).
-    """
+    """Entry-point for ``python -m isaac``."""
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s  %(name)-30s  %(levelname)-7s  %(message)s",
@@ -279,7 +246,6 @@ def build_and_run() -> int:
             line_buffering=True,
         )
 
-    # Register tools and start background services
     try:
         from isaac.tools import register_all_tools
 
@@ -297,7 +263,6 @@ def build_and_run() -> int:
     except Exception:
         pass
 
-    # Audit system startup
     try:
         from isaac.security.audit import audit
 
@@ -340,14 +305,12 @@ def build_and_run() -> int:
             state["messages"] = _prepare_turn_messages(state.get("messages", []), user_input)
             submitted_messages = list(state["messages"])
 
-            # Run the graph with streaming progress
             try:
                 result: dict[str, Any] = {}
                 seen_phases: set[str] = set()
                 is_direct = False
 
                 for event in compiled.stream(dict(state)):
-                    # event is {node_name: state_update}
                     for _node_name, node_output in event.items():
                         if isinstance(node_output, dict):
                             result.update(node_output)
@@ -356,7 +319,6 @@ def build_and_run() -> int:
                             if phase == "direct_response":
                                 is_direct = True
 
-                            # Show progress for non-direct paths
                             if not is_direct and phase and phase not in seen_phases:
                                 seen_phases.add(phase)
                                 _phase_label = phase.replace("_", " ").title()
@@ -367,13 +329,11 @@ def build_and_run() -> int:
                     sys.stdout.write("\r" + " " * 60 + "\r")
                     sys.stdout.flush()
 
-                # Merge result back into state
                 state = cast(IsaacState, {**state, **result})
                 state["messages"] = _retain_turn_messages(
                     submitted_messages, result.get("messages", [])
                 )
 
-                # Print final response
                 msgs = result.get("messages", [])
                 # DirectResponse already streams to stdout — skip reprinting
                 if not is_direct:
@@ -381,7 +341,6 @@ def build_and_run() -> int:
                         if isinstance(msg, AIMessage):
                             print(f"\n\033[1;36m[I.S.A.A.C.]\033[0m {msg.content}\n")
 
-                # Print execution summary
                 logs = result.get("execution_logs", [])
                 if logs:
                     latest = logs[-1]
@@ -391,7 +350,6 @@ def build_and_run() -> int:
                     if latest.stderr.strip():
                         print(f"  - stderr: {latest.stderr.strip()[:300]}")
 
-                # Print UI-mode summary
                 ui_results = result.get("ui_results", [])
                 if ui_results:
                     print(f"  - ui_actions_executed: {len(ui_results)}")
@@ -414,10 +372,8 @@ def build_and_run() -> int:
     finally:
         # Tear down the UI container if one was started
         shutdown_ui_executor()
-        # Stop background scheduler
         with contextlib.suppress(Exception):
             stop_scheduler()
-        # Audit system shutdown
         try:
             from isaac.security.audit import audit
 

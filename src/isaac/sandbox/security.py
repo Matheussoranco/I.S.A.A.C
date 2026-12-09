@@ -23,20 +23,8 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 
-# ---------------------------------------------------------------------------
-# Seccomp profile
-# ---------------------------------------------------------------------------
-
-
 def _default_seccomp_profile() -> dict[str, Any]:
-    """Return a restrictive seccomp profile for code-execution containers.
-
-    Default action is SCMP_ACT_ERRNO (deny), with an explicit allowlist
-    of safe syscalls required for Python, pip, and basic I/O.
-    """
-    # Allowlisted syscalls — minimal set for CPython + NumPy
     allowed_syscalls = [
-        # Process
         "exit",
         "exit_group",
         "getpid",
@@ -50,7 +38,6 @@ def _default_seccomp_profile() -> dict[str, Any]:
         "waitid",
         "execve",
         "execveat",
-        # Memory
         "mmap",
         "munmap",
         "mprotect",
@@ -59,7 +46,6 @@ def _default_seccomp_profile() -> dict[str, Any]:
         "madvise",
         "mlock",
         "munlock",
-        # File I/O
         "open",
         "openat",
         "close",
@@ -105,7 +91,6 @@ def _default_seccomp_profile() -> dict[str, Any]:
         "fallocate",
         "copy_file_range",
         "sendfile",
-        # Pipe / socket (for subprocess stdout/stderr)
         "pipe",
         "pipe2",
         "socketpair",
@@ -126,20 +111,17 @@ def _default_seccomp_profile() -> dict[str, Any]:
         "shutdown",
         "select",
         "pselect6",
-        # Signals
         "rt_sigaction",
         "rt_sigprocmask",
         "rt_sigreturn",
         "sigaltstack",
         "kill",
         "tgkill",
-        # Time
         "clock_gettime",
         "clock_getres",
         "clock_nanosleep",
         "nanosleep",
         "gettimeofday",
-        # Epoll / poll
         "epoll_create",
         "epoll_create1",
         "epoll_ctl",
@@ -150,7 +132,6 @@ def _default_seccomp_profile() -> dict[str, Any]:
         "ppoll",
         "eventfd",
         "eventfd2",
-        # Misc
         "getrandom",
         "arch_prctl",
         "prctl",
@@ -206,10 +187,7 @@ def _default_seccomp_profile() -> dict[str, Any]:
 
 
 def write_seccomp_profile(target_dir: Path | None = None) -> Path:
-    """Write the seccomp JSON profile to disk and return the path.
-
-    The Docker ``--security-opt=seccomp=<path>`` flag needs a file path.
-    """
+    """Write the seccomp JSON profile to disk and return the path."""
     if target_dir is None:
         from isaac.config.settings import get_settings
 
@@ -231,28 +209,22 @@ class SecurityPolicy:
     Includes optional seccomp profile for syscall filtering.
     """
 
-    # Network
     network_mode: str = "none"
 
-    # Resource limits
     memory_limit: str = "256m"
     cpu_limit: float = 1.0
     pids_limit: int = 64
 
-    # Privilege
     user: str = "65534:65534"  # nobody
     cap_drop: list[str] = field(default_factory=lambda: ["ALL"])
     security_opts: list[str] = field(default_factory=lambda: ["no-new-privileges"])
     read_only_rootfs: bool = True
 
-    # Seccomp
     seccomp_profile_path: str = ""
     """Path to a seccomp JSON profile.  Empty string means Docker default."""
 
-    # Tmpfs for writable scratch space
     tmpfs: dict[str, str] = field(default_factory=lambda: {"/tmp": "rw,noexec,nosuid,size=64m"})
 
-    # Execution timeout (seconds) — enforced at application level
     timeout_seconds: int = 30
 
     def to_container_kwargs(self) -> dict:
@@ -293,15 +265,11 @@ class SecurityPolicy:
 
 
 def default_policy() -> SecurityPolicy:
-    """Build a ``SecurityPolicy`` from the current application settings.
-
-    Automatically generates and references the seccomp profile.
-    """
+    """Build a ``SecurityPolicy`` from the current application settings."""
     from isaac.config.settings import settings
 
     cfg = settings.sandbox
 
-    # Write seccomp profile and reference it
     seccomp_path = ""
     try:
         path = write_seccomp_profile()

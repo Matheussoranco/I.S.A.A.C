@@ -17,11 +17,7 @@ logger = logging.getLogger(__name__)
 
 
 def planner_node(state: IsaacState) -> dict[str, Any]:
-    """LangGraph node: Planner.
-
-    Generates or refines a multi-step plan.  Increments ``iteration`` on
-    every invocation to prevent infinite loops.
-    """
+    """LangGraph node: Planner."""
     from isaac.config.settings import settings
     from isaac.llm.provider import get_llm
     from isaac.memory.episodic import get_episodic_memory
@@ -54,7 +50,6 @@ def planner_node(state: IsaacState) -> dict[str, Any]:
     session_id: str = state.get("session_id", "")
     episodic_context = episodic.summarise_recent(5, session_id=session_id)
 
-    # Call LLM
     prompt = planner_prompt(
         world_model,
         hypothesis,
@@ -66,7 +61,6 @@ def planner_node(state: IsaacState) -> dict[str, Any]:
     response = llm.invoke(prompt)
     content = response.content if isinstance(response.content, str) else str(response.content)
 
-    # Parse steps
     steps: list[PlanStep] = []
     try:
         cleaned = content.strip()

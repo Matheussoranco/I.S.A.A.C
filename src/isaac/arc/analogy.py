@@ -116,7 +116,6 @@ def _match_objects(
     in_objs: list[GridObject],
     out_objs: list[GridObject],
 ) -> list[tuple[GridObject | None, GridObject | None]]:
-    """Greedy object matching: prefer same colour + same shape."""
     in_sigs = [compute_object_signature(o) for o in in_objs]
     out_sigs = [compute_object_signature(o) for o in out_objs]
 
@@ -191,7 +190,6 @@ def extract_pair_delta(in_grid: Grid, out_grid: Grid) -> PairDelta:
         background_out=bg_out,
     )
 
-    # Try global colour map
     delta.colour_map = infer_colour_correspondence(in_grid, out_grid)
 
     # Object-level matching (only if same dimensions)
@@ -252,11 +250,9 @@ def extract_pair_delta(in_grid: Grid, out_grid: Grid) -> PairDelta:
 
 
 def _hyp_colour_map(deltas: list[PairDelta]) -> TransformHypothesis | None:
-    """Infer a global colour-mapping transformation."""
     maps = [d.colour_map for d in deltas if d.colour_map is not None]
     if len(maps) != len(deltas):
         return None
-    # Check consistency
     first = maps[0]
     if all(m == first for m in maps):
         return TransformHypothesis(
@@ -274,7 +270,6 @@ def _hyp_colour_map(deltas: list[PairDelta]) -> TransformHypothesis | None:
 
 
 def _hyp_rotation(deltas: list[PairDelta]) -> list[TransformHypothesis]:
-    """Check if a rotation explains all training pairs."""
     hyps: list[TransformHypothesis] = []
     for angle, _k in [(90, -1), (180, 2), (270, -3)]:
         consistent = True
@@ -297,19 +292,16 @@ def _hyp_rotation(deltas: list[PairDelta]) -> list[TransformHypothesis]:
 
 
 def _hyp_object_moves(deltas: list[PairDelta]) -> list[TransformHypothesis]:
-    """Detect consistent object movement patterns."""
     if not deltas:
         return []
 
     hyps: list[TransformHypothesis] = []
 
-    # All deltas have same number of moved objects?
     move_deltas = [[od for od in d.object_deltas if od.change_type == "moved"] for d in deltas]
 
     if not all(move_deltas):
         return hyps
 
-    # Consistent direction?
     directions = set()
     for moved in move_deltas:
         for od in moved:
@@ -327,7 +319,6 @@ def _hyp_object_moves(deltas: list[PairDelta]) -> list[TransformHypothesis]:
             )
         )
 
-    # Consistent position delta?
     all_deltas: list[tuple[int, int]] = []
     for moved in move_deltas:
         for od in moved:
@@ -349,9 +340,7 @@ def _hyp_object_moves(deltas: list[PairDelta]) -> list[TransformHypothesis]:
 
 
 def _hyp_gravity(deltas: list[PairDelta]) -> list[TransformHypothesis]:
-    """Check if gravity (falling) explains the transform."""
     hyps = []
-    # Gravity patterns: all objects "fall" to one side
     directions = ["down", "up", "left", "right"]
     for d in directions:
         hyps.append(
@@ -366,7 +355,6 @@ def _hyp_gravity(deltas: list[PairDelta]) -> list[TransformHypothesis]:
 
 
 def _hyp_symmetry_completion(deltas: list[PairDelta]) -> TransformHypothesis | None:
-    """Detect if output is always the symmetrically completed version of input."""
     # Output always larger or same size, and symmetric
     all_out_larger = all(
         d.output_shape[0] >= d.input_shape[0] and d.output_shape[1] >= d.input_shape[1]
@@ -383,8 +371,6 @@ def _hyp_symmetry_completion(deltas: list[PairDelta]) -> TransformHypothesis | N
 
 
 def _hyp_fill_enclosed(deltas: list[PairDelta]) -> TransformHypothesis | None:
-    """Detect fill-enclosed-region pattern."""
-    # Colour was added in output, same shape
     all_same_shape = all(not d.shape_changed for d in deltas)
     all_have_additions = all(d.n_added > 0 or d.n_recoloured > 0 for d in deltas)
     if all_same_shape and all_have_additions:
@@ -398,7 +384,6 @@ def _hyp_fill_enclosed(deltas: list[PairDelta]) -> TransformHypothesis | None:
 
 
 def _hyp_size_scaling(deltas: list[PairDelta]) -> TransformHypothesis | None:
-    """Detect uniform scale-up transformation."""
     if not deltas:
         return None
     ratios: list[float] = []
@@ -421,7 +406,6 @@ def _hyp_size_scaling(deltas: list[PairDelta]) -> TransformHypothesis | None:
 
 
 def _hyp_tiling(deltas: list[PairDelta]) -> TransformHypothesis | None:
-    """Detect tiling pattern (output is input tiled N×M times)."""
     if not deltas:
         return None
     tile_shapes: list[tuple[int, int]] = []
@@ -444,7 +428,6 @@ def _hyp_tiling(deltas: list[PairDelta]) -> TransformHypothesis | None:
 
 
 def _hyp_recolour(deltas: list[PairDelta]) -> list[TransformHypothesis]:
-    """Detect consistent single-colour substitutions."""
     hyps: list[TransformHypothesis] = []
     if not deltas:
         return hyps
@@ -505,24 +488,12 @@ class AnalogyResult:
 def run_analogy_engine(
     train_pairs: list[dict[str, Any]],
 ) -> AnalogyResult:
-    """Run the full analogy pipeline on a list of training pairs.
-
-    Parameters
-    ----------
-    train_pairs:
-        Each element: ``{"input": [[...]], "output": [[...]]}``
-
-    Returns
-    -------
-    AnalogyResult
-        Ranked hypotheses and structured observations.
-    """
+    """Run the full analogy pipeline on a list of training pairs."""
     result = AnalogyResult()
 
     if not train_pairs:
         return result
 
-    # Extract deltas for every pair
     for pair in train_pairs:
         in_grid = np.array(pair["input"], dtype=int)
         out_grid = np.array(pair.get("output", []), dtype=int)
@@ -535,14 +506,12 @@ def run_analogy_engine(
     if not deltas:
         return result
 
-    # --- Consistent observations ---
     all_same_shape = all(not d.shape_changed for d in deltas)
     if all_same_shape:
         result.consistent_observations.append("Output has same dimensions as input.")
     else:
         result.variable_observations.append("Output dimensions differ from input.")
 
-    # Object count patterns
     obj_in_counts = [d.n_objects_in for d in deltas]
     obj_out_counts = [d.n_objects_out for d in deltas]
     if len(set(obj_in_counts)) == 1 and len(set(obj_out_counts)) == 1:
@@ -557,23 +526,18 @@ def run_analogy_engine(
     if all(d.n_removed > 0 for d in deltas):
         result.consistent_observations.append("Objects disappear in output.")
 
-    # Background consistency
     bg_values = set(d.background_in for d in deltas) | set(d.background_out for d in deltas)
     if len(bg_values) == 1:
         result.consistent_observations.append(f"Background colour is always {bg_values.pop()}.")
 
-    # --- Hypothesis generation ---
     hypotheses: list[TransformHypothesis] = []
 
-    # Colour mapping
     h = _hyp_colour_map(deltas)
     if h:
         hypotheses.append(h)
 
-    # Recolouring
     hypotheses.extend(_hyp_recolour(deltas))
 
-    # Size transformations
     h = _hyp_size_scaling(deltas)
     if h:
         hypotheses.append(h)
@@ -582,10 +546,8 @@ def run_analogy_engine(
     if h:
         hypotheses.append(h)
 
-    # Movement
     hypotheses.extend(_hyp_object_moves(deltas))
 
-    # Structural
     h = _hyp_fill_enclosed(deltas)
     if h:
         hypotheses.append(h)
@@ -594,13 +556,10 @@ def run_analogy_engine(
     if h:
         hypotheses.append(h)
 
-    # Gravity (lower confidence — will be verified)
     hypotheses.extend(_hyp_gravity(deltas))
 
-    # Rotation (will be verified by solver)
     hypotheses.extend(_hyp_rotation(deltas))
 
-    # Sort by confidence descending
     hypotheses.sort(key=lambda h: h.confidence, reverse=True)
     result.hypotheses = hypotheses
 

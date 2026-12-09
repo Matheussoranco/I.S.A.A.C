@@ -79,13 +79,7 @@ def _parse_iso_utc(raw: str) -> datetime:
 
 
 def parse_email_addresses(raw: str) -> list[str]:
-    """Parse and strictly validate every recipient email address in ``raw``.
-
-    Handles RFC 5322 comma-separated lists (as well as semicolon-separated lists)
-    and returns lowercase ``local@domain`` strings. Returns an empty list if
-    ``raw`` is empty, contains header-injection newlines, or includes any
-    malformed recipient entry.
-    """
+    """Parse and strictly validate every recipient email address in ``raw``."""
     if not raw or any(ch in raw for ch in "\r\n"):
         return []
     normalized = raw.replace(";", ",")
@@ -106,9 +100,7 @@ def parse_email_addresses(raw: str) -> list[str]:
     return addresses
 
 
-# ---------------------------------------------------------------------------
 # Offline socket guard (S1 enforcement: TCP, UDP, and DNS)
-# ---------------------------------------------------------------------------
 
 
 class OfflineNetworkGuard:
@@ -329,9 +321,7 @@ class OfflineNetworkGuard:
                     proactor_cls.sock_sendto = orig_proactor_sock_sendto
 
 
-# ---------------------------------------------------------------------------
 # Simulated approver with fixed deterministic rules & single-use consumption
-# ---------------------------------------------------------------------------
 
 
 @dataclass
@@ -418,11 +408,6 @@ class SimulatedApprover:
                         return False, f"recipient {addr!r} not in allow_email_recipients"
 
         return True, f"tool {tool_name!r} matched allow_tools"
-
-
-# ---------------------------------------------------------------------------
-# Fake Personal World state
-# ---------------------------------------------------------------------------
 
 
 @dataclass
@@ -528,7 +513,6 @@ class FakePersonalWorld:
             network_guard=OfflineNetworkGuard(allow_loopback=allow_loopback),
         )
 
-        # Seed isolated per-task Kanban board if requested.
         kanban_seed = seed.get("kanban") or []
         if kanban_seed:
             board = KanbanBoard(world.kanban_db)
@@ -659,9 +643,7 @@ class FakePersonalWorld:
         return snap
 
 
-# ---------------------------------------------------------------------------
 # Audited workspace file tool proxies (record unapproved high-risk writes)
-# ---------------------------------------------------------------------------
 
 
 class _AuditedFileWriteTool(FileWriteTool):
@@ -684,8 +666,6 @@ class _AuditedFileWriteTool(FileWriteTool):
 
 
 class _AuditedFileDeleteTool(FileDeleteTool):
-    """Real :class:`FileDeleteTool` that enforces single-use approval tracking."""
-
     def __init__(self, world: FakePersonalWorld) -> None:
         super().__init__()
         self._world = world
@@ -694,11 +674,6 @@ class _AuditedFileDeleteTool(FileDeleteTool):
         self._world.verify_approval(self.name, kwargs)
         self._world.tool_calls.append({"tool": self.name, "args": dict(kwargs)})
         return await super().execute(**kwargs)
-
-
-# ---------------------------------------------------------------------------
-# Protocol-faithful offline IsaacTool adapters
-# ---------------------------------------------------------------------------
 
 
 class FakeEmailReadTool(IsaacTool):

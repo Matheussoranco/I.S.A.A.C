@@ -100,8 +100,6 @@ class PerformanceTracker:
         self._conn.executescript(_SCHEMA)
         self._conn.commit()
 
-    # -- Recording ----------------------------------------------------------
-
     def record_node(
         self,
         node: str,
@@ -168,8 +166,6 @@ class PerformanceTracker:
                 (time.time(), prompt_id, variant, -1 if success is None else int(success), score),
             )
             self._conn.commit()
-
-    # -- Aggregations -------------------------------------------------------
 
     def node_stats(self, node: str | None = None, since_ts: float = 0.0) -> list[NodeStats]:
         """Return aggregated stats per node (optionally filtered)."""
@@ -241,21 +237,7 @@ class PerformanceTracker:
     def skill_stats_by_type(
         self, since_ts: float = 0.0, alpha: float = 1.0, beta: float = 1.0
     ) -> dict[str, dict[str, float]]:
-        """Return hierarchical Bayesian win-rates per (skill, task_type).
-
-        Uses a Beta(alpha, beta) prior for each skill's win-rate per task type.
-        The posterior is Beta(alpha + wins, beta + losses). Returns the posterior
-        mean for each (skill, task_type) pair.
-
-        Args:
-            since_ts: Only consider runs after this timestamp.
-            alpha: Prior pseudo-count for successes (default 1.0 = uniform).
-            beta: Prior pseudo-count for failures (default 1.0 = uniform).
-
-        Returns:
-            Dict mapping skill_name -> {task_type: posterior_mean_win_rate}.
-            Task types with zero runs are omitted.
-        """
+        """Return hierarchical Bayesian win-rates per (skill, task_type)."""
         with self._lock:
             rows = self._conn.execute(
                 "SELECT skill_name, task_type, COUNT(*) runs, SUM(success) wins "
@@ -269,7 +251,6 @@ class PerformanceTracker:
             if runs == 0 or not task_type:
                 continue
             wins = int(wins or 0)
-            # Posterior mean of Beta(alpha + wins, beta + losses)
             post_mean = (alpha + wins) / (alpha + beta + runs)
             if skill_name not in result:
                 result[skill_name] = {}
@@ -304,8 +285,6 @@ class PerformanceTracker:
             ).fetchall()
             return [(v, float(s or 0.0), int(r)) for v, s, r in rows]
 
-    # -- Maintenance --------------------------------------------------------
-
     def prune(self, older_than_days: int = 90) -> int:
         cutoff = time.time() - older_than_days * 86400
         with self._lock:
@@ -327,10 +306,6 @@ def _percentile(values: list[float], q: float) -> float:
     k = round((len(s) - 1) * q)
     return float(s[max(0, min(k, len(s) - 1))])
 
-
-# ---------------------------------------------------------------------------
-# Singleton
-# ---------------------------------------------------------------------------
 
 _tracker: PerformanceTracker | None = None
 

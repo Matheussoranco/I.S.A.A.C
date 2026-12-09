@@ -39,28 +39,7 @@ class GitHubConnector(BaseConnector):
         }
 
     def run(self, **kwargs: Any) -> dict[str, Any]:
-        """Execute a GitHub operation.
-
-        Parameters
-        ----------
-        action : str
-            One of ``list_repos``, ``read_file``, ``create_issue``,
-            ``list_issues``, ``search_code``.
-        user : str
-            GitHub username (for ``list_repos``).
-        repo : str
-            Repository in ``owner/name`` format.
-        path : str
-            File path within the repo (for ``read_file``).
-        branch : str
-            Branch name (default ``main``).
-        title : str
-            Issue title (for ``create_issue``).
-        body : str
-            Issue body (for ``create_issue``).
-        query : str
-            Search query (for ``search_code``).
-        """
+        """Execute a GitHub operation."""
         action: str = kwargs.get("action", "")
 
         handlers = {

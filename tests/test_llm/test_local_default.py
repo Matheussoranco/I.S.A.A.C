@@ -45,7 +45,6 @@ _CLEARED_ENV = (
 
 @pytest.fixture()
 def pristine_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Simulate a fresh machine: no ISAAC/provider env vars, no ``.env``."""
     for var in _CLEARED_ENV:
         monkeypatch.delenv(var, raising=False)
 
@@ -64,10 +63,8 @@ class TestLocalFirstDefaults:
     def test_settings_load_with_no_api_keys(self, pristine_env: None) -> None:
         kw: dict[str, Any] = {"_env_file": None}
         s = Settings(**kw, llm=LLMSettings(**kw))
-        # No credentials anywhere — and nothing raises.
         assert s.openai_api_key == ""
         assert s.anthropic_api_key == ""
-        # ...yet the agent is fully configured, locally.
         assert s.llm.llm_provider == "ollama"
         assert s.ollama_base_url == DEFAULT_BASE_URL
         assert s.ollama_light_model == "nemotron-3-nano:4b"
@@ -115,7 +112,6 @@ class TestPreflightFailureMode:
         assert "ollama serve" in msg
         assert "ollama pull qwen3.6" in msg
         assert DEFAULT_BASE_URL in msg
-        # The cloud escape hatch is offered, not taken.
         assert "ISAAC_LLM_PROVIDER=anthropic" in msg
 
     def test_model_not_pulled_names_exact_command(self) -> None:
@@ -152,7 +148,6 @@ class TestPreflightFailureMode:
             preflight("qwen3.6", DEFAULT_BASE_URL)  # does not raise
 
     def test_no_models_installed_names_exact_command(self) -> None:
-        """The state of every new Ollama install."""
         with (
             patch("isaac.llm.providers.ollama.health_check", return_value=True),
             patch("isaac.llm.providers.ollama.list_models", return_value=[]),
@@ -182,7 +177,6 @@ class TestPreflightFailureMode:
         provider_mod.get_llm.cache_clear()
 
     def test_preflight_can_be_disabled(self) -> None:
-        """``ISAAC_OLLAMA_PREFLIGHT=false`` skips the probe entirely."""
         from isaac.llm import provider as provider_mod
 
         settings = _mock_settings(llm_provider="ollama", model_name="qwen3.6")
@@ -228,7 +222,6 @@ class TestCloudProvidersStaySelectable:
         provider_mod.get_llm.cache_clear()
 
     def test_openai_compatible_local_server_needs_no_key(self) -> None:
-        """``ISAAC_LLM_PROVIDER=openai`` + a base URL is a local server, not a bill."""
         from isaac.llm import provider as provider_mod
 
         settings = _mock_settings(llm_provider="openai", model_name="qwen3.6")
@@ -261,7 +254,6 @@ class TestCloudProvidersStaySelectable:
 
 
 def _mock_settings(**llm_overrides: object) -> MagicMock:
-    """A settings double with a local-first shape, tweakable per test."""
     llm_cfg = MagicMock()
     llm_cfg.llm_provider = "ollama"
     llm_cfg.model_name = DEFAULT_MODEL

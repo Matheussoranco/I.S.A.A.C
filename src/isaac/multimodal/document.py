@@ -28,16 +28,8 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 
-# ---------------------------------------------------------------------------
-# Main entry points
-# ---------------------------------------------------------------------------
-
-
 def extract_text(doc_path: str | Path, max_pages: int = 100) -> str:
-    """Extract all text from a document file.
-
-    Dispatches based on file extension: .pdf, .docx, .pptx, or image formats.
-    """
+    """Extract all text from a document file."""
     path = Path(doc_path)
     suffix = path.suffix.lower()
 
@@ -126,10 +118,7 @@ def analyse_image(
     prompt: str = "Describe this image in detail. Extract any text, data, or diagrams.",
     use_llm: bool = True,
 ) -> dict[str, Any]:
-    """Analyse an image using OCR and/or a vision LLM.
-
-    Returns a dict with 'ocr_text', 'description', and 'structured_data'.
-    """
+    """Analyse an image using OCR and/or a vision LLM."""
     path = Path(image_path)
     result: dict[str, Any] = {
         "path": str(path),
@@ -138,13 +127,11 @@ def analyse_image(
         "structured_data": {},
     }
 
-    # OCR layer
     try:
         result["ocr_text"] = _ocr_image(path)
     except Exception as exc:
         logger.debug("OCR failed: %s", exc)
 
-    # Vision LLM layer
     if use_llm:
         try:
             result["description"] = _vision_llm(path, prompt)
@@ -152,11 +139,6 @@ def analyse_image(
             logger.debug("Vision LLM failed: %s", exc)
 
     return result
-
-
-# ---------------------------------------------------------------------------
-# PDF backends
-# ---------------------------------------------------------------------------
 
 
 def _extract_pdf(path: Path, max_pages: int) -> str:
@@ -185,11 +167,6 @@ def _extract_pdf(path: Path, max_pages: int) -> str:
         ) from exc
 
 
-# ---------------------------------------------------------------------------
-# DOCX backend
-# ---------------------------------------------------------------------------
-
-
 def _extract_docx(path: Path) -> str:
     try:
         import docx  # type: ignore[import-untyped]
@@ -200,11 +177,6 @@ def _extract_docx(path: Path) -> str:
         raise ImportError(
             "DOCX extraction requires python-docx. Install with: pip install python-docx"
         ) from exc
-
-
-# ---------------------------------------------------------------------------
-# PPTX backend
-# ---------------------------------------------------------------------------
 
 
 def _extract_pptx(path: Path) -> str:
@@ -226,11 +198,6 @@ def _extract_pptx(path: Path) -> str:
         ) from exc
 
 
-# ---------------------------------------------------------------------------
-# OCR backend
-# ---------------------------------------------------------------------------
-
-
 def _ocr_image(path: Path) -> str:
     try:
         import pytesseract  # type: ignore[import-untyped]
@@ -246,13 +213,7 @@ def _ocr_image(path: Path) -> str:
         ) from exc
 
 
-# ---------------------------------------------------------------------------
-# Vision LLM backend
-# ---------------------------------------------------------------------------
-
-
 def _vision_llm(path: Path, prompt: str) -> str:
-    """Send image to a vision-capable LLM and return the response."""
     from langchain_core.messages import HumanMessage
 
     from isaac.llm.provider import get_llm

@@ -26,11 +26,7 @@ _application: Any | None = None
 
 
 def send_message_to_all(text: str) -> int:
-    """Send *text* to every allowed Telegram user; return the delivery count.
-
-    Raises :class:`RuntimeError` when Telegram is not configured or every
-    recipient failed, so background jobs can record a real delivery failure.
-    """
+    """Send *text* to every allowed Telegram user; return the delivery count."""
     from isaac.config.settings import get_settings, parse_id_list
 
     settings = get_settings()
@@ -126,8 +122,6 @@ class TelegramGateway(Gateway):
             logger.info("TELEGRAM_BOT_TOKEN not set — Telegram gateway disabled.")
             return
 
-        # ── Auth filter ────────────────────────────────────────
-
         class AllowedFilter(filters.BaseFilter):  # type: ignore[misc]
             """Allow only whitelisted user IDs."""
 
@@ -137,8 +131,6 @@ class TelegramGateway(Gateway):
                 return str(message.from_user.id) in allowed_users
 
         allowed_filter = AllowedFilter()
-
-        # ── Handlers ───────────────────────────────────────────
 
         async def cmd_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
             assert update.effective_message is not None
@@ -188,11 +180,8 @@ class TelegramGateway(Gateway):
                 return
             await self._handle_incoming(str(message.chat_id), str(user.id), message.text)
 
-        # ── Build application ─────────────────────────────────
-
         app = Application.builder().token(token).build()
 
-        # Authorised handlers
         app.add_handler(CommandHandler("start", cmd_start, filters=allowed_filter))
         app.add_handler(CommandHandler("status", cmd_status, filters=allowed_filter))
         app.add_handler(CommandHandler("tasks", cmd_tasks, filters=allowed_filter))
@@ -201,7 +190,6 @@ class TelegramGateway(Gateway):
             MessageHandler(filters.TEXT & ~filters.COMMAND & allowed_filter, handle_message)
         )
 
-        # Catch-all for non-authorised users
         app.add_handler(CommandHandler("start", cmd_unauthorized))
         app.add_handler(MessageHandler(filters.COMMAND & ~allowed_filter, cmd_unauthorized))
         app.add_handler(
@@ -217,7 +205,6 @@ class TelegramGateway(Gateway):
         await app.start()
         await app.updater.start_polling()  # type: ignore[union-attr]
 
-        # Keep running until the application is stopped externally
         try:
             while self._running:
                 await asyncio.sleep(1)
@@ -248,12 +235,7 @@ class TelegramGateway(Gateway):
 
 
 async def start_bot(agent_runner: AgentRunner | None = None) -> None:
-    """Start the Telegram bot in the background (thin wrapper).
-
-    This coroutine is meant to be called from the scheduler or the
-    main entry point.  It runs the ``python-telegram-bot`` polling
-    loop until stopped.
-    """
+    """Start the Telegram bot in the background (thin wrapper)."""
     await TelegramGateway(agent_runner=agent_runner).start()
 
 

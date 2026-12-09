@@ -20,30 +20,24 @@ def board():
 
 
 def test_task_lifecycle(board):
-    # Create
     t = board.create_task("Test Task", "Test Description", priority=3)
     assert t.title == "Test Task"
     assert t.status == "backlog"
 
-    # List
     tasks = board.list_tasks()
     assert len(tasks) == 1
     assert tasks[0].id == t.id
 
-    # Assign
     board.assign_task(t.id, "agent-1")
     t_updated = board.get_task(t.id)
     assert t_updated.assignee == "agent-1"
 
-    # Claim
     board.claim_task(t.id, "agent-1")
     t_claimed = board.get_task(t.id)
     assert t_claimed.status == "running"
 
-    # Heartbeat
     board.heartbeat(t.id, "agent-1")
 
-    # Complete
     board.complete_task(t.id, result="Done it!")
     t_done = board.get_task(t.id)
     assert t_done.status == "complete"

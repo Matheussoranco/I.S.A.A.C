@@ -47,10 +47,6 @@ class ExpertRegistry:
         return [e.name for e in self.all()]
 
 
-# ---------------------------------------------------------------------------
-# Default experts bootstrap
-# ---------------------------------------------------------------------------
-
 _instance: ExpertRegistry | None = None
 _init_lock = threading.Lock()
 
@@ -59,7 +55,6 @@ def register_default_experts(registry: ExpertRegistry) -> None:
     """Register the bundled experts. Each import is wrapped in try/except so
     that an optional dependency (sympy, networkx, z3) doesn't kill the whole
     registry."""
-    # Language expert is mandatory — wraps the local LLM.
     try:
         from isaac.experts.language import LanguageExpert
 
@@ -67,7 +62,6 @@ def register_default_experts(registry: ExpertRegistry) -> None:
     except Exception as exc:
         logger.error("Failed to register LanguageExpert: %s", exc)
 
-    # Optional experts — log & continue on import failure.
     optional = [
         ("isaac.experts.math", "MathExpert"),
         ("isaac.experts.code", "CodeExpert"),

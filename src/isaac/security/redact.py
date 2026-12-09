@@ -15,7 +15,6 @@ from __future__ import annotations
 import re
 
 _PATTERNS: list[tuple[str, re.Pattern[str]]] = [
-    # Provider-prefixed API tokens
     ("openai-key", re.compile(r"\bsk-[A-Za-z0-9_-]{20,}\b")),
     ("anthropic-key", re.compile(r"\bsk-ant-[A-Za-z0-9_-]{20,}\b")),
     ("aws-access-key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
@@ -23,7 +22,6 @@ _PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("slack-token", re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b")),
     ("google-key", re.compile(r"\bAIza[0-9A-Za-z_-]{30,}\b")),
     ("jwt", re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b")),
-    # PEM/OpenSSH key blocks (multiline)
     (
         "private-key",
         re.compile(
@@ -55,12 +53,7 @@ def _redact_assignment(match: re.Match[str]) -> str:
 
 
 def redact_secrets(text: str) -> str:
-    """Remove configured secret values and recognised credential patterns from *text*.
-
-    Configured values (SMTP/CalDAV passwords, bot tokens, ...) become
-    ``[REDACTED:secret://<name>]`` via :mod:`isaac.security.secret_broker`; provider-style
-    tokens that are not configured still become ``[REDACTED:<kind>]``.
-    """
+    """Remove configured secret values and recognised credential patterns from *text*."""
     from isaac.security.secret_broker import scrub
 
     return scrub(text)

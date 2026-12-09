@@ -13,27 +13,23 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_mcp_server_reports_package_version() -> None:
-    """MCP server handshake must advertise the installed package version, not a stale literal."""
     assert __version__ == mcp_server.SERVER_VERSION
     response = mcp_server._handle_initialize({"id": 1, "method": "initialize", "params": {}})
     assert response["result"]["serverInfo"]["version"] == __version__
 
 
 def test_limitations_heading_matches_package_version() -> None:
-    """LIMITATIONS.md header must stay aligned with isaac.__version__."""
     first_line = (REPO_ROOT / "LIMITATIONS.md").read_text(encoding="utf-8").splitlines()[0]
     assert f"({__version__})" in first_line, f"Expected ({__version__}) in {first_line!r}"
 
 
 def test_changelog_has_single_unreleased_heading() -> None:
-    """CHANGELOG.md must contain exactly one [Unreleased] heading."""
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     headings = re.findall(r"^## \[Unreleased\]", changelog, flags=re.MULTILINE)
     assert len(headings) == 1, f"Expected 1 [Unreleased] heading, found {len(headings)}"
 
 
 def test_readme_directory_structure_paths_exist() -> None:
-    """Every src/isaac/<dir>/ entry listed in README.md's directory tree must exist."""
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     section = readme.split("## Directory Structure", 1)[1].split("## Contributing", 1)[0]
     isaac_block = section.split("└── isaac/", 1)[1].split("├── tests/", 1)[0]
@@ -52,7 +48,6 @@ def test_readme_audit_log_and_replay_claims_match_code() -> None:
 
 
 def test_capabilities_browser_and_mcp_match_code() -> None:
-    """docs/CAPABILITIES.md must describe Playwright (not CDP) and distinguish MCP server/client."""
     caps = (REPO_ROOT / "docs" / "CAPABILITIES.md").read_text(encoding="utf-8")
     assert "Playwright" in caps
     assert "Chrome DevTools Protocol" not in caps
@@ -60,7 +55,6 @@ def test_capabilities_browser_and_mcp_match_code() -> None:
 
 
 def test_single_main_branch_workflow() -> None:
-    """CONTRIBUTING.md, README.md, PR template, and CI must agree on a single `main` workflow."""
     contributing = (REPO_ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     pr_template = (REPO_ROOT / ".github" / "PULL_REQUEST_TEMPLATE.md").read_text(encoding="utf-8")
@@ -77,7 +71,6 @@ def test_single_main_branch_workflow() -> None:
 
 
 def test_setup_md_matches_version_license_and_cli_package() -> None:
-    """SETUP.md must track the current package version, AGPL-3.0-only license, and `cli/` dir."""
     setup = (REPO_ROOT / "SETUP.md").read_text(encoding="utf-8")
     assert f"v{__version__}" in setup
     assert f"ISAAC-{__version__}-Windows-x64.exe" in setup
@@ -88,7 +81,6 @@ def test_setup_md_matches_version_license_and_cli_package() -> None:
 
 
 def test_readme_state_schema_sandbox_and_specialists_match_code() -> None:
-    """README state reducers, sandbox command/seccomp, and specialist names must match code."""
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     assert "os_operator" not in readme
     assert "Every field in `IsaacState` has a declared reducer" not in readme
@@ -101,7 +93,6 @@ def test_readme_state_schema_sandbox_and_specialists_match_code() -> None:
 
 
 def test_first_run_missing_model_and_default_model_match_code() -> None:
-    """SETUP.md, README.md, and LIMITATIONS.md must agree on the active default model and #99."""
     setup = (REPO_ROOT / "SETUP.md").read_text(encoding="utf-8")
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     limitations = (REPO_ROOT / "LIMITATIONS.md").read_text(encoding="utf-8")

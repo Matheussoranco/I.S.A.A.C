@@ -9,8 +9,6 @@ from isaac.llm.router import LLMRouter, TaskComplexity
 
 
 class TestLLMRouter:
-    """Unit tests for LLMRouter."""
-
     def test_init_defaults(self) -> None:
         router = LLMRouter()
         assert router._ollama_base_url == "http://localhost:11434"
@@ -71,7 +69,6 @@ class TestLLMRouter:
     def test_health_check_caches(self) -> None:
         router = LLMRouter()
         router._ollama_available = True
-        # Second call should use cached value without HTTP
         assert router.ollama_available is True
 
     def test_route_for_guard_always_local(self) -> None:

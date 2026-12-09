@@ -69,8 +69,6 @@ class PromptEvolution:
         self._banks: dict[str, PromptBank] = {}
         self._load()
 
-    # -- Persistence --------------------------------------------------------
-
     def _load(self) -> None:
         if not self._path.is_file():
             return
@@ -93,8 +91,6 @@ class PromptEvolution:
             self._path.write_text(json.dumps(data, indent=2), encoding="utf-8")
         except Exception as exc:  # pragma: no cover
             logger.warning("PromptEvolution: save failed: %s", exc)
-
-    # -- Public API ---------------------------------------------------------
 
     def register(self, prompt_id: str, variants: dict[str, str]) -> None:
         """Register a prompt with one or more variants ``{name: template}``."""
@@ -172,10 +168,6 @@ class PromptEvolution:
                 return []
             return sorted(bank.variants.values(), key=lambda v: v.avg_score, reverse=True)
 
-
-# ---------------------------------------------------------------------------
-# Singleton
-# ---------------------------------------------------------------------------
 
 _evolution: PromptEvolution | None = None
 

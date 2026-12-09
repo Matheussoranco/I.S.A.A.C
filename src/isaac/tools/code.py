@@ -47,17 +47,7 @@ class CodeTool(IsaacTool):
     }
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        """Generate code and run it in the sandbox.
-
-        Parameters
-        ----------
-        task:
-            A natural-language description of what code to write.
-        code:
-            Direct Python code to execute (skips generation).
-        timeout:
-            Execution timeout in seconds (default 30).
-        """
+        """Generate code and run it in the sandbox."""
         code: str = kwargs.get("code", "")
         task: str = kwargs.get("task", "")
         try:
@@ -81,7 +71,6 @@ class CodeTool(IsaacTool):
         return await self._execute_code(code, timeout)
 
     async def _generate(self, task: str) -> ToolResult:
-        """Use the LLM to generate Python code for the task."""
         try:
             from isaac.llm.router import TaskComplexity, get_router
 
@@ -105,7 +94,6 @@ class CodeTool(IsaacTool):
 
             code_text = _content_text(response)
 
-            # Strip markdown fences if LLM included them
             if code_text.startswith("```"):
                 lines = code_text.split("\n")
                 lines = [ln for ln in lines if not ln.strip().startswith("```")]
@@ -117,7 +105,6 @@ class CodeTool(IsaacTool):
             return ToolResult(success=False, error=f"Code generation failed: {exc}")
 
     async def _execute_code(self, code: str, timeout: int) -> ToolResult:
-        """Run generated code in the sandbox."""
         try:
             from isaac.sandbox.executor import CodeExecutor
             from isaac.sandbox.security import default_policy

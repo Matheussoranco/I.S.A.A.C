@@ -20,9 +20,7 @@ from typing import Literal
 
 TaskMode = Literal["direct", "code", "computer_use", "hybrid"]
 
-# ---------------------------------------------------------------------------
 # Compiled patterns (module-level for zero init cost after first import)
-# ---------------------------------------------------------------------------
 
 # --- DIRECT patterns (conversational, no execution needed) -----------------
 
@@ -127,7 +125,6 @@ _CODE_SNIPPET = re.compile(
 
 _FILE_PATH = re.compile(r"([a-zA-Z]:\\|/[a-z]+/|\.py\b|\.js\b|\.ts\b|\.sh\b|\.json\b)")
 
-# --- GUI / COMPUTER-USE patterns -------------------------------------------
 
 _GUI_KEYWORDS = re.compile(
     r"""\b(
@@ -139,11 +136,6 @@ _GUI_KEYWORDS = re.compile(
     )\b""",
     re.IGNORECASE | re.VERBOSE,
 )
-
-
-# ---------------------------------------------------------------------------
-# Public API
-# ---------------------------------------------------------------------------
 
 
 def fast_classify(text: str) -> tuple[TaskMode | None, float]:
@@ -170,7 +162,6 @@ def fast_classify(text: str) -> tuple[TaskMode | None, float]:
     if not stripped:
         return None, 0.0
 
-    # Screenshot / image content → computer_use
     if stripped.startswith("data:image") or "[screenshot]" in stripped.lower():
         return "computer_use", 1.0
 
@@ -180,15 +171,12 @@ def fast_classify(text: str) -> tuple[TaskMode | None, float]:
     if _CODE_KEYWORDS.search(stripped):
         return "code", 0.95
 
-    # GUI signals
     if _GUI_KEYWORDS.search(stripped):
         return "computer_use", 0.95
 
-    # File paths in request → likely code
     if _FILE_PATH.search(stripped):
         return "code", 0.85
 
-    # Strong direct signals
     if _GREETINGS.match(stripped):
         return "direct", 1.0
     if _CHITCHAT.match(stripped):
@@ -196,7 +184,6 @@ def fast_classify(text: str) -> tuple[TaskMode | None, float]:
     if _IDENTITY_QUERY.search(stripped):
         return "direct", 0.97
 
-    # Simple knowledge questions (short, no code indicators)
     if _SIMPLE_QUESTION.match(stripped) and len(stripped) < 120:
         return "direct", 0.90
 
@@ -212,7 +199,6 @@ def fast_classify(text: str) -> tuple[TaskMode | None, float]:
     ):
         return "direct", 0.82
 
-    # Ambiguous — let the LLM decide
     return None, 0.0
 
 

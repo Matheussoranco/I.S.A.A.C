@@ -141,16 +141,7 @@ class ClaudeSubAgent:
         max_iterations: int = 8,
         tools: list[str] | None = None,
     ) -> dict[str, Any]:
-        """Execute the subtask as a full tool-use agent for this role.
-
-        Unlike :meth:`run` (a single LLM call), this gives the sub-agent the
-        role-appropriate tools (web search, browser, code, files) and lets it
-        iterate — search, browse, run code, write files — until it finishes.
-        This is what makes a "researcher" actually research and a "coder"
-        actually run and verify code.
-
-        Returns a structured result dict mirroring :meth:`run`.
-        """
+        """Execute the subtask as a full tool-use agent for this role."""
         start = time.monotonic()
         from isaac.agents.agent_loop import build_default_agent
 
@@ -192,14 +183,12 @@ class ClaudeSubAgent:
             }
 
     def _resolve_chat_model(self) -> Any:
-        """Return a LangChain chat model (provider-agnostic, local-first)."""
         from isaac.llm.provider import get_llm
 
         return get_llm(self.tier)  # type: ignore[arg-type]
 
 
 def _message_text(message: Any) -> str:
-    """Extract plain text from an AIMessage whose content may be str or blocks."""
     content = getattr(message, "content", "")
     if isinstance(content, str):
         return content.strip()
@@ -236,22 +225,7 @@ class ParallelSubAgentPool:
         }
 
     def run_all(self, tasks: list[dict[str, Any]], agentic: bool = False) -> list[dict[str, Any]]:
-        """Execute a list of {subtask, role, context} dicts in parallel.
-
-        Parameters
-        ----------
-        tasks:
-            List of task dicts with keys: ``subtask`` (required), ``role`` (optional),
-            ``context`` (optional).
-        agentic:
-            When True, each sub-agent runs as a full tool-use loop
-            (:meth:`ClaudeSubAgent.run_agentic`) instead of a single LLM call.
-
-        Returns
-        -------
-        list[dict]
-            Results in the same order as ``tasks``.
-        """
+        """Execute a list of {subtask, role, context} dicts in parallel."""
         import concurrent.futures
 
         def _run_one(task: Any) -> dict[str, Any]:

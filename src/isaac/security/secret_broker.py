@@ -45,9 +45,7 @@ _cache_lock = threading.Lock()
 _cached_external: dict[str, str] | None = None
 
 
-# ---------------------------------------------------------------------------
 # Resolution (inside tools only)
-# ---------------------------------------------------------------------------
 
 
 @functools.cache
@@ -100,11 +98,6 @@ def configured_secret_refs() -> list[str]:
     return refs
 
 
-# ---------------------------------------------------------------------------
-# Known values (for scrubbing)
-# ---------------------------------------------------------------------------
-
-
 def _usable(value: Any) -> str:
     from isaac.security.credentials import is_usable_key
 
@@ -113,7 +106,6 @@ def _usable(value: Any) -> str:
 
 
 def _loaded_settings() -> Any:
-    """The already-loaded settings, without loading them (no side effects, no recursion)."""
     try:
         from isaac.config import settings as settings_module
 
@@ -124,7 +116,6 @@ def _loaded_settings() -> Any:
 
 
 def _settings_and_env_values() -> dict[str, str]:
-    """Cheap, always-fresh part: settings fields and their environment variables."""
     found: dict[str, str] = {}
     settings = _loaded_settings()
     for name in secret_field_names():
@@ -139,7 +130,6 @@ def _settings_and_env_values() -> dict[str, str]:
 
 
 def _external_values() -> dict[str, str]:
-    """Slower part, cached until :func:`refresh_known_secrets`: keyring and ``mcp.json``."""
     found: dict[str, str] = {}
     for provider in _KEYRING_PROVIDERS:
         try:
@@ -214,11 +204,6 @@ def known_secret_values() -> list[tuple[str, str]]:
     return sorted(merged.items(), key=lambda item: len(item[0]), reverse=True)
 
 
-# ---------------------------------------------------------------------------
-# Scrubbing
-# ---------------------------------------------------------------------------
-
-
 def scrub_values(text: str) -> str:
     """Replace every configured secret value in *text* with its reference."""
     if not text:
@@ -230,11 +215,7 @@ def scrub_values(text: str) -> str:
 
 
 def scrub(text: str) -> str:
-    """Remove recognised credential patterns and configured secret values from *text*.
-
-    Patterns run first: the ``[REDACTED:secret://name]`` marker would itself look like a
-    ``secret: value`` assignment to the pattern pass.
-    """
+    """Remove recognised credential patterns and configured secret values from *text*."""
     from isaac.security.redact import redact_patterns
 
     return scrub_values(redact_patterns(text))
@@ -256,11 +237,6 @@ def scrub_obj(value: Any) -> Any:
 def contains_known_secret(text: str) -> bool:
     """True when *text* contains a configured secret value."""
     return bool(text) and any(value in text for value, _ in known_secret_values())
-
-
-# ---------------------------------------------------------------------------
-# Logging
-# ---------------------------------------------------------------------------
 
 
 def _scrub_record(record: logging.LogRecord) -> None:

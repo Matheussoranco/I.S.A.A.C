@@ -43,25 +43,9 @@ class TaskComplexity(StrEnum):
 class LLMRouter:
     """Route tasks to the appropriate LLM based on complexity.
 
-    .. deprecated::
-        Legacy shim over :class:`isaac.llm.multimodal_router.MultimodalRouter`.
-        Preserved for backwards compatibility; new code should call
-        ``get_multimodal_router().route(Modality.TEXT, ...)``.
-
     Ollama-first: always prefers local models for privacy.  Falls back
     to the configured API provider only when Ollama is unavailable or
     the task requires a model tier beyond local capacity.
-
-    Parameters
-    ----------
-    ollama_base_url:
-        Base URL for the Ollama API (default: ``http://localhost:11434``).
-    light_model:
-        Ollama model identifier for simple/moderate tasks.
-    heavy_model:
-        Ollama model identifier for complex/reasoning tasks.
-    fallback_provider:
-        Provider name (``"openai"`` or ``"anthropic"``) for API fallback.
     """
 
     _HEALTH_TTL_SECONDS: float = 60.0
@@ -83,8 +67,6 @@ class LLMRouter:
         # tests (or right after construction) is treated as a fresh cache entry
         # rather than an immediately-stale one.
         self._last_health_check: float = time.monotonic()
-
-    # -- Health check -------------------------------------------------------
 
     def _check_ollama_health(self) -> bool:
         """Ping Ollama to verify it is running and responsive.
@@ -125,10 +107,7 @@ class LLMRouter:
         """Whether Ollama was reachable on the last health check."""
         return self._check_ollama_health()
 
-    # -- Model construction -------------------------------------------------
-
     def _build_ollama_model(self, model_name: str) -> BaseChatModel:
-        """Build a LangChain ChatOllama instance."""
         try:
             from langchain_ollama import ChatOllama
 
@@ -152,7 +131,6 @@ class LLMRouter:
             )
 
     def _build_fallback_model(self) -> BaseChatModel:
-        """Build a model using the configured API fallback provider."""
         from isaac.config.settings import get_settings
         from isaac.llm.provider import build_llm_for_profile
 
@@ -162,21 +140,8 @@ class LLMRouter:
             cfg.strong_model or cfg.model_name,
         )
 
-    # -- Public API ---------------------------------------------------------
-
     def route(self, task_complexity: str | TaskComplexity) -> BaseChatModel:
-        """Return the appropriate LLM for the given task complexity.
-
-        Parameters
-        ----------
-        task_complexity:
-            One of ``"simple"``, ``"moderate"``, ``"complex"``, ``"reasoning"``.
-
-        Returns
-        -------
-        BaseChatModel
-            A LangChain chat model ready for ``.invoke()``.
-        """
+        """Return the appropriate LLM for the given task complexity."""
         complexity = TaskComplexity(task_complexity)
 
         if self._check_ollama_health():
@@ -196,7 +161,6 @@ class LLMRouter:
             )
             return self._build_fallback_model()
 
-        # Last resort: try Ollama anyway (may raise)
         logger.warning("Router: no fallback configured — attempting Ollama regardless.")
         model = (
             self._light_model
@@ -222,10 +186,6 @@ class LLMRouter:
         logger.warning("Router: Ollama unavailable for guard — attempting anyway.")
         return self._build_ollama_model(self._light_model)
 
-
-# ---------------------------------------------------------------------------
-# Module-level singleton
-# ---------------------------------------------------------------------------
 
 _router: LLMRouter | None = None
 

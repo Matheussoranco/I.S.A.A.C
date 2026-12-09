@@ -61,7 +61,6 @@ CANDIDATE = "candidate"
 
 
 def _has_independent_evidence(meta: dict[str, Any]) -> bool:
-    """True when the stored verification shows a passed independent behavior test."""
     verification = meta.get("verification")
     checks = verification.get("checks", []) if isinstance(verification, dict) else []
     return meta.get("verification_evidence") == "behaviour" and any(
@@ -127,7 +126,6 @@ class PromotionOutcome:
 
 
 def _get_chroma_client() -> Any | None:
-    """Lazy-load a persistent ChromaDB client, returning None on failure."""
     try:
         return require_chromadb()
     except ImportError as exc:
@@ -136,13 +134,7 @@ def _get_chroma_client() -> Any | None:
 
 
 class SkillLibrary:
-    """CRUD + semantic-search interface over the skill directory.
-
-    Parameters
-    ----------
-    skills_dir:
-        Root path where ``.py`` skill files and ``_index.json`` live.
-    """
+    """CRUD + semantic-search interface over the skill directory."""
 
     def __init__(self, skills_dir: Path) -> None:
         self._dir = skills_dir
@@ -158,10 +150,7 @@ class SkillLibrary:
         self._collection: Any | None = None
         self._chroma_client: Any | None = None
 
-    # -- ChromaDB lazy init -------------------------------------------------
-
     def _ensure_collection(self) -> Any | None:
-        """Return the ChromaDB collection, creating it on first access."""
         if self._collection is not None:
             return self._collection
 
@@ -190,7 +179,6 @@ class SkillLibrary:
             return None
 
     def _sync_index_to_collection(self) -> None:
-        """Ensure every indexed skill has a ChromaDB document."""
         if self._collection is None:
             return
         existing = set(self._collection.get()["ids"])
@@ -205,7 +193,6 @@ class SkillLibrary:
 
     @staticmethod
     def _build_document(name: str, meta: dict[str, Any]) -> str:
-        """Build a searchable document string from skill metadata."""
         parts = [
             f"skill: {name}",
             f"task: {meta.get('task_context', '')}",
@@ -214,8 +201,6 @@ class SkillLibrary:
         if tags:
             parts.append(f"tags: {', '.join(tags)}")
         return " | ".join(parts)
-
-    # -- persistence --------------------------------------------------------
 
     def _raw_manifest(self) -> dict[str, Any]:
         if not self._index_path.exists():
@@ -274,8 +259,6 @@ class SkillLibrary:
             json.dumps(payload, indent=2, ensure_ascii=False),
         )
 
-    # -- write --------------------------------------------------------------
-
     @_locked
     def commit(
         self,
@@ -307,16 +290,6 @@ class SkillLibrary:
         source written to ``skills/{name}.py``, the manifest updated, and the
         skill upserted into ChromaDB.  A rejected candidate leaves no ``.py``
         behind — just a row in the manifest's ``rejected`` log.
-
-        Args:
-            candidate: The skill to promote.
-            verify: Force the gate on/off. ``None`` (default) reads
-                ``ISAAC_SKILL_VERIFICATION_ENABLED``.
-            verifier: Optional :class:`~isaac.memory.skill_verification.SkillVerifier`
-                override (tests inject a stub).
-
-        Returns:
-            A :class:`PromotionOutcome`; truthy when the skill was promoted.
         """
         name = candidate.name.strip().replace(" ", "_").lower()
         if not name:
@@ -355,7 +328,6 @@ class SkillLibrary:
         self._index[name] = meta
         self._save_index()
 
-        # Upsert into ChromaDB
         collection = self._ensure_collection()
         if collection is not None:
             doc = self._build_document(name, meta)
@@ -376,8 +348,6 @@ class SkillLibrary:
         )
         return outcome
 
-    # -- verification gate --------------------------------------------------
-
     def _verify(
         self,
         candidate: SkillCandidate,
@@ -386,7 +356,6 @@ class SkillLibrary:
         verify: bool | None,
         verifier: Any | None,
     ) -> PromotionOutcome:
-        """Run the promotion gate and translate it into a :class:`PromotionOutcome`."""
         from isaac.memory.skill_verification import verification_enabled
 
         enabled = verification_enabled() if verify is None else bool(verify)
@@ -427,7 +396,6 @@ class SkillLibrary:
         )
 
     def _record_rejection(self, outcome: PromotionOutcome, candidate: SkillCandidate) -> None:
-        """Append a rejected candidate to the manifest's rejection log."""
         self._rejected.append(
             {
                 "name": outcome.skill_name,
@@ -477,8 +445,6 @@ class SkillLibrary:
     def rejections(self) -> list[dict[str, Any]]:
         """The recorded rejection log (newest last)."""
         return deepcopy(self._rejected)
-
-    # -- read ---------------------------------------------------------------
 
     def _usable(self, name: str, include_candidates: bool) -> bool:
         meta = self._index.get(name)
@@ -532,7 +498,6 @@ class SkillLibrary:
         query: str,
         top_k: int,
     ) -> list[str]:
-        """Semantic search via ChromaDB embedding similarity."""
         try:
             results = collection.query(
                 query_texts=[query],
@@ -546,7 +511,6 @@ class SkillLibrary:
             return self._search_keyword(query, top_k)
 
     def _search_keyword(self, query: str, top_k: int) -> list[str]:
-        """Naïve keyword search over skill names and task contexts."""
         q = query.lower()
         scored: list[tuple[int, str]] = []
         for name, meta in self._index.items():

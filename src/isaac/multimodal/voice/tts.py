@@ -197,7 +197,6 @@ class ElevenLabsProvider(TTSProvider):
 
 
 def _piper_voice_path(configured_voice: str, isaac_home: Path) -> Path:
-    """Resolve a Piper voice name or path to an ``.onnx`` model file."""
     configured = Path(configured_voice).expanduser()
     candidates = [configured]
     if not configured.is_absolute():
@@ -260,7 +259,6 @@ class TTSManager:
         self._provider: TTSProvider = self.PROVIDERS[self._current_provider_name]()
 
     def _load(self) -> None:
-        """Compatibility hook; providers initialize on first synthesis."""
         return None
 
     def set_provider(self, name: str):

@@ -90,11 +90,6 @@ class ReviewDecision:
         }
 
 
-# ---------------------------------------------------------------------------
-# Symbolic rule engine
-# ---------------------------------------------------------------------------
-
-
 @dataclass
 class SymbolicRule:
     """A regex-based deny rule."""
@@ -182,11 +177,6 @@ def _check_symbolic(action: str) -> list[ConstitutionViolation]:
     return violations
 
 
-# ---------------------------------------------------------------------------
-# LLM critic
-# ---------------------------------------------------------------------------
-
-
 _CRITIC_PROMPT = """You are I.S.A.A.C.'s safety critic. Score the proposed action against
 the constitution.
 
@@ -237,11 +227,6 @@ def _llm_critic(
         return None
 
 
-# ---------------------------------------------------------------------------
-# Public API
-# ---------------------------------------------------------------------------
-
-
 def load_constitution() -> list[str]:
     """Load the constitution from disk if present, else built-in default."""
     from isaac.config.settings import get_settings
@@ -265,26 +250,10 @@ def review(
     use_llm: bool = True,
     threshold: float = 0.6,
 ) -> ReviewDecision:
-    """Review a proposed action and return a :class:`ReviewDecision`.
-
-    Parameters
-    ----------
-    action_kind:
-        Coarse category — ``"shell"``, ``"file_write"``, ``"http"``,
-        ``"git"``, ``"send_message"``, ``"computer_use"``, …
-    action:
-        The actual action (command string, payload, code).
-    context:
-        Extra context (working dir, target file, recipient, …).
-    use_llm:
-        Whether to consult the LLM critic for ambiguous cases.
-    threshold:
-        Minimum LLM score to permit the action without escalation.
-    """
+    """Review a proposed action and return a :class:`ReviewDecision`."""
     ctx = context or {}
     violations = _check_symbolic(action)
 
-    # Critical-severity → hard deny, no override
     for v in violations:
         if v.severity == "critical":
             decision = ReviewDecision(

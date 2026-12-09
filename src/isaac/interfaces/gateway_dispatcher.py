@@ -28,11 +28,7 @@ def load_enabled_gateways(
     *,
     agent_runner: AgentRunner | None = None,
 ) -> list[Gateway]:
-    """Instantiate every gateway named in ``ISAAC_GATEWAYS``.
-
-    ``settings`` is accepted for future per-gateway configuration and may be
-    ``None``.  Unknown names raise ValueError listing the known gateways.
-    """
+    """Instantiate every gateway named in ``ISAAC_GATEWAYS``."""
     raw = os.environ.get("ISAAC_GATEWAYS", DEFAULT_GATEWAYS)
     names = [n.strip() for n in raw.split(",") if n.strip()]
 

@@ -40,7 +40,6 @@ def test_add_with_approval_binds_scope_expiry_and_run_limit() -> None:
 
 
 def test_bare_approved_flag_is_not_enough() -> None:
-    """A legacy or hand-edited manifest entry with only ``approved: true`` fails closed."""
     status, calls = _run(ce.CronTask(command="web_search:query=news", approved=True))
     assert status == "approval_required"
     assert calls == []

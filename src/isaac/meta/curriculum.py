@@ -79,10 +79,6 @@ class Curriculum:
         self._conn.executescript(_SCHEMA)
         self._conn.commit()
 
-    # ------------------------------------------------------------------
-    # Generation
-    # ------------------------------------------------------------------
-
     def generate_from_failures(self, *, limit: int = 5) -> list[PracticeTask]:
         """Walk recent failures and synthesise practice tasks for each."""
         try:
@@ -128,7 +124,6 @@ class Curriculum:
 
     @staticmethod
     def _mutate(task_desc: str) -> list[str]:
-        """Apply simple textual mutations — rephrasings, parameter changes."""
         out: list[str] = []
         templates = [
             "Try a simpler version: {t}",
@@ -141,7 +136,6 @@ class Curriculum:
 
     @staticmethod
     def _synthesise(failed_task: str, error: str) -> str | None:
-        """Ask the language expert to invent a related, slightly easier task."""
         try:
             from langchain_core.messages import HumanMessage
 
@@ -161,10 +155,6 @@ class Curriculum:
         except Exception as exc:
             logger.debug("synthesise failed: %s", exc)
             return None
-
-    # ------------------------------------------------------------------
-    # Persistence
-    # ------------------------------------------------------------------
 
     def _store(
         self,
@@ -241,11 +231,6 @@ class Curriculum:
         }
 
 
-# ---------------------------------------------------------------------------
-# Singleton + scheduling
-# ---------------------------------------------------------------------------
-
-
 _instance: Curriculum | None = None
 
 
@@ -267,10 +252,8 @@ def schedule_self_play(every_seconds: int = 1800, batch_size: int = 3) -> Any:
 
     def _tick() -> None:
         curriculum = get_curriculum()
-        # Generate fresh tasks from recent failures
         with contextlib.suppress(Exception):
             curriculum.generate_from_failures(limit=2)
-        # Practice a batch
         for _ in range(batch_size):
             task = curriculum.next_task()
             if task is None:

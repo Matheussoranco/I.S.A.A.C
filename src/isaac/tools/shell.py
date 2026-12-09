@@ -170,12 +170,7 @@ class ShellTool(IsaacTool):
         # Gate 3: execution mode (restricted only)
         return self._run_allowlisted(command, cwd, timeout, pass_secrets)
 
-    # ------------------------------------------------------------------
-    # Internals
-    # ------------------------------------------------------------------
-
     def _review_or_raise(self, command: str, cwd: str | None) -> Any:
-        """Constitutional review — fail-closed on infrastructure errors."""
         try:
             from isaac.security.constitution import review
 
@@ -189,7 +184,6 @@ class ShellTool(IsaacTool):
     def _run_allowlisted(
         self, command: str, cwd: str | None, timeout: int, pass_secrets: bool = False
     ) -> ToolResult:
-        """Delegate to the strict ShellConnector (allow-list + metachar block)."""
         try:
             from isaac.skills.connectors.shell import ShellConnector
 

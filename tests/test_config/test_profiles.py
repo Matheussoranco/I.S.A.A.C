@@ -38,9 +38,6 @@ def _isolated_home(tmp_path, monkeypatch):
     monkeypatch.delenv("ISAAC_PROFILE", raising=False)
 
 
-# ── profiles.py ───────────────────────────────────────────────────────
-
-
 def test_default_profile_is_default():
     assert profiles.get_active_profile() == "default"
 
@@ -160,9 +157,6 @@ def test_sniff_scalar():
     assert profiles.sniff_scalar("true") is True
     assert profiles.sniff_scalar("FALSE") is False
     assert profiles.sniff_scalar("qwen3.6") == "qwen3.6"
-
-
-# ── CLI: set / unset / profiles / profile-create ──────────────────────
 
 
 @pytest.fixture

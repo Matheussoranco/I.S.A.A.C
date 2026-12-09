@@ -31,13 +31,7 @@ from isaac.arc.grid_ops import Grid
 
 logger = logging.getLogger(__name__)
 
-# Type alias for a grid transformation function
 Transform = Callable[..., Grid]
-
-
-# ---------------------------------------------------------------------------
-# Original primitives
-# ---------------------------------------------------------------------------
 
 
 def identity(grid: Grid) -> Grid:
@@ -220,9 +214,7 @@ def flood_fill_from(grid: Grid, row: int, col: int, colour: int) -> Grid:
     return result
 
 
-# ---------------------------------------------------------------------------
 # Extended primitives — ARC-AGI 2 (topology, objects, symmetry, drawing)
-# ---------------------------------------------------------------------------
 
 
 def fill_enclosed_regions(grid: Grid, fill_col: int = 1, background: int = 0) -> Grid:
@@ -721,13 +713,7 @@ def erode_objects(grid: Grid, n: int = 1, background: int = 0) -> Grid:
     return result
 
 
-# ---------------------------------------------------------------------------
-# Registry and composition
-# ---------------------------------------------------------------------------
-
-
 PRIMITIVES: dict[str, Transform] = {
-    # Rotations & reflections
     "identity": identity,
     "rotate_90": rotate_90,
     "rotate_180": rotate_180,
@@ -737,12 +723,10 @@ PRIMITIVES: dict[str, Transform] = {
     "transpose": transpose,
     "diagonal_flip": diagonal_flip,
     "reflect_about_main_diagonal": reflect_about_main_diagonal,
-    # Shifting
     "shift_right": shift_right,
     "shift_left": shift_left,
     "shift_down": shift_down,
     "shift_up": shift_up,
-    # Colour operations
     "fill_colour": fill_colour,
     "invert_colours": invert_colours,
     "keep_colour": keep_colour,
@@ -752,7 +736,6 @@ PRIMITIVES: dict[str, Transform] = {
     "mask_objects": mask_objects,
     "recolour_by_size": recolour_by_size,
     "recolour_by_position": recolour_by_position,
-    # Spatial / resize
     "crop_to_object": crop_to_object,
     "crop_to_colour": crop_to_colour,
     "pad_grid": pad_grid,
@@ -767,38 +750,30 @@ PRIMITIVES: dict[str, Transform] = {
     "extend_pattern_down": extend_pattern_down,
     "split_grid_horizontal": split_grid_horizontal,
     "split_grid_vertical": split_grid_vertical,
-    # Physics / gravity
     "gravity_down": gravity_down,
     "gravity_up": gravity_up,
     "gravity_left": gravity_left,
     "gravity_right": gravity_right,
-    # Object selection & sorting
     "select_largest_object": select_largest_object,
     "select_smallest_object": select_smallest_object,
     "sort_objects_by_size": sort_objects_by_size,
     "object_to_border": object_to_border,
-    # Topology
     "hollow_rectangle": hollow_rectangle,
     "fill_enclosed_regions": fill_enclosed_regions,
     "fill_enclosed_auto": fill_enclosed_auto,
     "outline_objects": outline_objects,
     "expand_objects": expand_objects,
     "erode_objects": erode_objects,
-    # Symmetry completion
     "complete_symmetry_horizontal": complete_symmetry_horizontal,
     "complete_symmetry_vertical": complete_symmetry_vertical,
     "mirror_objects_to_fill_symmetry": mirror_objects_to_fill_symmetry,
-    # Drawing
     "draw_line_horizontal": draw_line_horizontal,
     "draw_line_vertical": draw_line_vertical,
     "draw_rectangle": draw_rectangle,
     "connect_objects_horizontal": connect_objects_horizontal,
     "connect_objects_vertical": connect_objects_vertical,
-    # Counting / pattern
     "count_to_cells": count_to_cells,
-    # Flood fill
     "flood_fill_from": flood_fill_from,
-    # Boolean grid ops
     "grid_and": grid_and,
     "grid_or": grid_or,
     "grid_xor": grid_xor,

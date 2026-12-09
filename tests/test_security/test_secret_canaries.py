@@ -66,12 +66,7 @@ def _dir_bytes(root: Path) -> str:
     )
 
 
-# --- prompts ------------------------------------------------------------------------------
-
-
 class LeakyTool(IsaacTool):
-    """A tool whose output (say, a fetched page or an error) contains every secret."""
-
     name = "leaky"
     description = "returns text"
     effect = Effect.READ
@@ -127,9 +122,6 @@ def test_canaries_never_reach_the_specialist_orchestrator_prompt(canaries: list[
     _assert_clean("\n".join(llm.seen), canaries, "an orchestrator prompt")
 
 
-# --- logs ---------------------------------------------------------------------------------
-
-
 def test_canaries_never_reach_logs(canaries: list[str], caplog: pytest.LogCaptureFixture) -> None:
     log = logging.getLogger("isaac.tools.email")
     with caplog.at_level(logging.DEBUG):
@@ -141,9 +133,6 @@ def test_canaries_never_reach_logs(canaries: list[str], caplog: pytest.LogCaptur
             log.exception("delivery failed")
     rendered = caplog.text + "".join(r.getMessage() + (r.exc_text or "") for r in caplog.records)
     _assert_clean(rendered, canaries, "a log record")
-
-
-# --- traces -------------------------------------------------------------------------------
 
 
 def test_canaries_never_reach_traces(canaries: list[str], tmp_path: Path) -> None:
@@ -158,9 +147,6 @@ def test_canaries_never_reach_traces(canaries: list[str], tmp_path: Path) -> Non
     dump = "\n".join(conn.iterdump())
     conn.close()
     _assert_clean(dump, canaries, "the trace store")
-
-
-# --- memory -------------------------------------------------------------------------------
 
 
 def test_canaries_never_reach_memory(canaries: list[str], tmp_path: Path) -> None:
@@ -196,9 +182,6 @@ def test_canaries_never_reach_memory(canaries: list[str], tmp_path: Path) -> Non
     _assert_clean(repr(list_reminders(isaac_home=tmp_path)), canaries, "reminders")
 
 
-# --- audit and connectors --------------------------------------------------------------------
-
-
 def test_canaries_never_reach_the_audit_log(canaries: list[str], tmp_path: Path) -> None:
     from isaac.security.audit import AuditLog
 
@@ -232,9 +215,6 @@ def test_connector_results_are_scrubbed(canaries: list[str], monkeypatch) -> Non
     out = registry.run_connector("echo_conn", capability_token=token.token_id)
     reset_token_store()
     _assert_clean(json.dumps(out), canaries, "a connector result")
-
-
-# --- reach: the model's tools cannot read credential stores -------------------------------
 
 
 def test_file_tools_cannot_read_isaac_private_files_or_process_env(

@@ -17,7 +17,6 @@ logger = logging.getLogger(__name__)
 
 
 def _caldav_client() -> Any | None:
-    """Create a CalDAV client from environment settings."""
     try:
         import caldav  # type: ignore[import-untyped]
 
@@ -102,13 +101,7 @@ class CalendarReadTool(IsaacTool):
     }
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        """Fetch upcoming events.
-
-        Parameters
-        ----------
-        days:
-            Look-ahead window in days (default 7).
-        """
+        """Fetch upcoming events."""
         client = _caldav_client()
         if client is None:
             return ToolResult(
@@ -151,19 +144,7 @@ class CalendarWriteTool(IsaacTool):
     }
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        """Create an event.
-
-        Parameters
-        ----------
-        summary:
-            Event title.
-        start:
-            Start datetime (ISO 8601).
-        end:
-            End datetime (ISO 8601).  Defaults to start + 1h.
-        description:
-            Optional event description.
-        """
+        """Create an event."""
         client = _caldav_client()
         if client is None:
             return ToolResult(success=False, error="CalDAV not configured.")

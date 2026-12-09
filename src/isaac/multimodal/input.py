@@ -26,25 +26,7 @@ def build_multimodal_message(
     audio_path: str | Path | None = None,
     screenshot: bool = False,
 ) -> HumanMessage:
-    """Combine inputs into a single multimodal HumanMessage.
-
-    Parameters
-    ----------
-    text:
-        Optional textual prompt.
-    image_paths:
-        List of image files (local paths or http(s) URLs).
-    audio_path:
-        Optional audio file — transcribed and prepended to ``text``.
-    screenshot:
-        If True, capture the current screen and attach as an image.
-
-    Returns
-    -------
-    HumanMessage
-        With either string content (text-only) or a list of content blocks
-        compatible with multimodal LLMs.
-    """
+    """Combine inputs into a single multimodal HumanMessage."""
     image_paths = list(image_paths or [])
 
     # 1) Resolve audio → text

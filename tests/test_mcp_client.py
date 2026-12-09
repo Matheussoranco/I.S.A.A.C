@@ -34,8 +34,6 @@ server.run()
 
 
 class OneCall:
-    """A model that calls the server's tool once."""
-
     def __init__(self, text: str) -> None:
         call = {"name": "mcp_local_file_read", "args": {"text": text}, "id": "1"}
         self.replies = [AIMessage("", tool_calls=[call]), AIMessage("done")]

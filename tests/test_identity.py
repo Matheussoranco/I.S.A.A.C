@@ -7,8 +7,6 @@ from pathlib import Path
 
 
 class TestSoulModule:
-    """Tests for ``isaac.identity.soul``."""
-
     def test_get_soul_returns_dict(self) -> None:
         from isaac.identity.soul import get_soul
 

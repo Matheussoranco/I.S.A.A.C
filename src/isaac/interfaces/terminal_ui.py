@@ -35,9 +35,6 @@ from rich.theme import Theme
 
 from isaac import __version__
 
-# ---------------------------------------------------------------------------
-# Theme
-# ---------------------------------------------------------------------------
 
 ISAAC_THEME = Theme(
     {
@@ -60,7 +57,6 @@ ISAAC_THEME = Theme(
     }
 )
 
-# Phase display metadata
 PHASE_ICONS: dict[str, tuple[str, str]] = {
     "guard": ("\U0001f6e1", "Guard"),  # 🛡
     "perception": ("\U0001f441", "Perception"),  # 👁
@@ -106,10 +102,6 @@ class TerminalUI:
         self._live: Live | None = None
         self._stream_buffer: list[str] = []
         self._stream_render: Callable[[], Panel] | None = None
-
-    # ------------------------------------------------------------------
-    # Banner
-    # ------------------------------------------------------------------
 
     def print_banner(self) -> None:
         """Print the startup banner."""
@@ -160,19 +152,11 @@ class TerminalUI:
         )
         self.console.print()
 
-    # ------------------------------------------------------------------
-    # Input prompt
-    # ------------------------------------------------------------------
-
     def get_prompt_tokens(self) -> list[tuple[str, str]]:
         """Return styled prompt tokens for prompt_toolkit."""
         return [
             ("class:prompt_bracket", "\u276f "),  # ❯
         ]
-
-    # ------------------------------------------------------------------
-    # Node progress
-    # ------------------------------------------------------------------
 
     def start_thinking(self) -> None:
         """Record the start timestamp for latency tracking."""
@@ -190,10 +174,6 @@ class TerminalUI:
     def clear_line(self) -> None:
         """Overwrite the current line (for clearing spinners)."""
         self.console.print("\r" + " " * 60 + "\r", end="")
-
-    # ------------------------------------------------------------------
-    # Response rendering
-    # ------------------------------------------------------------------
 
     def print_assistant_response(self, text: str) -> None:
         """Render an assistant response inside a styled panel with Markdown."""
@@ -243,10 +223,6 @@ class TerminalUI:
         self.console.print()
         self.console.print(Rule(title=suffix, style="dim bright_cyan"))
         self.console.print()
-
-    # ------------------------------------------------------------------
-    # Execution summary
-    # ------------------------------------------------------------------
 
     def print_execution_summary(
         self,
@@ -323,22 +299,16 @@ class TerminalUI:
             f"  [{color}]{mode}[/{color}] [dim]| {phase}[/dim]",
         )
 
-    # ------------------------------------------------------------------
-    # Tool call visualization
-    # ------------------------------------------------------------------
-
     def print_tool_call(self, name: str, args: dict[str, Any], call_id: str = "") -> None:
         """Print a tool call with syntax-highlighted arguments."""
         icon = TOOL_ICONS.get(name, "\u2699")  # ⚙
 
-        # Format arguments nicely
         args_text = Text()
         if args:
             for i, (k, v) in enumerate(args.items()):
                 if i > 0:
                     args_text.append(", ")
                 args_text.append(f"{k}=", style="isaac.tool_arg")
-                # Truncate long values
                 v_str = str(v)
                 if len(v_str) > 100:
                     v_str = v_str[:97] + "..."
@@ -353,7 +323,6 @@ class TerminalUI:
         status_icon = "\u2714" if success else "\u2718"  # ✔ / ✘
         status_style = "isaac.success" if success else "isaac.error"
 
-        # Truncate output
         display = output.strip()[:300]
         if len(output) > 300:
             display += "... [truncated]"
@@ -365,15 +334,10 @@ class TerminalUI:
         )
 
     def print_tool_repair(self, outcome: str, calls: list[str] | None = None) -> None:
-        """Print a tool repair event."""
         self.console.print(
             f"  [isaac.warning]\u21bb Repaired[/isaac.warning] "
             f"{', '.join(calls) if calls else 'tool call'}"
         )
-
-    # ------------------------------------------------------------------
-    # Attachment display
-    # ------------------------------------------------------------------
 
     def print_attachments(self, attachments: list[dict]) -> None:
         """Display attached files."""
@@ -399,12 +363,7 @@ class TerminalUI:
             )
         self.console.print()
 
-    # ------------------------------------------------------------------
-    # Browser/Computer visualization
-    # ------------------------------------------------------------------
-
     def print_browser_status(self, url: str, title: str = "", dimensions: str = "") -> None:
-        """Print browser status update."""
         self.console.print(
             f"  [isaac.info]\U0001f310 Browser[/isaac.info] "
             f"[dim]{title}[/dim] [isaac.dim]{dimensions}[/isaac.dim]\n"
@@ -412,14 +371,9 @@ class TerminalUI:
         )
 
     def print_computer_status(self, action: str, desc: str = "") -> None:
-        """Print computer use status update."""
         self.console.print(
             f"  [isaac.info]\U0001f5a5 Computer[/isaac.info] [bold]{action}[/bold] {desc}"
         )
-
-    # ------------------------------------------------------------------
-    # Errors & warnings
-    # ------------------------------------------------------------------
 
     def print_error(self, message: str) -> None:
         """Render an error message."""
@@ -440,10 +394,6 @@ class TerminalUI:
     def print_info(self, message: str) -> None:
         """Render an informational message."""
         self.console.print(f"  [isaac.info]{message}[/isaac.info]")
-
-    # ------------------------------------------------------------------
-    # Slash-command helpers
-    # ------------------------------------------------------------------
 
     def print_help(self) -> None:
         """Print the slash-command help table."""
@@ -501,10 +451,6 @@ class TerminalUI:
         """Print the exit message."""
         self.console.print("\n  [isaac.dim]Shutting down. Goodbye.[/isaac.dim]\n")
 
-    # ------------------------------------------------------------------
-    # Conversation history
-    # ------------------------------------------------------------------
-
     def print_conversation_list(self, conversations: list[dict], active_id: str | None) -> None:
         """Print conversation list in sidebar style."""
         table = Table(show_header=False, box=None, padding=(0, 1))
@@ -522,10 +468,6 @@ class TerminalUI:
             )
         )
 
-    # ------------------------------------------------------------------
-    # Settings panel
-    # ------------------------------------------------------------------
-
     def print_settings(self, settings: dict) -> None:
         """Print settings panel."""
         table = Table(show_header=False, box=None, padding=(0, 1))
@@ -539,10 +481,6 @@ class TerminalUI:
             Panel(table, title="[bold]Settings[/bold]", border_style="bright_cyan", box=ROUNDED)
         )
 
-    # ------------------------------------------------------------------
-    # Progress indicators
-    # ------------------------------------------------------------------
-
     def show_progress(self, description: str) -> Progress:
         """Create and return a Rich Progress context manager."""
         return Progress(
@@ -551,10 +489,6 @@ class TerminalUI:
             console=self.console,
             transient=True,
         )
-
-    # ------------------------------------------------------------------
-    # Streaming with Live display
-    # ------------------------------------------------------------------
 
     def create_streaming_display(self) -> Live:
         """Create a Live display for streaming output."""

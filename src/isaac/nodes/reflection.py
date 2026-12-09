@@ -33,7 +33,6 @@ logger = logging.getLogger(__name__)
 
 
 def _latest_log(state: IsaacState) -> ExecutionResult:
-    """Return the most recent execution log, or a sentinel."""
     logs = state.get("execution_logs", [])
     if logs:
         return logs[-1]
@@ -48,7 +47,6 @@ def _get_active_step(plan: list[PlanStep]) -> PlanStep | None:
 
 
 def _parse_reflection_json(content: str, fallback_hypothesis: str) -> dict[str, Any]:
-    """Parse LLM JSON with graceful fallback."""
     try:
         cleaned = content.strip()
         if cleaned.startswith("```"):
@@ -67,9 +65,7 @@ def _parse_reflection_json(content: str, fallback_hypothesis: str) -> dict[str, 
         }
 
 
-# ---------------------------------------------------------------------------
 # Visual-diff path (Computer-Use / UI tasks)
-# ---------------------------------------------------------------------------
 
 
 def _reflect_ui(
@@ -80,11 +76,6 @@ def _reflect_ui(
     errors: list[ErrorEntry],
     updates: dict[str, Any],
 ) -> dict[str, Any]:
-    """Reflection path for `task_mode == "computer_use"`.
-
-    Compares the before/after screenshots of the last UIActionResult to
-    determine whether the GUI action succeeded.
-    """
     ui_results: list[UIActionResult] = state.get("ui_results", [])
     step_desc = active_step.description if active_step else "unknown"
 
@@ -185,11 +176,6 @@ def _reflect_ui(
     return updates
 
 
-# ---------------------------------------------------------------------------
-# Code-execution path (default)
-# ---------------------------------------------------------------------------
-
-
 def _reflect_code(
     state: IsaacState,
     llm: Any,
@@ -198,7 +184,6 @@ def _reflect_code(
     errors: list[ErrorEntry],
     updates: dict[str, Any],
 ) -> dict[str, Any]:
-    """Reflection path for standard code-execution tasks."""
     log = _latest_log(state)
     code = state.get("code_buffer", "")
     step_desc = active_step.description if active_step else "unknown"
@@ -242,7 +227,6 @@ def _reflect_code(
             )
         )
 
-        # Store in long-term memory
         try:
             from isaac.memory.long_term import get_long_term_memory
 
@@ -256,7 +240,6 @@ def _reflect_code(
         except Exception:
             logger.debug("Long-term memory store skipped.", exc_info=True)
 
-        # Update user profile
         try:
             from isaac.memory.user_profile import get_user_profile
 
@@ -272,13 +255,11 @@ def _reflect_code(
         attempt = len([e for e in errors if e.node == "reflection"]) + 1
         diagnosis = parsed.get("diagnosis", "Unknown failure")
 
-        # ── Refinement loop: try tight Synthesis→Sandbox fix first ──
         try:
             from isaac.nodes.refinement import attempt_refinement
 
             refined = attempt_refinement(state, diagnosis)
             if refined is not None:
-                # Refinement succeeded — record episode and return
                 episodic.record(
                     Episode(
                         task=step_desc,
@@ -328,11 +309,6 @@ def _reflect_code(
 
     updates["current_phase"] = "reflection"
     return updates
-
-
-# ---------------------------------------------------------------------------
-# Public entry point
-# ---------------------------------------------------------------------------
 
 
 def reflection_node(state: IsaacState) -> dict[str, Any]:

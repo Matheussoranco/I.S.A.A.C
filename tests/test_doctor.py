@@ -38,7 +38,6 @@ def test_has_failures_only_counts_fail() -> None:
 
 
 def _local_settings() -> MagicMock:
-    """Settings double for a stock local-first install."""
     s = MagicMock()
     s.llm.llm_provider = "ollama"
     s.llm.model_name = "qwen3.6"
@@ -49,7 +48,6 @@ def _local_settings() -> MagicMock:
 
 
 def test_ollama_check_fails_loudly_when_daemon_is_down() -> None:
-    """Ollama is the default provider, so an unreachable daemon is fatal."""
     with (
         patch("isaac.config.settings.get_settings", return_value=_local_settings()),
         patch("isaac.llm.providers.ollama.health_check", return_value=False),
@@ -71,7 +69,6 @@ def test_ollama_check_names_the_pull_command_for_a_missing_model() -> None:
 
 
 def test_ollama_check_accepts_latest_suffixed_tags() -> None:
-    """`ollama pull qwen3.6` shows up as `qwen3.6:latest` — not a missing model."""
     with (
         patch("isaac.config.settings.get_settings", return_value=_local_settings()),
         patch("isaac.llm.providers.ollama.health_check", return_value=True),
@@ -93,7 +90,6 @@ def test_ollama_check_only_warns_when_a_cloud_provider_is_selected() -> None:
 
 
 def test_install_hints_do_not_name_another_project() -> None:
-    """On PyPI, ``isaac`` is a different project."""
     root = Path(__file__).parents[1]
     files = [*(root / "src").rglob("*.py"), root / "README.md", root / "SETUP.md"]
     files += (root / "docs").glob("*.md")

@@ -23,15 +23,11 @@ from isaac.nodes.computer_use import (
 from isaac.sandbox.manager import _build_xdotool_command
 from tests.conftest import MockLLM
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
 
 _DUMMY_B64 = "aGVsbG8="  # "hello" base64 — non-empty placeholder
 
 
 def _make_mock_executor(screenshot_b64: str = _DUMMY_B64) -> MagicMock:
-    """Build a UIExecutor mock with sensible defaults."""
     executor = MagicMock()
     gui_state = GUIState(screenshot_b64=screenshot_b64)
     executor.get_gui_state.return_value = gui_state
@@ -42,11 +38,6 @@ def _make_mock_executor(screenshot_b64: str = _DUMMY_B64) -> MagicMock:
         screenshot_after_b64=_DUMMY_B64,
     )
     return executor
-
-
-# ---------------------------------------------------------------------------
-# Unit tests — pure helpers
-# ---------------------------------------------------------------------------
 
 
 class TestParseDecision:
@@ -98,11 +89,6 @@ class TestDictToUIAction:
             "sleep",
             "5.0",
         ]
-
-
-# ---------------------------------------------------------------------------
-# Node integration tests (mocked UIExecutor + LLM)
-# ---------------------------------------------------------------------------
 
 
 class TestComputerUseNode:
@@ -158,7 +144,6 @@ class TestComputerUseNode:
         assert len(result["errors"]) == 1
         assert result["errors"][0].node == "computer_use"
         assert "Max UI cycles" in result["errors"][0].message
-        # Cycle counter should equal max_cycles
         assert result["ui_cycle"] == 2
 
     def test_no_active_step_returns_early(self) -> None:
@@ -182,7 +167,6 @@ class TestComputerUseNode:
         state = make_initial_state()
         state["plan"] = [PlanStep(id="s1", description="click button", status="active", mode="ui")]
 
-        # Executor returns empty screenshot → loop should abort immediately
         mock_exec = _make_mock_executor(screenshot_b64="")
 
         import isaac.nodes.computer_use as cu_mod
@@ -199,7 +183,6 @@ class TestComputerUseNode:
         assert result["plan"][0].status == "failed"
 
     def test_skill_candidate_code_buffer_contains_screenshots(self) -> None:
-        """On success the code_buffer JSON must expose before/after screenshots."""
         state = make_initial_state()
         state["plan"] = [PlanStep(id="s1", description="fill form", status="active", mode="ui")]
         state["ui_approval_callback"] = lambda *_args: True
@@ -261,11 +244,6 @@ class TestComputerUseNode:
         mock_exec.act.assert_not_called()
 
 
-# ---------------------------------------------------------------------------
-# shutdown_ui_executor
-# ---------------------------------------------------------------------------
-
-
 class TestShutdownUIExecutor:
     def test_shutdown_idempotent_when_none(self) -> None:
         """Calling shutdown when no executor is running must not raise."""
@@ -279,7 +257,6 @@ class TestShutdownUIExecutor:
             cu_mod._ui_executor = original
 
     def test_shutdown_calls_stop(self) -> None:
-        """shutdown_ui_executor must call stop() on the active executor."""
         import isaac.nodes.computer_use as cu_mod
 
         mock_exec = MagicMock()

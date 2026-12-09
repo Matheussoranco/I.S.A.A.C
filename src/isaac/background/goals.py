@@ -27,11 +27,6 @@ _PAUSED = "paused"
 _COMPLETED = "completed"
 
 
-# ---------------------------------------------------------------------------
-# Data model
-# ---------------------------------------------------------------------------
-
-
 @dataclass
 class Goal:
     """A single persistent goal."""
@@ -45,11 +40,6 @@ class Goal:
     updated_at: str = ""
     completed_at: str = ""
     progress: int = 0  # count of progress marks
-
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
 
 
 def _isaac_home() -> Path:
@@ -119,11 +109,6 @@ def _resolve_goal_id(con: sqlite3.Connection, goal_id: str) -> str | None:
         (_escape_like(goal_id) + "%",),
     ).fetchall()
     return str(rows[0][0]) if len(rows) == 1 else None
-
-
-# ---------------------------------------------------------------------------
-# Public API
-# ---------------------------------------------------------------------------
 
 
 def add_goal(
@@ -281,10 +266,7 @@ def due_goals(*, isaac_home: Path | None = None) -> list[Goal]:
 
 
 def due_goals_context(*, isaac_home: Path | None = None) -> str:
-    """Render due active goals as a context block for agent injection.
-
-    Returns an empty string when there is nothing to inject.
-    """
+    """Render due active goals as a context block for agent injection."""
     goals = due_goals(isaac_home=isaac_home)
     if not goals:
         return ""

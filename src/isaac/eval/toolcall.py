@@ -126,27 +126,22 @@ STUB_TOOLS: list[dict[str, Any]] = [
 #: 20 cases, 4 per tool. Small enough to run on a laptop GPU in minutes,
 #: large enough that one flaky case moves the rate by 5 points, not 25.
 SUITE: list[ToolCallCase] = [
-    # web_search
     ToolCallCase("ws1", "Who won the 2026 Formula 1 constructors' championship?", "web_search"),
     ToolCallCase("ws2", "Find the current population of Belo Horizonte.", "web_search"),
     ToolCallCase("ws3", "What did the ECB decide at its most recent rate meeting?", "web_search"),
     ToolCallCase("ws4", "Look up recent reviews of the Fujifilm X-T5.", "web_search"),
-    # code
     ToolCallCase("cd1", "Compute the 40th Fibonacci number.", "code"),
     ToolCallCase("cd2", "Calculate the standard deviation of 4, 8, 15, 16, 23, 42.", "code"),
     ToolCallCase("cd3", "How many days are between 1999-12-31 and 2026-07-29?", "code"),
     ToolCallCase("cd4", "Find every prime below 200 and give me their sum.", "code"),
-    # read_file
     ToolCallCase("rf1", "Show me what's in config/settings.yaml.", "read_file"),
     ToolCallCase("rf2", "Read notes/meeting-2026-07-01.md and summarise it.", "read_file"),
     ToolCallCase("rf3", "Open data/results.csv so we can look at the columns.", "read_file"),
     ToolCallCase("rf4", "What does the README.md in the workspace say?", "read_file"),
-    # write_file
     ToolCallCase("wf1", "Save the text 'hello world' to output/greeting.txt.", "write_file"),
     ToolCallCase("wf2", "Create todo.md containing a single line: 'buy milk'.", "write_file"),
     ToolCallCase("wf3", 'Write the JSON {"ok": true} into status.json.', "write_file"),
     ToolCallCase("wf4", "Put a one-line Python hello-world into scripts/hi.py.", "write_file"),
-    # browser
     ToolCallCase("br1", "Fetch https://example.com and tell me the heading.", "browser"),
     ToolCallCase("br2", "Read the page at https://docs.python.org/3/library/json.html.", "browser"),
     ToolCallCase("br3", "Open https://news.ycombinator.com and list the top story.", "browser"),
@@ -349,13 +344,6 @@ def _classify(
     known: set[str],
     mode: str,
 ) -> tuple[str, str, str, bool]:
-    """Return ``(outcome, got_tool, text, salvageable)`` for one model turn.
-
-    In ``native`` mode a salvageable call is still scored ``unrecovered``:
-    that is what 1.3.x did with it — returned the blob to the user as a final
-    answer. Scoring it as recovered would credit the baseline with the very
-    fix being measured. ``salvageable`` records it separately.
-    """
     from isaac.agents.tool_repair import looks_like_attempted_call, salvage_tool_calls
 
     text = ai if isinstance(ai, str) else _content_text(ai)
@@ -371,7 +359,6 @@ def _classify(
         calls, _answer = parse_envelope(text, known)
         if calls:
             got = calls[0]["name"]
-            # Under constraint the envelope *is* the native channel.
             return ("native" if got == case.expect_tool else "wrong_tool", got, text, False)
 
     salvaged = salvage_tool_calls(text, known)
@@ -411,21 +398,7 @@ def run_suite(
     progress: bool = False,
     llm: Any | None = None,
 ) -> ToolCallReport:
-    """Run the tool-call suite against *model*.
-
-    Parameters
-    ----------
-    mode:
-        ``"native"``      — bind tools, no repair. The 1.3.x baseline.
-        ``"repair"``      — bind tools, repair + Reflexion on malformed output.
-        ``"constrained"`` — grammar-constrained envelope instead of native calls.
-    reflexion:
-        In ``repair`` mode, issue one corrective retry for unparseable output.
-        Disable to isolate how much the parser alone recovers.
-    llm:
-        Pre-built chat client, bypassing *model*/*base_url*. Used by the tests
-        to score the suite offline against scripted turns.
-    """
+    """Run the tool-call suite against *model*."""
     from langchain_core.messages import HumanMessage, SystemMessage
 
     suite = list(cases if cases is not None else SUITE)

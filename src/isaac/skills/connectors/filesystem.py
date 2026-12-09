@@ -43,13 +43,6 @@ class FileSystemConnector(BaseConnector):
             ]
 
     def _validate_path(self, path: str) -> Path:
-        """Resolve and validate that *path* is within ALLOWED_PATHS.
-
-        Raises
-        ------
-        PermissionError
-            If the path is outside all allowed directories.
-        """
         resolved = Path(path).expanduser().resolve()
         if is_sensitive_path(resolved):
             raise PermissionError(f"Path {resolved} is a protected credential location")
@@ -62,21 +55,7 @@ class FileSystemConnector(BaseConnector):
         raise PermissionError(f"Path {resolved} is outside allowed directories: {self._allowed}")
 
     def run(self, **kwargs: Any) -> dict[str, Any]:
-        """Execute a filesystem operation.
-
-        Parameters
-        ----------
-        action : str
-            One of ``read_file``, ``write_file``, ``list_directory``, ``search_files``.
-        path : str
-            Target file or directory path.
-        content : str
-            Content to write (for ``write_file``).
-        query : str
-            Search string (for ``search_files``).
-        directory : str
-            Directory to search in (for ``search_files``).
-        """
+        """Execute a filesystem operation."""
         action: str = kwargs.get("action", "")
         path: str = kwargs.get("path", "")
 
@@ -109,7 +88,6 @@ class FileSystemConnector(BaseConnector):
     def _write_file(self, path: str, content: str) -> dict[str, Any]:
         try:
             validated = self._validate_path(path)
-            # Create backup if file exists
             if validated.is_file():
                 backup = validated.with_suffix(validated.suffix + ".isaac_backup")
                 shutil.copy2(str(validated), str(backup))

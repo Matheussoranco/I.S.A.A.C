@@ -60,12 +60,6 @@ def _check_settings() -> CheckResult:
 
 
 def _check_ollama() -> CheckResult:
-    """Check the default (local) backend: daemon reachable + models pulled.
-
-    Escalates to ``fail`` when Ollama *is* the selected provider — in that
-    configuration a missing daemon or model means the agent cannot run at all,
-    and the fix is a single named command.
-    """
     severity = "warn"
     try:
         from isaac.config.settings import get_settings
@@ -285,7 +279,6 @@ def _check_connectors() -> list[CheckResult]:
 
 
 def _check_strict_config() -> CheckResult:
-    """Strict mode: unknown ``ISAAC_*`` keys are probable typos (fail)."""
     try:
         from isaac.config.settings import find_unknown_env_vars
 

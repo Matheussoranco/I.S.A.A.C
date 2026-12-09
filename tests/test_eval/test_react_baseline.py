@@ -12,8 +12,6 @@ from isaac.eval.react_baseline import REACT_SYSTEM_PROMPT, react_baseline_runner
 
 
 class ScriptedLLM:
-    """Returns scripted AIMessages in order and records what it was sent."""
-
     def __init__(self, scripted: list[AIMessage]) -> None:
         self._scripted = scripted
         self.calls: list[list[Any]] = []
@@ -77,7 +75,6 @@ def test_same_tools_as_isaac_are_bound(tmp_path: Path) -> None:
 
 
 def test_high_risk_call_goes_through_the_world_approver(tmp_path: Path) -> None:
-    """Denied by the task policy: the email is not sent and the model is told so."""
     llm = ScriptedLLM(
         [
             AIMessage(
@@ -120,6 +117,5 @@ def test_unknown_tool_is_reported_not_raised(tmp_path: Path) -> None:
 
 
 def test_baseline_prompt_is_minimal() -> None:
-    """No ISAAC-specific guidance (provenance rules, planning hints) leaks into the baseline."""
     assert len(REACT_SYSTEM_PROMPT) < 400
     assert "UNTRUSTED" not in REACT_SYSTEM_PROMPT

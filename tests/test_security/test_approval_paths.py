@@ -39,8 +39,6 @@ class Spy(IsaacTool):
 
 
 class ScriptedLLM:
-    """Calls the spy once, then answers."""
-
     def __init__(self, *_a: Any, **_k: Any) -> None:
         self._i = 0
 

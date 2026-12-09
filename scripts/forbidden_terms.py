@@ -17,7 +17,6 @@ FORBIDDEN_PATTERNS = [
     (r"best.in.class", "best-in-class"),
 ]
 
-# Files/patterns to exclude from checking
 EXCLUDE_PATTERNS = [
     r"\.git/",
     r"__pycache__/",
@@ -35,19 +34,12 @@ EXCLUDE_PATTERNS = [
 ALLOWLIST = [
     # ROADMAP-1.0.md discusses the SOTA gate itself — meta discussion is allowed
     (r"docs/ROADMAP-1\.0\.md", r".*", "Roadmap document discusses SOTA gate policy"),
-    # eval/__init__.py documents the gate implementation
     (r"src/isaac/eval/__init__.py", r".*", "Eval module documents SOTA gate"),
-    # eval/gaia.py references the gate
     (r"src/isaac/eval/gaia\.py", r".*", "GAIA eval references SOTA gate"),
-    # README.md references the gate policy
     (r"README\.md", r".*", "README documents SOTA gate policy"),
-    # CHANGELOG.md references the gate
     (r"CHANGELOG\.md", r".*", "Changelog documents SOTA gate"),
-    # LIMITATIONS.md references the gate
     (r"LIMITATIONS\.md", r".*", "Limitations document discusses SOTA gate"),
-    # PRODUCT_ROADMAP.md references the gate
     (r"PRODUCT_ROADMAP\.md", r".*", "Product roadmap documents SOTA gate"),
-    # The script itself defines the patterns and messages
     (r"scripts/forbidden_terms\.py", r".*", "Script defines forbidden patterns and messages"),
 ]
 
@@ -58,7 +50,6 @@ def is_excluded(path: Path) -> bool:
 
 
 def is_allowed(path: Path, line: str) -> bool:
-    # Normalize to forward slashes for pattern matching
     path_str = str(path).replace("\\", "/")
     for file_pat, line_pat, _desc in ALLOWLIST:
         if re.search(file_pat, path_str) and re.search(line_pat, line):

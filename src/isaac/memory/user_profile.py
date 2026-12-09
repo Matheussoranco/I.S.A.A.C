@@ -25,13 +25,7 @@ _DEFAULT_PROFILE: dict[str, Any] = {
 
 
 class UserProfile:
-    """JSON-file-backed user profile.
-
-    Parameters
-    ----------
-    profile_path:
-        Path to the JSON file.  Created on first access.
-    """
+    """JSON-file-backed user profile."""
 
     def __init__(self, profile_path: str | Path | None = None) -> None:
         if profile_path is None or not str(profile_path).strip():
@@ -46,12 +40,7 @@ class UserProfile:
         self._path.parent.mkdir(parents=True, exist_ok=True)
         self._data: dict[str, Any] = self._load()
 
-    # ------------------------------------------------------------------
-    # Persistence
-    # ------------------------------------------------------------------
-
     def _load(self) -> dict[str, Any]:
-        """Load profile from disk, or create a default."""
         if self._path.is_file():
             try:
                 raw = json.loads(self._path.read_text(encoding="utf-8"))
@@ -68,10 +57,6 @@ class UserProfile:
             json.dumps(self._data, indent=2, ensure_ascii=False),
             encoding="utf-8",
         )
-
-    # ------------------------------------------------------------------
-    # Accessors
-    # ------------------------------------------------------------------
 
     @property
     def name(self) -> str:
@@ -100,10 +85,6 @@ class UserProfile:
     @property
     def tags(self) -> list[str]:
         return self._data.get("tags", [])
-
-    # ------------------------------------------------------------------
-    # Mutators
-    # ------------------------------------------------------------------
 
     def set_preference(self, key: str, value: Any) -> None:
         """Set a user preference."""
@@ -157,10 +138,6 @@ class UserProfile:
         """Return a copy of the raw profile data."""
         return dict(self._data)
 
-
-# ---------------------------------------------------------------------------
-# Module-level singleton
-# ---------------------------------------------------------------------------
 
 _instance: UserProfile | None = None
 

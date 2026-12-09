@@ -225,14 +225,11 @@ class AgentRunResult:
     verified_success: bool | None = None
     """Trusted external task validation, not a model self-assessment."""
 
-    # Structured output (if requested)
     structured_output: Any = None
     structured_output_model: str = ""
 
-    # Streaming
     stream_chunks: list[str] = field(default_factory=list)
 
-    # Metadata
     run_id: str = field(default_factory=lambda: uuid.uuid4().hex[:12])
     started_at: float = field(default_factory=time.time)
     completed_at: float = 0.0
@@ -349,7 +346,6 @@ class _RunBoundary:
                 except asyncio.CancelledError:
                     if self.stop():
                         raise
-                    # Cancellation cannot undo an authorized commit.
                     if task is not None:
                         while task.cancelling() > pending_cancellations:
                             task.uncancel()
@@ -418,11 +414,7 @@ def _scrub_prompt(messages: list[Any]) -> list[Any]:
 
 
 def invoke_model(llm: Any, messages: list[Any]) -> Any:
-    """Call the model, and abort the request if the active run stops.
-
-    Cancelling an async request closes its connection, even before the first token.
-    That is what makes a local server stop generating.
-    """
+    """Call the model, and abort the request if the active run stops."""
     from langchain_core.runnables import Runnable
 
     messages = _scrub_prompt(messages)
@@ -512,60 +504,7 @@ class _BackgroundCall:
 
 
 class AgentLoop:
-    """Run an iterative tool-use loop until the model produces a final answer.
-
-    Parameters
-    ----------
-    tools:
-        The tools the model may call.
-    llm:
-        A LangChain chat model.  If ``None``, the configured ``"strong"`` model
-        is used.  Must support ``bind_tools`` for tool calling.
-    system_prompt:
-        Overrides the default agent system prompt.
-    max_iterations:
-        Hard cap on model↔tool round-trips (default 12).
-    max_wall_seconds:
-        Total wall-clock budget for a run (default 600 s). ``0`` disables the
-        budget. When exhausted the loop stops with ``stopped_reason ==
-        "budget_exhausted"`` instead of running forever.
-    max_risk:
-        Tools above this risk level are blocked unless ``auto_approve`` is set.
-        Default 3 keeps risk-4/5 actions (send email, delete file, write
-        calendar) out of autonomous runs.
-    auto_approve:
-        When True, run high-risk tools without human approval. Use with care.
-    approval_callback:
-        Optional ``(tool_name, args, risk_level) -> bool`` asked per high-risk
-        call (real human-in-the-loop approval). Takes precedence over blanket
-        blocking; ``auto_approve`` still bypasses it entirely.
-    on_event:
-        Optional callback ``(kind, data)`` for streaming progress to a UI.
-        Kinds: ``iteration``, ``thought``, ``tool_call``, ``tool_result``,
-        ``final``, ``error``, ``stream``.
-    trace_store:
-        Optional :class:`TraceStore`; when set, every run and its event stream
-        is persisted for later inspection via ``isaac trace``.
-    llm_retries:
-        Transient LLM failures are retried this many times with backoff.
-    context_budget_chars:
-        When the transcript exceeds this size, older tool outputs are stubbed
-        so long runs don't overflow the model context.
-    repair_tool_calls:
-        Attempt to salvage malformed tool calls from text output.
-    reflexion_retries:
-        Number of Reflexion retries for unparseable tool calls.
-    constrained_decoding:
-        Use grammar-constrained decoding for tool calls (envelope mode).
-    should_stop:
-        Optional callback to check for external stop signals.
-    task_validator:
-        Optional callable to verify task completion externally.
-    structured_output_model:
-        Optional Pydantic model for structured output parsing.
-    stream_callback:
-        Optional callback for streaming token-by-token output.
-    """
+    """Run an iterative tool-use loop until the model produces a final answer."""
 
     def __init__(
         self,
@@ -618,10 +557,6 @@ class AgentLoop:
         self.max_tool_calls = max(0, max_tool_calls)
         self.no_progress_limit = max(1, no_progress_limit)
         self.repeat_call_limit = max(1, repeat_call_limit)
-
-    # ------------------------------------------------------------------
-    # Internals
-    # ------------------------------------------------------------------
 
     def _emit(self, kind: str, **data: Any) -> None:
         if self._trace_store is not None and self._trace_run_id:
@@ -683,7 +618,6 @@ class AgentLoop:
 
     @staticmethod
     def _consume_capability(name: str) -> bool:
-        """Spend a scoped, use-limited, expiring operator grant for *name*, if one exists."""
         try:
             from isaac.security.capabilities import get_token_store
 
@@ -694,7 +628,6 @@ class AgentLoop:
 
     @staticmethod
     def _grant_capability(name: str, issued_by: str) -> bool:
-        """Create and immediately consume a short-lived, one-use execution grant."""
         try:
             from isaac.security.capabilities import get_token_store
 
@@ -990,8 +923,6 @@ class AgentLoop:
         )
 
     def _compact_messages(self, messages: list[Any]) -> None:
-        """Stub older tool outputs and tool observations in place when the
-        transcript exceeds the context budget, keeping recent messages verbatim."""
         from langchain_core.messages import HumanMessage, ToolMessage
 
         if not self.context_budget_chars:
@@ -1022,7 +953,6 @@ class AgentLoop:
         await asyncio.sleep(delay)
 
     async def _invoke_with_retry(self, llm: Any, messages: list[Any]) -> Any:
-        """Call the LLM, retrying transient failures with exponential backoff."""
         last_exc: Exception | None = None
         boundary = _active_boundary.get() or _RunBoundary(should_stop=self._should_stop)
         for attempt in range(self.llm_retries + 1):
@@ -1047,7 +977,6 @@ class AgentLoop:
         raise last_exc
 
     async def _stream_with_retry(self, llm: Any, messages: list[Any]) -> AsyncIterator[str]:
-        """Stream the LLM response token by token."""
         boundary = _active_boundary.get() or _RunBoundary(should_stop=self._should_stop)
         last_exc: Exception | None = None
         for attempt in range(self.llm_retries + 1):
@@ -1088,11 +1017,9 @@ class AgentLoop:
                 logger.debug("aclose failed for tool %s", tool.name, exc_info=True)
 
     async def _parse_structured_output(self, text: str) -> Any:
-        """Parse structured output from text using the configured model."""
         if not self._structured_output_model or not PYDANTIC_AVAILABLE:
             return None
         try:
-            # Try to extract JSON from the text
             import re
 
             json_match = re.search(r"\{.*\}", text, re.DOTALL)
@@ -1102,10 +1029,6 @@ class AgentLoop:
         except Exception as e:
             logger.debug("Structured output parsing failed: %s", e)
         return None
-
-    # ------------------------------------------------------------------
-    # Public API
-    # ------------------------------------------------------------------
 
     async def arun(
         self, task: str, context: str = "", *, attachments: list[dict] | None = None
@@ -1412,7 +1335,6 @@ class AgentLoop:
                 if reason == "tool_call_budget":
                     break
 
-                # End-of-iteration streak updates.
                 if made_progress:
                     no_progress_streak = 0
                 else:
@@ -1463,7 +1385,6 @@ class AgentLoop:
                     logger.debug("trace finish failed", exc_info=True)
                 self._trace_run_id = None
 
-        # Parse structured output if configured
         structured = await self._parse_structured_output(final_text)
 
         result = AgentRunResult(
@@ -1546,7 +1467,6 @@ class AgentLoop:
         context: str,
         attachments: list[dict] | None,
     ) -> AsyncIterator[str]:
-        """Internal streaming implementation."""
         from langchain_core.messages import HumanMessage, SystemMessage
 
         boundary = _active_boundary.get()
@@ -1570,7 +1490,6 @@ class AgentLoop:
 
 
 def _content_text(message: Any) -> str:
-    """Extract plain text from an AIMessage whose content may be str or blocks."""
     content = getattr(message, "content", "")
     if isinstance(content, str):
         return content.strip()
@@ -1608,18 +1527,7 @@ def build_default_agent[T: BaseModel](
     max_tool_calls: int = _DEFAULT_MAX_TOOL_CALLS,
     verifier: Verifier | None = None,
 ) -> AgentLoop:
-    """Construct an :class:`AgentLoop` wired with all registered built-in tools.
-
-    Parameters
-    ----------
-    only:
-        If given, restrict the agent to tools whose names are in this list.
-    repair_tool_calls, reflexion_retries, constrained_decoding:
-        Small-model reliability settings. ``None`` reads the corresponding
-        ``ISAAC_*`` environment variable (as written by
-        :func:`isaac.llm.presets.apply_preset`), so a preset configures the
-        agent without every call site having to thread the flags through.
-    """
+    """Construct an :class:`AgentLoop` wired with all registered built-in tools."""
     from isaac.tools import register_all_tools
 
     registry = register_all_tools()

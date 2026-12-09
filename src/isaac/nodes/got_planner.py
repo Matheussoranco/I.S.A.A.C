@@ -24,12 +24,7 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class PlanDAG:
-    """DAG representation of a multi-step plan.
-
-    Wraps a list of :class:`PlanStep` into a NetworkX DiGraph for
-    topological ordering, parallelism detection, and critical-path
-    analysis.
-    """
+    """DAG representation of a multi-step plan."""
 
     steps: list[PlanStep] = field(default_factory=list)
 
@@ -38,7 +33,6 @@ class PlanDAG:
         self._build()
 
     def _build(self) -> None:
-        """Populate the internal graph from the step list."""
         self._graph.clear()
         step_map = {s.id: s for s in self.steps}
         valid_ids = set(step_map)
@@ -85,10 +79,6 @@ class PlanDAG:
             if step.id in self._graph:
                 self._graph.nodes[step.id]["status"] = step.status
 
-    # ------------------------------------------------------------------
-    # Queries
-    # ------------------------------------------------------------------
-
     def ready_steps(self) -> list[PlanStep]:
         """Return all steps whose dependencies are satisfied and status is pending."""
         ready: list[PlanStep] = []
@@ -105,12 +95,7 @@ class PlanDAG:
         return ready
 
     def activate_ready(self, limit: int | None = None) -> list[PlanStep]:
-        """Mark ready steps as ``"active"`` and return them.
-
-        ``limit`` keeps the sequential executor from activating work it
-        cannot consume in the current graph pass.  ``None`` activates the
-        complete ready frontier for parallel execution.
-        """
+        """Mark ready steps as ``"active"`` and return them."""
         ready = self.ready_steps()
         if limit is not None:
             ready = ready[: max(limit, 0)]
@@ -129,10 +114,7 @@ class PlanDAG:
             return [s.id for s in self.steps]
 
     def critical_path(self) -> list[str]:
-        """Return the longest path through the DAG (critical path).
-
-        Uses unweighted longest path via DAG longest path algorithm.
-        """
+        """Return the longest path through the DAG (critical path)."""
         try:
             return nx.dag_longest_path(self._graph)
         except nx.NetworkXUnfeasible:

@@ -25,7 +25,6 @@ VERIFY_TIMEOUT = 15
 
 @pytest.fixture(autouse=True)
 def host_fallback_for_verifier_unit_tests(monkeypatch: pytest.MonkeyPatch):
-    """Use the explicitly opted-in host fallback only in this isolated unit module."""
     from isaac.memory import skill_verification
 
     monkeypatch.setattr(
@@ -218,7 +217,6 @@ class TestLibraryGate:
         assert SkillLibrary(tmp_path).promotion_stats()["rejected"] == 1
 
     def test_gate_can_be_disabled(self, tmp_path: Path) -> None:
-        """verify=False restores the pre-1.5.0 promote-on-faith behaviour."""
         lib = SkillLibrary(tmp_path)
         outcome = lib.commit(_candidate("unchecked", "def f(:\n    pass"), verify=False)
 

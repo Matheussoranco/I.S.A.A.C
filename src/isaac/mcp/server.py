@@ -39,11 +39,6 @@ SERVER_NAME = "I.S.A.A.C."
 SERVER_VERSION = __version__
 
 
-# ---------------------------------------------------------------------------
-# JSON-RPC helpers
-# ---------------------------------------------------------------------------
-
-
 def _ok(req_id: Any, result: Any) -> dict[str, Any]:
     return {"jsonrpc": "2.0", "id": req_id, "result": result}
 
@@ -59,11 +54,6 @@ def _send(obj: dict[str, Any]) -> None:
     line = json.dumps(obj, ensure_ascii=False)
     sys.stdout.write(line + "\n")
     sys.stdout.flush()
-
-
-# ---------------------------------------------------------------------------
-# Request handlers
-# ---------------------------------------------------------------------------
 
 
 def _handle_initialize(req: dict[str, Any]) -> dict[str, Any]:
@@ -118,11 +108,6 @@ _DISPATCH = {
 }
 
 
-# ---------------------------------------------------------------------------
-# Main server loop
-# ---------------------------------------------------------------------------
-
-
 def run_server() -> None:
     """Run the MCP stdio server until EOF."""
     from isaac.security.egress import activate_runtime_egress_guard
@@ -161,7 +146,6 @@ def run_server() -> None:
 
         if handler is None:
             if method in _DISPATCH:
-                # It's a notification — no response
                 continue
             _send(_err(req.get("id"), -32601, f"Method not found: {method!r}"))
             continue

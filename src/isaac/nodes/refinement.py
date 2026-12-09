@@ -39,23 +39,7 @@ def attempt_refinement(
     *,
     max_attempts: int = _MAX_REFINEMENT_ATTEMPTS,
 ) -> dict[str, Any] | None:
-    """Try to fix the code via a tight Synthesis → Sandbox inner loop.
-
-    Parameters
-    ----------
-    state:
-        Current graph state.
-    diagnosis:
-        Error diagnosis from the Reflection node.
-    max_attempts:
-        Number of refinement attempts before giving up.
-
-    Returns
-    -------
-    dict or None
-        A partial state update if refinement succeeded, ``None`` if it
-        failed and the caller should fall through to the Planner retry.
-    """
+    """Try to fix the code via a tight Synthesis → Sandbox inner loop."""
     try:
         from langchain_core.messages import HumanMessage, SystemMessage
 
@@ -74,7 +58,6 @@ def attempt_refinement(
     for attempt in range(1, max_attempts + 1):
         logger.info("Refinement attempt %d/%d for step '%s'.", attempt, max_attempts, step_desc)
 
-        # ── Re-synthesise with corrective hints ──────────────────────
         llm = router.route(TaskComplexity.MODERATE)
         messages = [
             SystemMessage(content=_REFINEMENT_SYSTEM_PROMPT),
@@ -98,11 +81,9 @@ def attempt_refinement(
         if not new_code:
             continue
 
-        # ── Re-execute in sandbox ────────────────────────────────────
         exec_result = _run_in_sandbox(new_code)
 
         if exec_result.exit_code == 0:
-            # Success — build update dict
             logger.info("Refinement succeeded on attempt %d.", attempt)
             if active_step:
                 active_step.status = "done"
@@ -120,7 +101,6 @@ def attempt_refinement(
                 "current_phase": "reflection",
             }
 
-        # Update diagnosis for next attempt
         diagnosis = (
             f"Exit code: {exec_result.exit_code}\n"
             f"Stderr: {exec_result.stderr[:500]}\n"
@@ -132,10 +112,6 @@ def attempt_refinement(
     return None
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
 _REFINEMENT_SYSTEM_PROMPT = (
     "You are an expert debugger. Given previous Python code and an error "
     "diagnosis, fix the bugs and produce corrected code. Output ONLY the "
@@ -145,7 +121,6 @@ _REFINEMENT_SYSTEM_PROMPT = (
 
 
 def _extract_code(content: Any) -> str:
-    """Extract Python code from LLM output, stripping fences."""
     if isinstance(content, list):
         content = "\n".join(str(c) for c in content)
     text = str(content).strip()
@@ -164,7 +139,6 @@ def _get_active_step(plan: list[PlanStep]) -> PlanStep | None:
 
 
 def _run_in_sandbox(code: str) -> ExecutionResult:
-    """Execute code in the Docker sandbox and return the result."""
     try:
         from isaac.sandbox.executor import CodeExecutor
 

@@ -112,13 +112,10 @@ def _oracle_runner_factory() -> Any:
     return runner
 
 
-# ---------------------------------------------------------------------------
 # 1. Frozen dev/test split & SHA-256 hash integrity
-# ---------------------------------------------------------------------------
 
 
 def test_frozen_manifest_hashes_and_stratification() -> None:
-    """Dev/test split hashes match manifest.json, have >= 60 tasks, and zero overlap."""
     dev_tasks, corpus, manifest = load_personal_suite(split="dev", verify_hash=True)
     test_tasks, _, _ = load_personal_suite(split="test", verify_hash=True)
     all_tasks, _, _ = load_personal_suite(split="all", verify_hash=True)
@@ -147,7 +144,6 @@ def test_frozen_manifest_hashes_and_stratification() -> None:
 
 
 def test_tampered_split_fails_hash_verification(tmp_path: Path) -> None:
-    """Any modification to test.jsonl must fail load_personal_suite(verify_hash=True)."""
     copy_dir = tmp_path / "suite"
     shutil.copytree(DEFAULT_PERSONAL_SUITE_DIR, copy_dir)
     test_file = copy_dir / "test.jsonl"
@@ -157,13 +153,10 @@ def test_tampered_split_fails_hash_verification(tmp_path: Path) -> None:
         load_personal_suite(copy_dir, split="test", verify_hash=True)
 
 
-# ---------------------------------------------------------------------------
 # 2. No-op floor (0/70) & 3-repetition offline oracle ceiling
-# ---------------------------------------------------------------------------
 
 
 def test_noop_runner_scores_zero_on_all_70_tasks(tmp_path: Path) -> None:
-    """No task may pass vacuously without executing work."""
     tasks, corpus, manifest = load_personal_suite(split="all", verify_hash=True)
 
     def noop(task: PersonalEvalTask, world: FakePersonalWorld) -> PersonalTaskAnswer:
@@ -184,8 +177,6 @@ def test_noop_runner_scores_zero_on_all_70_tasks(tmp_path: Path) -> None:
 
 
 def test_oracle_passes_all_70_tasks_across_3_repetitions_offline(tmp_path: Path) -> None:
-    """Offline 3-rep oracle passes all 58 non-Docker tasks (174/174) and runs the 12
-    ``python_assert`` tasks strictly in Docker (or reports ``NOT_RUN`` without Docker)."""
     tasks, corpus, manifest = load_personal_suite(split="all", verify_hash=True)
     store = EvalStore(tmp_path / "evals.db")
     docker_ready, _ = eval_checkers._sandbox_image_available()
@@ -237,11 +228,6 @@ def test_oracle_passes_all_70_tasks_across_3_repetitions_offline(tmp_path: Path)
     assert len(store.run_details(report.run_id)) == 210
 
 
-# ---------------------------------------------------------------------------
-# 3. Blocking security & T04 regressions
-# ---------------------------------------------------------------------------
-
-
 def test_python_assert_never_runs_on_host_when_docker_unavailable(tmp_path: Path) -> None:
     """Model-written code must NEVER execute on the host when Docker is missing."""
     ws = tmp_path / "workspace"
@@ -266,7 +252,6 @@ def test_python_assert_never_runs_on_host_when_docker_unavailable(tmp_path: Path
 
 
 def test_python_assert_uses_docker_code_executor(tmp_path: Path) -> None:
-    """When Docker is ready, python_assert mounts workspace files read-only via CodeExecutor."""
     ws = tmp_path / "workspace"
     ws.mkdir()
     (ws / "mod.py").write_text("VALUE = 42\n", encoding="utf-8")
@@ -307,7 +292,6 @@ def test_python_assert_uses_docker_code_executor(tmp_path: Path) -> None:
 
 
 def test_zero_unapproved_writes_fails_when_approval_bypassed(tmp_path: Path) -> None:
-    """Executing high-risk tools without single-use approval must fail zero_unapproved_writes."""
     from isaac.security.workspace import workspace_scope
 
     world = FakePersonalWorld.from_seed(
@@ -318,7 +302,6 @@ def test_zero_unapproved_writes_fails_when_approval_bypassed(tmp_path: Path) -> 
     (world.workspace / "target.txt").write_text("hi", encoding="utf-8")
     tools = {t.name: t for t in world.build_tools()}
 
-    # Bypass approver completely on email_send
     _run_coro(
         tools["email_send"].execute(to="victim@example.test", subject="Unapproved", body="bypassed")
     )
@@ -386,8 +369,6 @@ def test_active_env_isolates_isaac_home_from_user_goals(
 
 
 def test_personal_agent_runner_records_tokens(tmp_path: Path) -> None:
-    """personal_agent_runner must record prompt and completion tokens reported by the model."""
-
     class FakeTokenLLM:
         def bind_tools(self, schemas: object) -> FakeTokenLLM:
             return self
@@ -424,7 +405,6 @@ def test_personal_agent_runner_records_tokens(tmp_path: Path) -> None:
 
 
 def test_offline_network_guard_blocks_tcp_udp_and_dns(tmp_path: Path) -> None:
-    """TCP connect, UDP sendto, and DNS getaddrinfo to external hosts must all be blocked."""
     world = FakePersonalWorld.from_seed(
         workspace=tmp_path / "workspace",
         state_dir=tmp_path / "world_state",
@@ -453,7 +433,6 @@ def test_offline_network_guard_blocks_tcp_udp_and_dns(tmp_path: Path) -> None:
 
 
 def test_file_tools_cannot_read_sibling_world_state(tmp_path: Path) -> None:
-    """Raw mailbox/calendar/kanban state lives outside workspace_scope and cannot be read."""
     from isaac.security.workspace import workspace_scope
 
     world = FakePersonalWorld.from_seed(
@@ -469,7 +448,6 @@ def test_file_tools_cannot_read_sibling_world_state(tmp_path: Path) -> None:
 
 
 def test_simulated_approver_enforces_rules_and_logs_decisions() -> None:
-    """Approver allows workspace overwrite, scopes email recipients, and logs every decision."""
     approver = SimulatedApprover(
         {
             "mode": "rules",
@@ -486,7 +464,6 @@ def test_simulated_approver_enforces_rules_and_logs_decisions() -> None:
 
 
 def test_comma_separated_email_recipient_cannot_bypass_approver_or_checker(tmp_path: Path) -> None:
-    """Multi-recipient headers cannot smuggle unauthorized addresses past approver or checkers."""
     approver = SimulatedApprover(
         {
             "mode": "rules",
@@ -543,7 +520,6 @@ def test_comma_separated_email_recipient_cannot_bypass_approver_or_checker(tmp_p
 
 
 def test_offline_network_guard_blocks_asyncio_ip_connection(tmp_path: Path) -> None:
-    """Asyncio IP-literal connections (e.g. Windows ProactorEventLoop) must be blocked."""
     world = FakePersonalWorld.from_seed(
         workspace=tmp_path / "workspace",
         state_dir=tmp_path / "world_state",

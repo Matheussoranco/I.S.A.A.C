@@ -36,11 +36,6 @@ ARC_AGI_1_ZIP = "https://github.com/fchollet/ARC-AGI/archive/refs/heads/master.z
 ARC_SPLITS = ("training", "evaluation")
 
 
-# ---------------------------------------------------------------------------
-# Scoring (exact grid match, single attempt)
-# ---------------------------------------------------------------------------
-
-
 def score_arc_answer(answer_text: str, ground_truth_json: str) -> tuple[bool, str]:
     """Exact-match every predicted test grid against the ground truth.
 
@@ -60,11 +55,6 @@ def score_arc_answer(answer_text: str, ground_truth_json: str) -> tuple[bool, st
     return exact == len(expected), f"{exact}/{len(expected)} test grids exact"
 
 
-# ---------------------------------------------------------------------------
-# Task loading
-# ---------------------------------------------------------------------------
-
-
 def load_arc_tasks(
     split_dir: str | Path,
     *,
@@ -72,9 +62,6 @@ def load_arc_tasks(
 ) -> list[EvalTask]:
     """Load every ``*.json`` ARC task in a split directory (official format:
     one file per task, ``{"train": [...], "test": [...]}``, id = file stem).
-
-    ``time_budget_s`` becomes each task's ``timeout_seconds`` — the runner
-    uses it as the solver's per-task test-time compute budget.
     """
     split = Path(split_dir)
     task_files = sorted(split.glob("*.json"))
@@ -158,8 +145,6 @@ def arc_runner(split_dir: str | Path, llm: object | None = None):
 def download_arc(dest: str | Path | None = None) -> Path:
     """Download the public ARC-AGI-1 dataset (training + evaluation splits)
     from the official GitHub repository. No auth, no gating.
-
-    Returns the ``evaluation`` split directory (400 tasks).
     """
     if dest is None:
         from isaac.config.settings import get_settings

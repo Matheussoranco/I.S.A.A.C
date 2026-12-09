@@ -63,10 +63,6 @@ def _diagnose_pair(
     expected: Grid,
     actual: Grid | None,
 ) -> PairFailure | None:
-    """Describe an isolated candidate prediction if it doesn't match expected.
-
-    Returns None if the pair passes (no failure).
-    """
     if actual is None:
         return PairFailure(
             pair_index=pair_idx,
@@ -107,7 +103,6 @@ def _diagnose_pair(
 
 
 def _format_failure(f: PairFailure) -> str:
-    """Format a PairFailure into a human-readable block for the LLM prompt."""
     lines: list[str] = [f"### Pair {f.pair_index + 1}: FAILED"]
 
     lines.append("**Input:**")
@@ -149,7 +144,6 @@ def _format_failure(f: PairFailure) -> str:
 
 
 def _training_accuracy(code: str, task: ArcTask) -> tuple[float, list[PairFailure]]:
-    """Return (accuracy_0_to_1, list_of_failures) for *code* on *task*."""
     from isaac.arc.sandbox_runner import run_candidate
 
     predictions = run_candidate(code, [pair.input for pair in task.train])
@@ -202,7 +196,6 @@ def _build_refinement_prompt(
     n_train: int,
     analogy_hint: str = "",
 ) -> list[Any]:
-    """Build the LLM refinement prompt showing failures with visual diffs."""
     from langchain_core.messages import HumanMessage, SystemMessage
 
     n_fail = len(failures)
@@ -256,31 +249,9 @@ def arc_self_refine(
     time_budget_s: float = 60.0,
     analogy_hint: str = "",
 ) -> RefinementResult:
-    """Iteratively refine a solve() function until it passes all training pairs.
-
-    Parameters
-    ----------
-    task:
-        The ARC task with training pairs used as the verification oracle.
-    llm:
-        LangChain LLM instance.
-    initial_code:
-        Starting solve() function (e.g. from first LLM synthesis attempt).
-    max_iterations:
-        Maximum number of LLM refinement calls.
-    time_budget_s:
-        Wall-clock time limit.
-    analogy_hint:
-        Optional string from the analogy engine to include in prompts.
-
-    Returns
-    -------
-    RefinementResult
-        Best code found and convergence metadata.
-    """
+    """Iteratively refine a solve() function until it passes all training pairs."""
     t_start = time.perf_counter()
 
-    # Evaluate initial code
     acc, failures = _training_accuracy(initial_code, task)
     best_code = initial_code
     best_acc = acc
@@ -312,7 +283,6 @@ def arc_self_refine(
         if not failures:
             break
 
-        # Build refinement prompt and call LLM
         prompt = _build_refinement_prompt(
             current_code=best_code,
             failures=failures,
@@ -330,7 +300,6 @@ def arc_self_refine(
             logger.warning("ARC self-refine: LLM call failed: %s", exc)
             break
 
-        # Extract revised code
         match = _CODE_FENCE.search(content)
         if not match:
             logger.warning("ARC self-refine: no code block in LLM response (iter %d)", iteration)
@@ -396,10 +365,7 @@ def refine_and_predict(
     time_budget_s: float = 60.0,
     analogy_hint: str = "",
 ) -> tuple[str, list[Grid | None], float]:
-    """Run self-refinement and return (best_code, test_predictions, train_accuracy).
-
-    This is the main entry point used by ``solver.py``.
-    """
+    """Run self-refinement and return (best_code, test_predictions, train_accuracy)."""
     result = arc_self_refine(
         task=task,
         llm=llm,

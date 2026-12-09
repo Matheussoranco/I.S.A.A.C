@@ -71,11 +71,7 @@ def paired_differences(a: Mapping[str, float], b: Mapping[str, float]) -> dict[s
 
 
 def sign_flip_pvalue(diffs: Sequence[float], *, n_perm: int = 100_000, seed: int = 0) -> float:
-    """Two-sided paired permutation test of mean difference = 0.
-
-    Exact enumeration of all ``2**n`` sign flips for up to 20 non-zero
-    differences, seeded Monte Carlo above that.
-    """
+    """Two-sided paired permutation test of mean difference = 0."""
     nonzero = [d for d in diffs if d != 0]
     if not nonzero:
         return 1.0

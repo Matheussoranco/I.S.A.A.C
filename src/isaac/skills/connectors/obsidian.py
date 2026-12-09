@@ -70,7 +70,6 @@ class ObsidianConnector(BaseConnector):
     def _iter_markdown(
         self, base: Path, vault: Path, *, max_files: int = MAX_SCAN_FILES
     ) -> list[Path]:
-        """Bounded ``*.md`` scan: skips hidden dirs, caps files + wall time."""
         out: list[Path] = []
         deadline = time.monotonic() + SCAN_TIMEOUT_SECONDS
         scanned = 0
@@ -93,23 +92,7 @@ class ObsidianConnector(BaseConnector):
         return out
 
     def run(self, **kwargs: Any) -> dict[str, Any]:
-        """Run an Obsidian vault operation.
-
-        Parameters
-        ----------
-        action : str
-            ``"list"`` — list notes, ``"read"`` — read a note,
-            ``"write"`` — create/update a note, ``"search"`` — full-text
-            search across notes.
-        path : str
-            Relative path within the vault (for ``read`` / ``write``).
-        content : str
-            Markdown content (for ``write``).
-        query : str
-            Search term (for ``search``).
-        folder : str
-            Subfolder to restrict listing / search (default ``""`` = root).
-        """
+        """Run an Obsidian vault operation."""
         action: str = kwargs.get("action", "list")
 
         try:
@@ -204,7 +187,6 @@ class ObsidianConnector(BaseConnector):
             except OSError:
                 continue
             if query in text.lower():
-                # Extract a snippet around the first match
                 idx = text.lower().index(query)
                 start = max(0, idx - 80)
                 end = min(len(text), idx + len(query) + 80)

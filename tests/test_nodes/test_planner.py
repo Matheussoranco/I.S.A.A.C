@@ -57,12 +57,7 @@ class TestPlannerNode:
         assert len(result["plan"]) == 1
         assert result["plan"][0].id == "s1"
 
-    # ------------------------------------------------------------------
-    # Dependency-aware step scheduling
-    # ------------------------------------------------------------------
-
     def test_dependency_blocks_activation(self) -> None:
-        """Step s2 depends on s1 — only s1 should be active initially."""
         state = make_initial_state()
         state["hypothesis"] = "multi-step"
 
@@ -112,10 +107,6 @@ class TestPlannerNode:
 
         assert [step.status for step in result["plan"]] == ["active", "active"]
 
-    # ------------------------------------------------------------------
-    # Episodic context injection
-    # ------------------------------------------------------------------
-
     def setup_method(self) -> None:
         reset_episodic_memory()
 
@@ -123,7 +114,6 @@ class TestPlannerNode:
         reset_episodic_memory()
 
     def test_episodic_context_passed_to_prompt(self) -> None:
-        """The planner should pass episodic memory context to the prompt."""
         mem = get_episodic_memory()
         mem.record(
             Episode(

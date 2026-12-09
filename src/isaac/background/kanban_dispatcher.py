@@ -82,27 +82,7 @@ def subprocess_spawner(task: Task, *, workspace: Path, profile: str) -> Any:
 
 
 class KanbanDispatcher:
-    """Promote, reclaim, and dispatch kanban tasks to profile-owned agents.
-
-    Parameters
-    ----------
-    board:
-        The shared :class:`KanbanBoard` instance.
-    profiles:
-        Profile names allowed to receive tasks.  ``None`` (default) accepts
-        any assignee and falls back to the active profile for unassigned
-        tasks.  An explicit list restricts dispatch to those profiles.
-    max_concurrent:
-        Upper bound of simultaneously running claims this dispatcher
-        maintains.
-    stale_seconds:
-        Claims with no heartbeat for this long are reclaimed.
-    spawner:
-        Callable ``(task, workspace=Path, profile=str) -> Any`` used to
-        launch an agent.  Defaults to :func:`subprocess_spawner`.
-    workspace_root:
-        Override the per-task workspace root (tests pass a tmp dir).
-    """
+    """Promote, reclaim, and dispatch kanban tasks to profile-owned agents."""
 
     def __init__(
         self,
@@ -123,8 +103,6 @@ class KanbanDispatcher:
         self.workspace_root = workspace_root
         self.processes: dict[str, Any] = {}
 
-    # ------------------------------------------------------------------
-
     def _allowed(self, profile: str) -> bool:
         return self.profiles is None or profile in self.profiles
 
@@ -138,12 +116,8 @@ class KanbanDispatcher:
         except Exception:
             return "default"
 
-    # ------------------------------------------------------------------
-
     def reclaim_stale(self, now: datetime | None = None) -> list[Task]:
-        """Reset running tasks whose heartbeat went stale back to ``ready``.
-
-        Returns the list of reclaimed tasks."""
+        """Reset running tasks whose heartbeat went stale back to ``ready``."""
         now = now or datetime.now(UTC)
         reclaimed: list[Task] = []
         for task in self.board.list_tasks(status="running"):
@@ -181,12 +155,8 @@ class KanbanDispatcher:
             logger.warning("Reclaimed stale claim on task %s (id=%s)", updated.id, task.assignee)
         return recovered
 
-    # ------------------------------------------------------------------
-
     def dispatch_once(self) -> list[str]:
-        """One dispatch pass: reclaim stale, promote ready, spawn agents.
-
-        Returns the ids of tasks dispatched during this pass."""
+        """One dispatch pass: reclaim stale, promote ready, spawn agents."""
         self.reclaim_stale()
         self._reap_processes()
         ready = self.board.list_ready()
@@ -229,8 +199,6 @@ class KanbanDispatcher:
                     self.processes.pop(task_id, None)
             except Exception:
                 logger.debug("Could not reap process for %s", task_id, exc_info=True)
-
-    # ------------------------------------------------------------------
 
     def run_forever(
         self,

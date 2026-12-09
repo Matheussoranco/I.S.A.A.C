@@ -39,13 +39,10 @@ if TYPE_CHECKING:
     )
 
 
-# ---------------------------------------------------------------------------
 # Soul preamble — injected into every system message
-# ---------------------------------------------------------------------------
 
 
 def _soul_preamble() -> str:
-    """Return the SOUL identity preamble for system prompts."""
     try:
         from isaac.identity.soul import soul_system_prompt
 
@@ -55,13 +52,10 @@ def _soul_preamble() -> str:
 
 
 def _sys(role_content: str) -> SystemMessage:
-    """Build a SystemMessage with the SOUL preamble prepended."""
     return SystemMessage(content=_soul_preamble() + role_content)
 
 
-# ---------------------------------------------------------------------------
 # System personas (role-specific content; soul preamble added lazily via _sys)
-# ---------------------------------------------------------------------------
 
 _PERCEPTION_CONTENT = (
     "You are the Perception module of I.S.A.A.C., a neuro-symbolic autonomous agent. "
@@ -172,11 +166,6 @@ _SKILL_ABSTRACTION_UI_CONTENT = (
 )
 
 
-# ---------------------------------------------------------------------------
-# Prompt builders
-# ---------------------------------------------------------------------------
-
-
 def perception_prompt(
     user_input: str,
     world_model: WorldModel,
@@ -208,11 +197,7 @@ def perception_multimodal_prompt(
     screenshot_b64: str,
     context: str = "",
 ) -> list[BaseMessage]:
-    """Build a multimodal prompt for Perception when a screenshot is provided.
-
-    The LLM receives both the text request and the current screen state,
-    enabling it to extract GUI observations and detect ``task_mode``.
-    """
+    """Build a multimodal prompt for Perception when a screenshot is provided."""
     context_block = f"## Relevant memory\n{context}\n\n" if context else ""
     text_block = (
         f"## User request\n{user_text}\n\n"
@@ -372,20 +357,12 @@ def skill_abstraction_prompt(
     ]
 
 
-# ---------------------------------------------------------------------------
-# Computer-Use prompt builders (new)
-# ---------------------------------------------------------------------------
-
-
 def synthesis_ui_prompt(
     step: PlanStep,
     gui_state: GUIState,
     screenshot_b64: str,
 ) -> list[BaseMessage]:
-    """Build a multimodal prompt for Synthesis in 'ui' mode.
-
-    Returns a UIAction JSON array targeting elements visible in the screenshot.
-    """
+    """Build a multimodal prompt for Synthesis in 'ui' mode."""
     elements_summary = [
         {"label": e.label, "role": e.role, "bbox": list(e.bbox), "text": e.text}
         for e in gui_state.elements
@@ -446,10 +423,7 @@ def computer_use_prompt(
     gui_state: GUIState,
     ui_cycle: int,
 ) -> list[BaseMessage]:
-    """Build the per-cycle prompt for the ComputerUse node.
-
-    The LLM decides whether the step is done or emits the next UIAction.
-    """
+    """Build the per-cycle prompt for the ComputerUse node."""
     pending_summary = [
         {"type": a.type, "description": a.description}
         for a in pending_actions[:5]  # show at most 5 queued
@@ -484,10 +458,7 @@ def reflection_ui_prompt(
     screenshot_after_b64: str,
     error: str,
 ) -> list[BaseMessage]:
-    """Build a multimodal reflection prompt for Computer-Use steps.
-
-    The LLM compares before/after screenshots to judge success.
-    """
+    """Build a multimodal reflection prompt for Computer-Use steps."""
     action_dict = {
         "type": action.type,
         "x": action.x,
@@ -529,10 +500,7 @@ def skill_abstraction_ui_prompt(
     screenshot_before_b64: str,
     screenshot_after_b64: str,
 ) -> list[BaseMessage]:
-    """Build a multimodal prompt for UI skill abstraction.
-
-    The LLM converts a UIAction trace + screenshots into a Playwright function.
-    """
+    """Build a multimodal prompt for UI skill abstraction."""
     trace_dicts = [
         {
             "type": a.type,
@@ -570,9 +538,7 @@ def skill_abstraction_ui_prompt(
     return [_sys(_SKILL_ABSTRACTION_UI_CONTENT), HumanMessage(content=content)]
 
 
-# ---------------------------------------------------------------------------
 # ARC-AGI prompt builders (neuro-symbolic, Chollet-aligned)
-# ---------------------------------------------------------------------------
 
 
 _ARC_SYNTHESIS_CONTENT = (
@@ -627,21 +593,7 @@ def arc_synthesis_prompt(
     prior_observations: list[str],
     failed_attempts: list[str] | None = None,
 ) -> list[BaseMessage]:
-    """Build an ARC-specific synthesis prompt with chain-of-thought structure.
-
-    Parameters
-    ----------
-    task_description:
-        High-level task description or hypothesis.
-    training_examples:
-        List of dicts with 'input_str' and 'output_str' (formatted grids).
-    analogy_context:
-        Output of ``format_analogy_for_prompt()``.
-    prior_observations:
-        Output of ``describe_prior_analysis()``.
-    failed_attempts:
-        Previously tried solve() functions that failed (for refinement).
-    """
+    """Build an ARC-specific synthesis prompt with chain-of-thought structure."""
     examples_text = "\n".join(
         f"### Training Example {i + 1}\nInput:\n{ex.get('input_str', '')}\n"
         f"Output:\n{ex.get('output_str', '')}\n"

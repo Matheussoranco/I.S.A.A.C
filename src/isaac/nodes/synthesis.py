@@ -29,7 +29,6 @@ _CODE_FENCE_RE = re.compile(r"```(?:python)?\s*\n(.*?)```", re.DOTALL)
 
 
 def _extract_code(text: str) -> str:
-    """Extract the first Python code block from a fenced markdown response."""
     match = _CODE_FENCE_RE.search(text)
     if match:
         return match.group(1).strip()
@@ -37,7 +36,6 @@ def _extract_code(text: str) -> str:
 
 
 def _extract_json_array(text: str) -> list[dict]:
-    """Extract the first JSON array from a response string."""
     try:
         cleaned = text.strip()
         if cleaned.startswith("```"):
@@ -46,7 +44,6 @@ def _extract_json_array(text: str) -> list[dict]:
         data = json.loads(cleaned)
         if isinstance(data, list):
             return data
-        # wrapped in {"actions": [...]}
         if isinstance(data, dict):
             for v in data.values():
                 if isinstance(v, list):
@@ -58,7 +55,6 @@ def _extract_json_array(text: str) -> list[dict]:
 
 
 def _get_active_step(plan: list[PlanStep]) -> PlanStep | None:
-    """Return the first step with ``status == 'active'``."""
     for step in plan:
         if step.status == "active":
             return step
@@ -71,11 +67,6 @@ def _arc_synthesis(
     world_model: WorldModel,
     hypothesis: str,
 ) -> dict[str, Any] | None:
-    """Try to solve an ARC task using the full neuro-symbolic synthesis engine.
-
-    Returns a state update dict if successful, or None to fall through to
-    the generic synthesis path.
-    """
     resources = world_model.resources
     if not resources.get("_arc_task"):
         return None
@@ -127,7 +118,6 @@ def _arc_synthesis(
         if isinstance(result.program, str) and result.program not in ("unsolved", ""):
             code = result.program
         elif isinstance(result.program, list) and result.program:
-            # DSL program — wrap in executable Python
             import json as _json
 
             ops_json = _json.dumps(result.program)
@@ -183,16 +173,6 @@ def _sampling_temperature() -> float:
 
 
 def _synthesise_code(llm: Any, prompt: Any, step_id: str) -> str:
-    """Generate code for one step, scaling compute when the first try is broken.
-
-    A single greedy sample is the common case and stays a single LLM call.
-    When ``ISAAC_TEST_TIME_SAMPLES`` > 1, escalates via
-    :func:`~isaac.reasoning.test_time.solve_hard_step` with a syntax check as
-    the verifier — the same "cheap test, exit early" discipline the ARC solver
-    uses, applied to code generation. Small models emit unparseable Python
-    often enough that resampling is usually cheaper than a sandbox round-trip
-    plus a repair turn.
-    """
     n = _test_time_samples()
 
     def draw() -> str:
@@ -241,10 +221,6 @@ def _synthesise_code(llm: Any, prompt: Any, step_id: str) -> str:
 def synthesis_node(state: IsaacState) -> dict[str, Any]:
     """LangGraph node: Synthesis.
 
-    Reads the active ``PlanStep``, determines execution mode, and produces
-    either a code string (``code_buffer``) or a ``UIAction`` list
-    (``ui_actions``) depending on ``PlanStep.mode``.
-
     ARC-aware: when ``world_model.resources["_arc_task"]`` is set, routes
     through the full neuro-symbolic synthesis engine (analogy + beam search +
     object-level synthesis + LLM + self-refinement) instead of generic code
@@ -273,19 +249,16 @@ def synthesis_node(state: IsaacState) -> dict[str, Any]:
 
     mode = active_step.mode
 
-    # ── ARC fast-path: full neurosymbolic synthesis engine ─────────────────
     if mode == "code":
         arc_result = _arc_synthesis(state, llm, world_model, hypothesis)
         if arc_result is not None:
             return arc_result
 
-    # ── 'code' mode — generic CodeAgent behaviour ──────────────────────────
     if mode == "code":
         prompt = synthesis_prompt(active_step, world_model, hypothesis, available_skills)
         code = _synthesise_code(llm, prompt, active_step.id)
         return {"code_buffer": code, "current_phase": "synthesis"}
 
-    # ── 'ui' mode — emit UIAction JSON list ────────────────────────────────
     if mode == "ui":
         gui_state: GUIState = world_model.gui_state or GUIState()
         screenshot_b64 = gui_state.screenshot_b64

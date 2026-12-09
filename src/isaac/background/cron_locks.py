@@ -28,7 +28,6 @@ def _get_lock_path(task_id: str) -> Path | None:
 
 
 def _acquire_lock(task_id: str, stale_after: float = _DEFAULT_STALE_SECONDS) -> bool:
-    """Create the task lock; reclaim it when its owner vanished long ago."""
     lock_path = _get_lock_path(task_id)
     if lock_path is None:
         return False
@@ -56,7 +55,6 @@ def _acquire_lock(task_id: str, stale_after: float = _DEFAULT_STALE_SECONDS) -> 
 
 
 def _release_lock(task_id: str) -> None:
-    """Release the task lock."""
     lock_path = _get_lock_path(task_id)
     if lock_path is not None:
         lock_path.unlink(missing_ok=True)

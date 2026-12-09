@@ -47,7 +47,6 @@ class SystemInfoTool(IsaacTool):
         lines.append(f"Python:    {platform.python_version()}")
         lines.append(f"CPU cores: {os.cpu_count() or 'unknown'}")
 
-        # ── Memory / load (psutil optional) ──────────────────────────────
         try:
             import psutil  # type: ignore[import-untyped]
 
@@ -67,7 +66,6 @@ class SystemInfoTool(IsaacTool):
         except Exception:
             lines.append("Memory:    (install 'psutil' for memory/CPU stats)")
 
-        # ── Disk usage ───────────────────────────────────────────────────
         lines.append("Disks:")
         drives: list[str] = []
         if platform.system() == "Windows":

@@ -100,7 +100,6 @@ _OPERATING_RULES = (
 class Specialist:
     """A domain-focused, tool-using agent. Subclass and set class attributes."""
 
-    # ── Identity (override in subclasses) ────────────────────────────────
     name: str = "specialist"
     title: str = "Generalist"
     domain: str = "general problem solving"
@@ -144,20 +143,13 @@ class Specialist:
         self._should_stop = should_stop
         self._approval_callback = approval_callback
 
-    # ------------------------------------------------------------------
-    # Configuration helpers
-    # ------------------------------------------------------------------
-
     @property
     def tool_names(self) -> list[str] | None:
         """Resolved tool restriction (``None`` = all tools)."""
         return self._tools_override if self._tools_overridden else self.tools
 
     def role_instructions(self) -> str:
-        """Return the role-specific instruction block.
-
-        Override for dynamic prompts; the default returns :attr:`role_prompt`.
-        """
+        """Return the role-specific instruction block."""
         return self.role_prompt or self.description
 
     def system_prompt(self) -> str:
@@ -182,10 +174,6 @@ class Specialist:
             "tools": self.tool_names,
             "max_risk": self.max_risk,
         }
-
-    # ------------------------------------------------------------------
-    # Execution
-    # ------------------------------------------------------------------
 
     def _resolve_llm(self) -> Any:
         if self._llm is not None:
@@ -273,7 +261,6 @@ class Specialist:
 
 
 def _soul_preamble() -> str:
-    """Return the active soul/persona system-prompt preamble (best-effort)."""
     try:
         from isaac.identity.soul import soul_system_prompt
 

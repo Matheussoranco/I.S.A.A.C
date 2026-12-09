@@ -74,10 +74,6 @@ class MetaLearner:
         self._conn.executescript(_SCHEMA)
         self._conn.commit()
 
-    # ------------------------------------------------------------------
-    # Recording
-    # ------------------------------------------------------------------
-
     def record(
         self,
         *,
@@ -146,10 +142,6 @@ class MetaLearner:
                 "WHERE task_type=? AND strategy=?",
                 (wins, losses, avg_ms, ts, task_type, strategy),
             )
-
-    # ------------------------------------------------------------------
-    # Query
-    # ------------------------------------------------------------------
 
     def get_best_strategy(self, task_type: str = "general") -> list[dict[str, Any]]:
         """Return strategies ranked by success rate (win-rate then speed)."""
@@ -227,7 +219,6 @@ class MetaLearner:
             if len(patterns[key]["samples"]) < 3:
                 patterns[key]["samples"].append(r["error_msg"][:200] if r["error_msg"] else "")
 
-        # Convert sets to lists for JSON serialisation
         for p in patterns.values():
             p["strategies"] = list(p["strategies"])
             p["task_types"] = list(p["task_types"])
@@ -241,7 +232,6 @@ class MetaLearner:
         self._conn.close()
 
 
-# Module-level singleton
 _learner: MetaLearner | None = None
 
 

@@ -39,17 +39,7 @@ class Episode:
 
 
 class EpisodicMemory:
-    """Append-only episodic store scoped to one session.
-
-    Optionally persists episodes to ChromaDB for cross-session recall.
-
-    Parameters
-    ----------
-    max_episodes:
-        Rolling window — oldest episodes are evicted when the cap is hit.
-    persist_dir:
-        ChromaDB persistence directory.  If ``None``, uses in-memory only.
-    """
+    """Append-only episodic store scoped to one session."""
 
     def __init__(
         self,
@@ -65,7 +55,6 @@ class EpisodicMemory:
             self._init_chromadb()
 
     def _init_chromadb(self) -> None:
-        """Initialise ChromaDB for persistent episodic storage."""
         try:
             chromadb = require_chromadb()
             if self._persist_dir is not None:
@@ -84,8 +73,6 @@ class EpisodicMemory:
             logger.warning(
                 "ChromaDB init failed — episodic memory is in-memory only.", exc_info=True
             )
-
-    # -- write --
 
     def record(self, episode: Episode) -> None:
         """Persist an episode, evicting the oldest if at capacity."""
@@ -112,7 +99,6 @@ class EpisodicMemory:
             len(self._episodes),
         )
 
-        # Persist to ChromaDB
         if self._collection is not None:
             try:
                 now = time.time()
@@ -157,7 +143,6 @@ class EpisodicMemory:
                 logger.debug("ChromaDB episode persist failed.", exc_info=True)
 
     def _prune_persistent(self) -> None:
-        """Drop the oldest persisted episodes once the collection overgrows."""
         if self._collection is None:
             return
         data = self._collection.get(include=["metadatas"])
@@ -176,17 +161,7 @@ class EpisodicMemory:
         content: str,
         metadata: dict[str, Any] | None = None,
     ) -> None:
-        """Store a raw episode with session context.
-
-        Parameters
-        ----------
-        session_id:
-            Identifier for the current session.
-        content:
-            The episode content to store.
-        metadata:
-            Optional metadata dictionary.
-        """
+        """Store a raw episode with session context."""
         episode = Episode(
             task=content,
             hypothesis="",
@@ -244,8 +219,6 @@ class EpisodicMemory:
             logger.debug("Ignoring malformed persisted episode.", exc_info=True)
             return None
 
-    # -- read --
-
     def recent(self, n: int = 10) -> list[Episode]:
         """Return the *n* most recent episodes."""
         return self._episodes[-n:]
@@ -266,16 +239,7 @@ class EpisodicMemory:
         return [ep for ep in self._episodes if kw in ep.task.lower() or kw in ep.hypothesis.lower()]
 
     def summarise_recent(self, n: int = 5, session_id: str = "") -> str:
-        """Return a concise text summary of recent episodes for prompt injection.
-
-        Parameters
-        ----------
-        n:
-            Maximum number of episodes to include.
-        session_id:
-            When provided, only episodes belonging to this session are considered.
-            This prevents cross-session context bleed in concurrent server deployments.
-        """
+        """Return a concise text summary of recent episodes for prompt injection."""
         if session_id:
             pool = [ep for ep in self._episodes if ep.session_id == session_id]
         else:
@@ -313,10 +277,6 @@ class EpisodicMemory:
         """Number of stored episodes."""
         return len(self._episodes)
 
-
-# ---------------------------------------------------------------------------
-# Module-level singleton
-# ---------------------------------------------------------------------------
 
 _episodic_memory: EpisodicMemory | None = None
 

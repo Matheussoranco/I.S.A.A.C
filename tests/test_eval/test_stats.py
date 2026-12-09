@@ -120,7 +120,6 @@ def test_s5_s6_report_refuses_runs_of_different_suites_or_models() -> None:
 
 
 def test_one_command_recomputes_the_report_from_saved_runs(tmp_path) -> None:
-    """``evals/run_s5_s6.py --from-results`` writes the JSON and Markdown report."""
     import json
     import subprocess
     import sys

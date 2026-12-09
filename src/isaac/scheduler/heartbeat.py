@@ -80,11 +80,6 @@ def list_heartbeat_prompts(*, isaac_home: Path | None = None) -> list[dict[str, 
 
 
 def _profile_heartbeat_config() -> tuple[int, list[str]]:
-    """Read ``heartbeat.interval_min`` / ``heartbeat.prompt`` config.
-
-    Precedence: ``ISAAC_HEARTBEAT_PROMPT_JSON`` env > profile config.yaml
-    > ``heartbeat_interval_minutes`` setting default.
-    """
     settings = _get_settings()
     interval = int(getattr(settings, "heartbeat_interval_minutes", 30))
     try:
@@ -143,11 +138,6 @@ def _get_settings() -> Any:
     return get_settings()
 
 
-# ---------------------------------------------------------------------------
-# Job definitions
-# ---------------------------------------------------------------------------
-
-
 def heartbeat_job() -> None:
     """Periodic heartbeat — logs status and notifies operator."""
     now = datetime.now(UTC).isoformat(timespec="seconds")
@@ -180,7 +170,6 @@ def tasks_scan_job() -> None:
     due_items: list[str] = []
     for line in content.splitlines():
         stripped = line.strip()
-        # Look for unchecked items: - [ ] ...
         if stripped.startswith("- [ ]"):
             due_items.append(stripped)
 
@@ -205,7 +194,6 @@ def memory_consolidation_job() -> None:
         from isaac.memory.manager import get_memory_manager
 
         mm = get_memory_manager()
-        # Access episodic layer and compact if available
         episodic = mm.episodic
         if hasattr(episodic, "compact"):
             episodic.compact()
@@ -290,11 +278,6 @@ def reminders_job(*, isaac_home: Path | None = None) -> None:
                 )
     if errors:
         raise RuntimeError("Reminder delivery failed: " + "; ".join(errors))
-
-
-# ---------------------------------------------------------------------------
-# Scheduler lifecycle
-# ---------------------------------------------------------------------------
 
 
 @_synchronized
@@ -391,12 +374,7 @@ def register_callback(
     interval_seconds: int = 900,
     name: str = "",
 ) -> bool:
-    """Attach an arbitrary callable to the running scheduler.
-
-    Used by self-improvement modules (``memory.consolidation``,
-    ``meta.curriculum``) to run on idle cycles. Starts the scheduler if
-    needed. Returns ``True`` on success.
-    """
+    """Attach an arbitrary callable to the running scheduler."""
     global _scheduler
     if _scheduler is None:
         try:
@@ -421,20 +399,11 @@ def register_callback(
     return True
 
 
-# ---------------------------------------------------------------------------
 # Phase 4.3: recurring push-prompts for idle sessions + heartbeat daemon
-# ---------------------------------------------------------------------------
 
 
 def heartbeat_push_job(*, isaac_home: Path | None = None) -> None:
-    """Fire registered `/heartbeat` prompts into idle sessions.
-
-    On every tick this collects prompts from (1) the persisted
-    ``heartbeats.json`` registry and (2) the ``heartbeat.prompt_json``
-    config, and pushes each one as a context-rich message.  The local
-    channel is always logged; Telegram delivery is attempted when the
-    credentials are configured.
-    """
+    """Fire registered `/heartbeat` prompts into idle sessions."""
     registered = [
         entry.get("prompt", "") for entry in list_heartbeat_prompts(isaac_home=isaac_home)
     ]
@@ -470,11 +439,7 @@ def heartbeat_push_job(*, isaac_home: Path | None = None) -> None:
 
 
 def register_recurring_prompts(*, isaac_home: Path | None = None) -> list[dict[str, Any]]:
-    """Register config-driven ``heartbeat.prompt_json`` entries.
-
-    Prompts from the config that are not already in the persisted
-    registry are appended to it.  Returns the full pending list.
-    """
+    """Register config-driven ``heartbeat.prompt_json`` entries."""
     _, config_prompts = _profile_heartbeat_config()
     existing = list_heartbeat_prompts(isaac_home=isaac_home)
     existing_texts = {e.get("prompt", "") for e in existing}
@@ -491,8 +456,6 @@ def start_heartbeat_daemon(poll_seconds: int | None = None) -> bool:
     Unlike :func:`start_scheduler` (which needs APScheduler), this uses a
     plain daemon thread so heartbeat prompts still fire when APScheduler
     is not installed.  Safe to call multiple times.
-
-    Returns True when the daemon is running after the call.
     """
     global _heartbeat_daemon_thread
     if _heartbeat_daemon_thread is not None and _heartbeat_daemon_thread.is_alive():

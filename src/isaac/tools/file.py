@@ -25,7 +25,6 @@ logger = logging.getLogger(__name__)
 
 
 def _constitutional_review(action_kind: str, action: str, path: str) -> ToolResult | None:
-    """Run constitutional review on a file operation. Returns error ToolResult if blocked."""
     try:
         decision = review(action_kind, action, context={"path": path}, use_llm=False)
         if not decision.allow or decision.requires_approval:
@@ -45,17 +44,12 @@ _MAX_LIST_ENTRIES = 2_000
 
 
 def _workspace_root() -> Path:
-    """Return the workspace root, creating it if necessary."""
     root = current_workspace() or get_settings().isaac_home / "workspace"
     root.mkdir(parents=True, exist_ok=True)
     return root
 
 
 def _safe_resolve(relative: str) -> Path | None:
-    """Resolve *relative* under workspace root.
-
-    Returns ``None`` if the resolved path escapes the boundary.
-    """
     root = _workspace_root()
     target = (root / relative).resolve()
     if is_sensitive_path(root / relative) or is_sensitive_path(target):

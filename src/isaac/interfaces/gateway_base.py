@@ -29,7 +29,6 @@ _AUDIO_SUFFIXES = frozenset({".wav", ".mp3", ".ogg", ".m4a", ".flac", ".aac"})
 
 
 def _default_agent_runner(text: str) -> str:
-    """Default agent runner — delegates to the ISAAC agent loop."""
     from isaac.agents.agent_loop import build_default_agent  # lazy: heavy import
 
     return build_default_agent().run(text).output
@@ -83,7 +82,6 @@ class Gateway(ABC):
         text: str,
         attachments: list[Any] | None = None,
     ) -> str:
-        """Run the injected agent on an incoming message and return a reply."""
         try:
             return self._agent_runner(text)
         except Exception as exc:
@@ -97,10 +95,6 @@ class Gateway(ABC):
         text: str,
         attachments: list[Any] | None = None,
     ) -> str:
-        """Route an incoming message to the agent and send the reply.
-
-        Returns the reply text (useful for tests).
-        """
         if attachments:
             text = await asyncio.to_thread(self._transcribe_audio, text, attachments)
 
@@ -125,7 +119,6 @@ class Gateway(ABC):
         return path if path.is_file() else None
 
     def _transcribe_audio(self, text: str, attachments: list[Any]) -> str:
-        """Transcribe local audio attachments and append the text."""
         paths = [
             path
             for path in (self._attachment_path(item) for item in attachments)

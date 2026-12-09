@@ -227,11 +227,7 @@ class Settings(BaseSettings):
         dotenv_settings,
         file_secret_settings,
     ):
-        """Add a legacy non-prefixed env source as lowest-priority fallback.
-
-        Canonical process environment and dotenv values win over legacy
-        names, with process environment first within each pair.
-        """
+        """Add a legacy non-prefixed env source as lowest-priority fallback."""
         from pydantic_settings.sources import EnvSettingsSource
 
         legacy_env = EnvSettingsSource(settings_cls, env_prefix="")
@@ -266,7 +262,6 @@ class Settings(BaseSettings):
     api_key: str = ""
     """Bearer token required by the local OpenAI-compatible API proxy."""
 
-    # Ollama-first LLM routing (the default backend)
     ollama_base_url: str = DEFAULT_OLLAMA_BASE_URL
     ollama_light_model: str = DEFAULT_LOCAL_MODEL
     ollama_heavy_model: str = DEFAULT_LOCAL_MODEL
@@ -313,7 +308,6 @@ class Settings(BaseSettings):
     """Estimated cost per 1000 tokens for the frontier provider. Used for budget
     enforcement and logging. Set to 0 to disable cost estimation."""
 
-    # llama.cpp HTTP server
     llamacpp_base_url: str = "http://localhost:8080"
     llamacpp_model: str = "local-model"
 
@@ -322,11 +316,9 @@ class Settings(BaseSettings):
     openai_compat_api_key: str = ""
     openai_compat_model: str = ""
 
-    # Multimodal routing toggle
     local_first: bool = True
     """When True, the multimodal router prefers local backends over cloud."""
 
-    # ── Vision (multimodal) ────────────────────────────────────────────
     vision_enabled: bool = True
     """If False, vision routes are not registered and image input is text-only."""
     vision_model: str = "llava:7b"
@@ -336,7 +328,6 @@ class Settings(BaseSettings):
     vision_cloud_provider: str = "gpt-4o"
     """Cloud fallback VLM when the local one fails: ``gpt-4o``, ``claude``, ``gemini``."""
 
-    # ── Voice (STT / TTS) ──────────────────────────────────────────────
     voice_enabled: bool = True
     """Master switch for the voice subsystem."""
     voice_device: Literal["auto", "cpu", "cuda"] = "auto"
@@ -351,7 +342,6 @@ class Settings(BaseSettings):
     voice_tts_rate: int = 175
     """Base speech rate in words/min for the pyttsx3 engine."""
 
-    # ── Self-improvement engine ────────────────────────────────────────
     improvement_enabled: bool = True
     """When True, the scheduler runs a periodic improvement cycle."""
     improvement_interval_minutes: int = Field(default=240, ge=10, le=10080)
@@ -360,29 +350,23 @@ class Settings(BaseSettings):
     improvement_deprecate_runs: int = 8
     improvement_deprecate_threshold: float = Field(default=0.30, ge=0.0, le=1.0)
 
-    # Telegram gateway
     telegram_bot_token: str = ""
     telegram_allowed_users: str = ""
     """Comma-separated list of allowed Telegram user IDs."""
 
-    # Heartbeat scheduler
     heartbeat_interval_minutes: int = Field(default=15, ge=1, le=1440)
 
-    # Security
     guard_suspicion_threshold: float = Field(default=0.7, ge=0.0, le=1.0)
     """PromptInjectionGuard threshold (0.0–1.0). Above this → sanitize/reject."""
 
-    # Isaac workspace
     isaac_home: Path = Field(default_factory=default_isaac_home)
     """Root directory for Isaac persistent data (memory, audit, workspace)."""
 
-    # ── Identity & Soul ─────────────────────────────────────────────────
     agent_name: str = "I.S.A.A.C."
     """Display name of the agent."""
     soul_path: str = ""
     """Path to a custom soul JSON file (overrides built-in SOUL)."""
 
-    # ── Long-term Memory ────────────────────────────────────────────────
     memory_db_path: str = ""
     """SQLite DB path for long-term memory (default: ~/.isaac/long_term_memory.db)."""
     user_profile_path: str = ""
@@ -390,7 +374,6 @@ class Settings(BaseSettings):
     memory_consolidation_interval: int = Field(default=50, ge=5, le=1000)
     """Number of completed top-level turns between long-term memory consolidation runs."""
 
-    # ── Connectors ──────────────────────────────────────────────────────
     allowed_paths: list[str] = Field(
         default_factory=lambda: [str(default_isaac_home() / "workspace")]
     )
@@ -427,7 +410,6 @@ class Settings(BaseSettings):
     searx_url: str = ""
     """Self-hosted Searx base URL used as the web-search fallback."""
 
-    # Connector env-vars (optional — loaded from environment)
     github_token: str = ""
     email_imap_host: str = ""
     email_user: str = ""
@@ -435,34 +417,28 @@ class Settings(BaseSettings):
     email_imap_port: int = 993
     obsidian_vault_path: str = ""
 
-    # Email — SMTP (outbound)
     email_smtp_host: str = ""
     email_smtp_port: int = 587
     email_smtp_user: str = ""
     email_smtp_password: str = ""
 
-    # CalDAV
     caldav_url: str = ""
     caldav_username: str = ""
     caldav_password: str = ""
 
-    # ── Background / Cron ───────────────────────────────────────────────
     cron_poll_seconds: int = Field(default=30, ge=5, le=600)
     """Seconds between cron daemon poll cycles."""
     cron_enabled: bool = False
     """Whether to auto-start the cron daemon on boot."""
 
-    # ── Multimodal ──────────────────────────────────────────────────────
     tts_engine: str = "auto"
     """Default TTS engine for the ``isaac speak`` command: pyttsx3/kokoro/openai/auto."""
     tts_voice: str = "default"
     """Default voice ID for ``isaac speak`` (engine-specific)."""
 
-    # ── MCP Server ──────────────────────────────────────────────────────
     mcp_enabled: bool = True
     """Expose I.S.A.A.C. as an MCP tool provider (used by claude mcp-serve)."""
 
-    # ── Self-Improvement ────────────────────────────────────────────────
     meta_learner_db_path: str = ""
     """SQLite path for MetaLearner outcomes (default: ~/.isaac/meta_learner.db)."""
     meta_specialist_selection: bool = False
@@ -494,7 +470,6 @@ class Settings(BaseSettings):
     parallel_synthesis_min_steps: int = Field(default=2, ge=2, le=10)
     """Minimum independent steps required to trigger parallel synthesis."""
 
-    # ── Sub-agents ──────────────────────────────────────────────────────
     subagent_model: str = "claude-opus-4-8"
     """Cloud model used by ClaudeSubAgent when it is explicitly pointed at one.
 
@@ -512,7 +487,6 @@ _settings: tuple[str, Settings] | None = None
 
 
 def _deep_merge(base: Any, override: Any) -> Any:
-    """Recursively merge *override* over *base* (dicts recurse, else override wins)."""
     if isinstance(base, dict) and isinstance(override, dict):
         merged = dict(base)
         for key, val in override.items():
@@ -602,12 +576,7 @@ def clear_settings_cache() -> None:
 
 
 def get_settings() -> Settings:
-    """Return the cached settings for the active profile.
-
-    The workspace directory (``allowed_paths[0]`` when it is the default
-    ``~/.isaac/workspace``) is created here so import has no filesystem
-    side effects.
-    """
+    """Return the cached settings for the active profile."""
     from isaac.config.profiles import get_active_profile
 
     global _settings
@@ -726,7 +695,6 @@ def known_env_keys() -> set[str]:
             continue
         keys.add(f"ISAAC_{name.upper()}")
         keys.add(name.upper())
-    # Nested models with their own prefixes.
     for cls, prefix in (
         (LLMSettings, "ISAAC_"),
         (SandboxSettings, "ISAAC_SANDBOX_"),

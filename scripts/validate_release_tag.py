@@ -17,11 +17,7 @@ from pathlib import Path
 
 
 def normalize_tag(tag_or_ref: str) -> str:
-    """Return the bare tag name from a tag or ``refs/tags/<tag>`` ref.
-
-    Raises ``ValueError`` for empty values, whitespace, or non-tag refs such
-    as ``refs/heads/main``.
-    """
+    """Return the bare tag name from a tag or ``refs/tags/<tag>`` ref."""
     if not tag_or_ref or any(ch.isspace() for ch in tag_or_ref):
         raise ValueError(f"Invalid release tag/ref: {tag_or_ref!r}")
     raw = tag_or_ref
@@ -80,11 +76,7 @@ def validate_release_tag(
     pyproject_path: Path | None = None,
     wheel_dir: Path | None = None,
 ) -> str:
-    """Validate that ``tag_or_ref`` equals ``v<version>`` for all supplied sources.
-
-    Returns the verified package version string on success; raises
-    ``ValueError`` on any missing source, version mismatch, or malformed tag.
-    """
+    """Validate that ``tag_or_ref`` equals ``v<version>`` for all supplied sources."""
     if pyproject_path is None and wheel_dir is None:
         raise ValueError("At least one of pyproject_path or wheel_dir must be provided")
 

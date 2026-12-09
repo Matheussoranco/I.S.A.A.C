@@ -46,9 +46,7 @@ GAIA_INSTRUCTION = (
 )
 
 
-# ---------------------------------------------------------------------------
 # Official scoring (mirrors the GAIA leaderboard scorer)
-# ---------------------------------------------------------------------------
 
 
 def _normalize_number_str(s: str) -> float | None:
@@ -121,14 +119,7 @@ def question_scorer(model_answer: str, ground_truth: str) -> bool:
     return _normalize_str(model_answer) == _normalize_str(ground_truth)
 
 
-# ---------------------------------------------------------------------------
-# Task loading
-# ---------------------------------------------------------------------------
-
-
 def _read_metadata(split_dir: Path) -> list[dict]:
-    """Read split metadata rows from ``metadata.jsonl`` (pre-Oct-2025 layout)
-    or ``metadata.parquet`` (the current upstream layout)."""
     jsonl = split_dir / "metadata.jsonl"
     if jsonl.is_file():
         rows: list[dict] = []
@@ -170,9 +161,6 @@ def load_gaia_tasks(
 ) -> list[EvalTask]:
     """Load GAIA tasks from a split directory containing ``metadata.jsonl``
     (legacy) or ``metadata.parquet`` (current upstream layout).
-
-    Attachments referenced by ``file_name`` are seeded into the run workspace
-    as binary copies; the prompt tells the agent where to find them.
     """
     split_dir = Path(metadata_dir)
     tasks: list[EvalTask] = []
@@ -218,12 +206,7 @@ def load_gaia_tasks(
 
 
 def download_gaia(dest: str | Path | None = None, token: str | None = None) -> Path:
-    """Download the GAIA 2023 validation split via huggingface_hub.
-
-    Requires accepting the dataset terms on the Hugging Face page and an
-    authenticated token (``hf auth login`` or ``HF_TOKEN``).
-    Returns the directory containing ``metadata.jsonl``.
-    """
+    """Download the GAIA 2023 validation split via huggingface_hub."""
     from huggingface_hub import snapshot_download  # optional dep, guarded import
 
     if dest is None:

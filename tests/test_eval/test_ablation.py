@@ -38,7 +38,6 @@ def _tasks(n: int = 4) -> list[EvalTask]:
 
 
 def _report(on: list[list[bool]], off: list[list[bool]], task_ids: list[str]) -> AblationReport:
-    """Build a report straight from pass/fail matrices (no runs involved)."""
     rep = AblationReport(
         suite="s",
         suite_hash="h",
@@ -57,8 +56,6 @@ def _report(on: list[list[bool]], off: list[list[bool]], task_ids: list[str]) ->
 
 
 class _ScriptedRunner:
-    """Injectable runner whose answers depend on the arm, not on a model."""
-
     def __init__(self, *, on_correct: set[str] | None = None, all_correct: bool = False) -> None:
         self.on_correct = on_correct or set()
         self.all_correct = all_correct
@@ -73,11 +70,6 @@ class _ScriptedRunner:
             return TaskAnswer(text=task.id.replace("t", "ok") if correct else "wrong")
 
         return run
-
-
-# ---------------------------------------------------------------------------
-# Statistics
-# ---------------------------------------------------------------------------
 
 
 class TestVerdict:
@@ -166,11 +158,6 @@ class TestStatistics:
         assert rep.verdict == "flat"
 
 
-# ---------------------------------------------------------------------------
-# The run loop
-# ---------------------------------------------------------------------------
-
-
 class TestRunAblation:
     def test_arms_and_trials_are_balanced(self, tmp_path: Path) -> None:
         runner = _ScriptedRunner(all_correct=True)
@@ -218,7 +205,6 @@ class TestRunAblation:
         assert {"on-trial1.db", "off-trial1.db", "on-trial2.db", "off-trial2.db"} <= dbs
 
     def test_an_arm_only_effect_is_detected(self, tmp_path: Path) -> None:
-        """Sanity check the harness can see an effect that is really there."""
         rep = run_ablation(
             _tasks(6),
             trials=3,
@@ -316,11 +302,6 @@ class TestFormatting:
 
         assert "t1" in text
         assert "tasks that moved" in text
-
-
-# ---------------------------------------------------------------------------
-# Mechanism simulation
-# ---------------------------------------------------------------------------
 
 
 class TestSimulation:

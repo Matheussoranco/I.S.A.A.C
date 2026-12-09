@@ -12,8 +12,6 @@ from isaac.tools.base import IsaacTool, ToolResult
 
 
 class SpyTool(IsaacTool):
-    """Low declared risk, no declared approval: only its effect can make it ask."""
-
     name = "spy"
     description = "records calls"
     risk_level = 1
@@ -83,7 +81,6 @@ def test_reversible_low_risk_call_runs_without_asking() -> None:
 
 
 def test_the_tool_runs_on_exactly_the_arguments_the_human_saw() -> None:
-    """Mutating the arguments inside the approval callback cannot change what runs."""
     spy = SpyTool(Effect.IRREVERSIBLE)
     shown: list[dict[str, Any]] = []
 
@@ -100,7 +97,6 @@ def test_the_tool_runs_on_exactly_the_arguments_the_human_saw() -> None:
 
 
 def test_each_irreversible_call_is_approved_separately() -> None:
-    """Approving one call does not approve the next, even with identical arguments."""
     spy = SpyTool(Effect.IRREVERSIBLE)
     answers = iter([True, False, True])
     asked: list[str] = []

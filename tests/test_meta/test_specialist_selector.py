@@ -78,7 +78,6 @@ class TestScoring:
 
 class TestColdStart:
     def test_cold_specialist_beats_a_mediocre_one(self, selector: SpecialistSelector) -> None:
-        """The optimistic prior is what stops exploration from being starved."""
         _seed(selector, "coder", wins=2, losses=5)
 
         assert selector.rank(["coder", "researcher"]) == ["researcher", "coder"]

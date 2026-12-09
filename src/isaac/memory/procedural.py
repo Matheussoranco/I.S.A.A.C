@@ -57,19 +57,7 @@ class SkillRecord:
 
 
 class ProceduralMemory:
-    """Enhanced Skill Library with versioning, tracking, and semantic search.
-
-    Wraps the base ``SkillLibrary`` and adds:
-    * Version history for each skill
-    * Success/failure rate tracking
-    * Deprecation workflow
-    * Semantic search by embedding
-
-    Parameters
-    ----------
-    skills_dir:
-        Root path where skill files live.
-    """
+    """Enhanced Skill Library with versioning, tracking, and semantic search."""
 
     def __init__(self, skills_dir: Path | None = None) -> None:
         from isaac.config.settings import settings
@@ -80,14 +68,10 @@ class ProceduralMemory:
         self._versions_dir.mkdir(parents=True, exist_ok=True)
         self._records: dict[str, SkillRecord] = self._load_records()
 
-    # -- Persistence --------------------------------------------------------
-
     def _records_path(self) -> Path:
-        """Path to the version tracking JSON file."""
         return self._versions_dir / "_records.json"
 
     def _load_records(self) -> dict[str, SkillRecord]:
-        """Load version records from disk."""
         path = self._records_path()
         if not path.exists():
             return {}
@@ -122,7 +106,6 @@ class ProceduralMemory:
             return {}
 
     def _save_records(self) -> None:
-        """Persist version records to disk."""
         data: dict[str, Any] = {}
         for name, record in self._records.items():
             data[name] = {
@@ -149,14 +132,8 @@ class ProceduralMemory:
             encoding="utf-8",
         )
 
-    # -- Write --------------------------------------------------------------
-
     def commit(self, candidate: SkillCandidate) -> PromotionOutcome:
-        """Commit a skill candidate with version tracking.
-
-        If the skill already exists, creates a new version.  Rejected
-        candidates leave no version behind.
-        """
+        """Commit a skill candidate with version tracking."""
         outcome = self._base_lib.commit(candidate)
         if not outcome.promoted:
             return outcome
@@ -164,7 +141,6 @@ class ProceduralMemory:
         name = outcome.skill_name
         now = datetime.now(tz=UTC).isoformat()
 
-        # Track version
         if name in self._records:
             record = self._records[name]
             record.current_version += 1
@@ -204,15 +180,7 @@ class ProceduralMemory:
         return outcome
 
     def record_invocation(self, name: str, success: bool) -> None:
-        """Record a skill invocation and update success rate.
-
-        Parameters
-        ----------
-        name:
-            The skill name.
-        success:
-            Whether the invocation succeeded.
-        """
+        """Record a skill invocation and update success rate."""
         if name not in self._records:
             return
 
@@ -247,8 +215,6 @@ class ProceduralMemory:
             record.versions[-1].deprecated = False
         self._save_records()
         logger.info("ProceduralMemory: restored skill '%s'.", name)
-
-    # -- Read ---------------------------------------------------------------
 
     def get_record(self, name: str) -> SkillRecord | None:
         """Get the full version record for a skill."""

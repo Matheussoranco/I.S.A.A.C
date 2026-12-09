@@ -48,12 +48,7 @@ class KGEdge:
 
 
 class WorldModelKG:
-    """Knowledge-graph layer on top of the flat :class:`WorldModel`.
-
-    Internally uses a ``networkx.MultiDiGraph`` so two entities may be
-    connected by more than one relation.  Persists to SQLite at
-    ``<isaac_home>/memory/world_model_kg.db``.
-    """
+    """Knowledge-graph layer on top of the flat :class:`WorldModel`."""
 
     def __init__(self, persist_dir: Path | None = None) -> None:
         self._graph = nx.MultiDiGraph()
@@ -64,10 +59,6 @@ class WorldModelKG:
             self._db_path = persist_dir / "world_model_kg.db"
             self._init_db()
             self._load_from_db()
-
-    # ------------------------------------------------------------------
-    # Graph mutation
-    # ------------------------------------------------------------------
 
     def add_node(self, node: KGNode) -> None:
         """Add or update a node."""
@@ -94,10 +85,6 @@ class WorldModelKG:
             self._graph.remove_node(node_id)
             self._delete_node_db(node_id)
 
-    # ------------------------------------------------------------------
-    # Queries
-    # ------------------------------------------------------------------
-
     def get_node(self, node_id: str) -> dict[str, Any] | None:
         """Return node attributes or ``None``."""
         if node_id in self._graph:
@@ -105,13 +92,7 @@ class WorldModelKG:
         return None
 
     def neighbours(self, node_id: str, direction: str = "both") -> list[str]:
-        """Return neighbour IDs.
-
-        Parameters
-        ----------
-        direction:
-            ``"out"`` = successors, ``"in"`` = predecessors, ``"both"`` = union.
-        """
+        """Return neighbour IDs."""
         if node_id not in self._graph:
             return []
         if direction == "out":
@@ -164,19 +145,13 @@ class WorldModelKG:
     def edge_count(self) -> int:
         return self._graph.number_of_edges()
 
-    # ------------------------------------------------------------------
-    # Sync with flat WorldModel
-    # ------------------------------------------------------------------
-
     def sync_from_world_model(self, wm: WorldModel) -> None:
         """Import data from the flat WorldModel into the KG."""
-        # Files
         for path, summary in wm.files.items():
             self.add_node(
                 KGNode(id=f"file:{path}", label=path, kind="file", properties={"summary": summary})
             )
 
-        # Resources
         for key, value in wm.resources.items():
             self.add_node(
                 KGNode(
@@ -187,17 +162,11 @@ class WorldModelKG:
                 )
             )
 
-        # Constraints
         for i, constraint in enumerate(wm.constraints):
             self.add_node(KGNode(id=f"constraint:{i}", label=constraint, kind="constraint"))
 
-        # Observations
         for i, obs in enumerate(wm.observations[-20:]):
             self.add_node(KGNode(id=f"obs:{i}", label=obs[:150], kind="observation"))
-
-    # ------------------------------------------------------------------
-    # SQLite persistence
-    # ------------------------------------------------------------------
 
     def _init_db(self) -> None:
         if self._db_path is None:
@@ -290,10 +259,6 @@ class WorldModelKG:
         finally:
             conn.close()
 
-
-# ---------------------------------------------------------------------------
-# Singleton
-# ---------------------------------------------------------------------------
 
 _instance: WorldModelKG | None = None
 

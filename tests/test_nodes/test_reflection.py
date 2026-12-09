@@ -75,12 +75,7 @@ class TestReflectionNode:
         assert "errors" in result
         assert len(result["errors"]) == 1
 
-    # ------------------------------------------------------------------
-    # UI / Computer-Use visual-diff path
-    # ------------------------------------------------------------------
-
     def _make_ui_state(self, llm_response: str):
-        """Build a state wired for the computer_use task_mode."""
         state = make_initial_state()
         state["task_mode"] = "computer_use"
         state["plan"] = [
@@ -127,7 +122,6 @@ class TestReflectionNode:
         assert result["hypothesis"] == "try scrolling first"
 
     def test_ui_no_results_treated_as_failure(self) -> None:
-        """If there are no ui_results, fall back to failure without crashing."""
         state = make_initial_state()
         state["task_mode"] = "computer_use"
         state["plan"] = [PlanStep(id="s1", description="open app", status="active", mode="ui")]
@@ -139,10 +133,6 @@ class TestReflectionNode:
 
         assert result["plan"][0].status == "failed"
         assert "errors" in result
-
-    # ------------------------------------------------------------------
-    # Episodic memory recording
-    # ------------------------------------------------------------------
 
     def setup_method(self) -> None:
         reset_episodic_memory()

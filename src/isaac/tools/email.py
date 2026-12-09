@@ -23,7 +23,6 @@ logger = logging.getLogger(__name__)
 
 
 def _email_settings() -> dict[str, Any]:
-    """Retrieve email-related settings from the environment."""
     from isaac.config.settings import get_settings
 
     settings = get_settings()
@@ -135,15 +134,7 @@ class EmailReadTool(IsaacTool):
     }
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        """Fetch recent emails.
-
-        Parameters
-        ----------
-        folder:
-            IMAP folder (default ``"INBOX"``).
-        limit:
-            Number of messages to fetch (default 5).
-        """
+        """Fetch recent emails."""
         cfg = _email_settings()
         if not cfg.get("imap_host") or not cfg.get("imap_user"):
             return ToolResult(
@@ -189,17 +180,7 @@ class EmailSendTool(IsaacTool):
     }
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        """Send an email.
-
-        Parameters
-        ----------
-        to:
-            Recipient address.
-        subject:
-            Email subject.
-        body:
-            Plain-text body.
-        """
+        """Send an email."""
         cfg = _email_settings()
         if not cfg.get("smtp_host") or not cfg.get("smtp_user"):
             return ToolResult(

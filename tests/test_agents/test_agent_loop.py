@@ -75,8 +75,6 @@ class SlowTool(IsaacTool):
 
 
 class FakeLLM:
-    """Returns scripted AIMessages in sequence; records bound schemas."""
-
     def __init__(self, scripted: list[AIMessage]) -> None:
         self._scripted = scripted
         self._i = 0
@@ -263,8 +261,6 @@ class TestAgentLoop:
 
 
 class WebTool(IsaacTool):
-    """Pretends to be the browser (an untrusted, network-facing tool)."""
-
     name = "browser"
     effect = Effect.READ
     description = "Fetch a page."
@@ -287,8 +283,6 @@ class LongTool(IsaacTool):
 
 
 class FlakyLLM(FakeLLM):
-    """Raises on the first N invokes, then behaves like FakeLLM."""
-
     def __init__(self, scripted: list[AIMessage], failures: int = 1) -> None:
         super().__init__(scripted)
         self._failures = failures
@@ -401,7 +395,6 @@ class TestLoopHardening:
         assert result.stopped_reason == "final"
         tool_msgs = [m for m in result.messages if isinstance(m, ToolMessage)]
         assert any("[compacted:" in str(m.content) for m in tool_msgs)
-        # The most recent tool output stays verbatim.
         assert "[compacted:" not in str(tool_msgs[-1].content)
 
     def test_context_compaction_stubs_old_observation_messages(self) -> None:

@@ -59,18 +59,14 @@ def _ambiguity_score(query: str) -> float:
         score += 0.4
     if any(v in q.split() for v in _VAGUE_VERBS):
         score += 0.3
-    # Pronouns without referent
     if re.search(r"^(it|this|that|those|these)\b", q):
         score += 0.4
-    # Lacks any noun-phrase capitalisation or quoted name
     if not re.search(r"[A-Z][a-z]+|\".+\"|'[^']+'", query):
         score += 0.1
     return min(score, 1.0)
 
 
 def _moe_margin(state: Mapping[str, Any]) -> float:
-    """Return the margin between top-1 and top-2 expert scores. Smaller →
-    more ambiguous routing."""
     try:
         from isaac.experts import get_moe
 
@@ -110,7 +106,6 @@ def needs_clarification(state: Mapping[str, Any], threshold: float = 0.55) -> bo
 
 
 def _formulate_question(state: Mapping[str, Any]) -> str:
-    """Compose a focused clarifying question — a single sentence."""
     last_user = ""
     for m in reversed(state.get("messages", [])):
         if isinstance(m, HumanMessage):

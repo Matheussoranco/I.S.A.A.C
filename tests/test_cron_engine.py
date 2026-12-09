@@ -10,11 +10,8 @@ import pytest
 
 
 class TestCronTaskCRUD:
-    """Tests for cron task CRUD operations."""
-
     @pytest.fixture(autouse=True)
     def _setup(self, tmp_path: Path) -> None:
-        """Redirect cron data to a temp directory."""
         self._home = tmp_path / ".isaac"
         self._home.mkdir()
         self._patcher = patch(
@@ -89,8 +86,6 @@ class TestCronTaskCRUD:
 
 
 class TestCronDaemon:
-    """Tests for cron daemon start/stop."""
-
     @pytest.fixture(autouse=True)
     def _setup(self, tmp_path: Path) -> None:
         self._home = tmp_path / ".isaac"
@@ -131,8 +126,6 @@ class TestCronDaemon:
 
 
 class TestCronIsDue:
-    """Tests for cron schedule evaluation."""
-
     def test_never_run_is_due(self) -> None:
         from isaac.background.cron_engine import CronTask, _is_due
 

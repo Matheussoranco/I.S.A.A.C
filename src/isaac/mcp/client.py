@@ -54,7 +54,6 @@ class MCPTool(IsaacTool):
 
 
 async def _serve(name: str, config: dict[str, Any], ready: Future[list[IsaacTool]]) -> None:
-    """Connect to a server and keep the connection open."""
     try:
         from mcp import ClientSession, StdioServerParameters
         from mcp.client.sse import sse_client

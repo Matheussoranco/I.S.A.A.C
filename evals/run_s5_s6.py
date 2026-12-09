@@ -41,7 +41,6 @@ DEFAULT_OUT = REPO / "evals" / "results"
 
 
 def _ollama_details(model: str) -> dict[str, Any]:
-    """Quantization and family from the local Ollama daemon (loopback only)."""
     try:
         req = urllib.request.Request(
             "http://127.0.0.1:11434/api/show",

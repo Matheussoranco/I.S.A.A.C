@@ -34,19 +34,7 @@ SOUL: dict[str, Any] = {
 
 
 def load_soul(override_path: str | Path | None = None) -> dict[str, Any]:
-    """Return the active SOUL dictionary.
-
-    Parameters
-    ----------
-    override_path:
-        Optional path to a JSON file that overrides the default SOUL.
-        Keys present in the JSON will replace the defaults.
-
-    Returns
-    -------
-    dict[str, Any]
-        The merged soul dictionary.
-    """
+    """Return the active SOUL dictionary."""
     soul = dict(SOUL)
 
     if override_path is not None:
@@ -74,16 +62,11 @@ def get_soul() -> dict[str, Any]:
         return dict(SOUL)
 
 
-# Module-level cache — built once, reused forever
 _SOUL_PROMPT_CACHE: str = ""
 
 
 def soul_system_prompt() -> str:
-    """Build a system-prompt preamble from the active SOUL.
-
-    Result is cached after the first call to avoid repeated file I/O
-    and string construction on every LLM invocation.
-    """
+    """Build a system-prompt preamble from the active SOUL."""
     global _SOUL_PROMPT_CACHE
     if _SOUL_PROMPT_CACHE:
         return _SOUL_PROMPT_CACHE

@@ -35,8 +35,6 @@ class SearchTool(IsaacTool):
 
 
 class ScriptedLLM:
-    """Replays scripted turns and records what it was asked."""
-
     def __init__(self, turns: list[AIMessage]) -> None:
         self._turns = turns
         self._i = 0
@@ -60,8 +58,6 @@ class ScriptedLLM:
 
 
 class ScriptedOllama(ScriptedLLM):
-    """A ScriptedLLM the constraint detector recognises as an Ollama client."""
-
     base_url = "http://localhost:11434"
 
 

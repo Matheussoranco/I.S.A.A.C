@@ -71,10 +71,6 @@ class Curator:
 
             self._procedural = get_memory_manager().procedural
 
-    # ------------------------------------------------------------------
-    # Stats
-    # ------------------------------------------------------------------
-
     def _skill_stats(self, name: str) -> dict:
         proc = self._procedural
         uses = 0
@@ -111,10 +107,6 @@ class Curator:
                 last_run_at = _parse_ts(override_last)
 
         return {"uses": uses, "success_rate": success_rate, "last_run_at": last_run_at}
-
-    # ------------------------------------------------------------------
-    # Heuristics
-    # ------------------------------------------------------------------
 
     @staticmethod
     def _heuristic(
@@ -153,10 +145,6 @@ class Curator:
             reason="within healthy thresholds",
             confidence=0.4,
         )
-
-    # ------------------------------------------------------------------
-    # LLM refinement
-    # ------------------------------------------------------------------
 
     def _refine_with_llm(
         self, rec: CuratorRecommendation, uses: int, success_rate: float
@@ -200,10 +188,6 @@ class Curator:
                 exc,
             )
             return rec
-
-    # ------------------------------------------------------------------
-    # Public API
-    # ------------------------------------------------------------------
 
     def audit_all(self) -> list[CuratorRecommendation]:
         """Audit every active skill and return recommendations."""
@@ -281,7 +265,6 @@ def _get(obj: Any, attr: str, default: Any = None) -> Any:
 
 
 def _parse_ts(value: Any) -> float | None:
-    """Best-effort conversion of a timestamp-ish value to epoch seconds."""
     if value is None:
         return None
     if isinstance(value, (int, float)):

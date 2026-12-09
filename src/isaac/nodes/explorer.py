@@ -40,7 +40,6 @@ def explorer_node(state: IsaacState) -> dict[str, Any]:
         observations.extend(new_obs)
         if new_hyp and not hypothesis:
             hypothesis = new_hyp
-        # Store analogy context in resources for Synthesis/Planner
         world_model.resources["_analogy_context"] = analogy_context
         world_model.resources["_arc_task"] = True
     else:
@@ -57,11 +56,6 @@ def explorer_node(state: IsaacState) -> dict[str, Any]:
     }
 
 
-# ---------------------------------------------------------------------------
-# ARC exploration — full prior + analogy pipeline
-# ---------------------------------------------------------------------------
-
-
 def _extract_arc_grids(state: IsaacState) -> list[dict[str, Any]]:
     world_model = state.get("world_model", WorldModel())
     resources = world_model.resources
@@ -72,17 +66,6 @@ def _extract_arc_grids(state: IsaacState) -> list[dict[str, Any]]:
 
 
 def _explore_arc(grids: list[dict[str, Any]]) -> tuple[list[str], str, str]:
-    """Run full ARC analysis: priors + analogy engine + DSL scan.
-
-    Returns
-    -------
-    observations:
-        Structured text observations for the world model.
-    hypothesis:
-        Best hypothesis string for the Planner.
-    analogy_context:
-        Formatted analogy report (rich string for LLM prompts).
-    """
     observations: list[str] = []
     hypothesis = ""
     analogy_context = ""
@@ -110,7 +93,6 @@ def _explore_arc(grids: list[dict[str, Any]]) -> tuple[list[str], str, str]:
             f"{in_analysis.n_colours} colours, {len(in_analysis.objects)} objects"
         )
 
-        # Prior analysis on input
         prior = full_prior_analysis(in_grid)
         for obs in describe_prior_analysis(prior)[:8]:
             observations.append(f"  {prefix} {obs}")
@@ -182,11 +164,6 @@ def _explore_arc(grids: list[dict[str, Any]]) -> tuple[list[str], str, str]:
     return observations, hypothesis, analogy_context
 
 
-# ---------------------------------------------------------------------------
-# General task exploration
-# ---------------------------------------------------------------------------
-
-
 def _explore_general(state: IsaacState) -> list[str]:
     observations: list[str] = []
     messages = state.get("messages", [])
@@ -235,11 +212,6 @@ def _explore_general(state: IsaacState) -> list[str]:
         logger.debug("General exploration web search failed: %s", exc)
 
     return observations
-
-
-# ---------------------------------------------------------------------------
-# Semantic memory integration
-# ---------------------------------------------------------------------------
 
 
 def _store_exploration_facts(observations: list[str]) -> None:

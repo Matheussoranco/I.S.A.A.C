@@ -73,14 +73,7 @@ class _InvalidPlan(ValueError):
 
 @dataclass
 class SubTask:
-    """A single planned unit of work addressed to one specialist.
-
-    Attributes:
-        id: Stable identifier used to express dependencies (e.g. ``"t1"``).
-        description: The natural-language instruction for the specialist.
-        specialist: Name of the specialist that should handle this subtask.
-        depends_on: Ids of subtasks that must complete before this one runs.
-    """
+    """A single planned unit of work addressed to one specialist."""
 
     id: str
     description: str
@@ -161,14 +154,6 @@ class Orchestrator:
     The orchestrator owns planning, dependency-aware parallel execution, and
     synthesis.  Everything heavy is injectable so the whole pipeline can run
     offline in tests:
-
-    * ``manager_llm`` — the LangChain chat model used for planning and
-      synthesis; resolved lazily from :func:`isaac.llm.provider.get_llm`
-      (tier ``"strong"``) on first use when not supplied.
-    * ``specialist_factory`` — ``(name, **kwargs) -> Specialist``; defaults to
-      the lazy registry lookup :func:`isaac.specialists.registry.get_specialist`.
-    * ``planner`` — ``(goal, roster, context) -> list[SubTask]``; defaults to
-      the built-in LLM planner :meth:`_plan`.
     """
 
     def __init__(
@@ -189,32 +174,7 @@ class Orchestrator:
         approval_callback: ApprovalCallback | None = None,
         specialist_max_iterations: int | None = None,
     ) -> None:
-        """Initialise the orchestrator.
-
-        Args:
-            manager_llm: LangChain chat model for planning and synthesis. If
-                ``None``, resolved lazily on first use.
-            max_workers: Maximum number of subtasks to run concurrently.
-            auto_approve: Forwarded to every spawned specialist; auto-approves
-                high-risk tool actions when ``True``.
-            on_event: Optional ``(kind, data)`` progress callback.
-            specialist_factory: Optional factory overriding the registry lookup.
-            planner: Optional planner overriding the built-in LLM planner.
-            use_meta_selection: Whether to bias specialist selection with
-                MetaLearner win-rates. ``None`` (the default) reads
-                ``ISAAC_META_SPECIALIST_SELECTION``. Explicitly passing
-                ``True``/``False`` is what the ablation harness uses.
-            selector: Optional :class:`~isaac.meta.specialist_selector.SpecialistSelector`
-                override (tests and the ablation inject an isolated one).
-            max_iterations: Hard cap on planning waves (prevents infinite
-                dependency loops). Defaults to 8 (== MAX_SUBTASKS).
-            timeout_seconds: Per-subtask timeout in seconds (0 = unlimited).
-                A timed-out subtask returns a failed result instead of hanging
-                the whole wave.
-            max_wall_seconds: Total wall-clock budget for the run
-                (0 = unlimited). Exhaustion stops scheduling with
-                ``stopped_reason="budget_exhausted"`` semantics.
-        """
+        """Initialise the orchestrator."""
         self._llm = manager_llm
         self.max_workers = max(1, int(max_workers))
         self.auto_approve = auto_approve
@@ -230,30 +190,13 @@ class Orchestrator:
         self._approval_callback = approval_callback
         self.specialist_max_iterations = specialist_max_iterations
 
-    # ------------------------------------------------------------------
-    # Lazy dependencies
-    # ------------------------------------------------------------------
-
     @staticmethod
     def _default_factory(name: str, **kwargs: Any) -> Specialist:
-        """Default specialist factory — a lazy registry lookup.
-
-        Args:
-            name: The specialist's short name.
-            **kwargs: Forwarded to the specialist's constructor.
-
-        Returns:
-            A freshly constructed specialist.
-
-        Raises:
-            KeyError: If no specialist is registered under *name*.
-        """
         from isaac.specialists.registry import get_specialist
 
         return get_specialist(name, **kwargs)
 
     def _manager(self) -> Any:
-        """Lazily resolve and cache the manager LLM."""
         if self._llm is None:
             from isaac.llm.provider import get_llm
 
@@ -273,7 +216,6 @@ class Orchestrator:
             return False
 
     def _selector(self) -> Any:
-        """Return the specialist selector (injected override wins)."""
         if self._selector_override is not None:
             return self._selector_override
         from isaac.meta.specialist_selector import get_selector
@@ -289,22 +231,8 @@ class Orchestrator:
         except Exception:  # pragma: no cover - defensive
             logger.debug("on_event callback raised for kind=%s", kind, exc_info=True)
 
-    # ------------------------------------------------------------------
-    # Public pipeline
-    # ------------------------------------------------------------------
-
     def run(self, goal: str, context: str = "") -> OrchestrationResult:
-        """Plan, execute, and synthesize a response to *goal*.
-
-        Args:
-            goal: The high-level objective to accomplish.
-            context: Optional shared context prepended to every subtask.
-
-        Returns:
-            An :class:`OrchestrationResult` capturing the plan, per-subtask
-            results, and the synthesized final answer. Top-level exceptions are
-            caught and surfaced as a failed result.
-        """
+        """Plan, execute, and synthesize a response to *goal*."""
         start = time.monotonic()
         parent = _active_boundary.get()
         boundary = _RunBoundary(self.max_wall_seconds, self._should_stop, parent=parent)
@@ -410,13 +338,8 @@ class Orchestrator:
                 raise _InvalidPlan("Dependency cycle in plan")
             visited.update(ready)
 
-    # ------------------------------------------------------------------
-    # Planning
-    # ------------------------------------------------------------------
-
     @staticmethod
     def _list_roster() -> list[dict]:
-        """Return the roster cards via a lazy registry import."""
         from isaac.specialists.registry import list_specialists
 
         return list_specialists()
@@ -448,14 +371,6 @@ class Orchestrator:
         Asks the manager LLM to emit strict JSON describing the subtasks. Any
         parse failure, an empty roster, or an empty plan falls back to a single
         generalist subtask carrying the whole goal.
-
-        Args:
-            goal: The objective to decompose.
-            roster: Specialist routing cards from ``list_specialists()``.
-            context: Optional shared context (currently advisory).
-
-        Returns:
-            A list of subtasks (at most :data:`MAX_SUBTASKS`); never empty.
         """
         fallback = [SubTask(id="t1", description=goal, specialist="generalist")]
         if not roster:
@@ -495,7 +410,6 @@ class Orchestrator:
 
     @staticmethod
     def _roster_line(card: dict) -> str:
-        """Render one roster card for the planner prompt."""
         line = f"- {card.get('name', '?')}: {card.get('domain', '')}".rstrip(": ")
         record = card.get("track_record")
         if record:
@@ -538,10 +452,6 @@ class Orchestrator:
         if subtasks:
             Orchestrator._validate_plan(subtasks)
         return subtasks
-
-    # ------------------------------------------------------------------
-    # Execution
-    # ------------------------------------------------------------------
 
     def _execute(
         self,
@@ -591,7 +501,6 @@ class Orchestrator:
         return ordered
 
     def _timeout_result(self, subtask: SubTask, reason: str) -> SpecialistResult:
-        """Build a failed SpecialistResult for skipped/timed-out subtasks."""
         return SpecialistResult(
             specialist=subtask.specialist,
             task=subtask.description,
@@ -671,14 +580,6 @@ class Orchestrator:
         Builds the per-subtask context from the shared context plus a digest of
         each completed dependency's output. Falls back to the ``generalist``
         specialist when the requested one is unknown to the factory.
-
-        Args:
-            subtask: The subtask to run.
-            completed: Map of completed subtask id -> result, for dependencies.
-            context: The shared base context.
-
-        Returns:
-            The :class:`SubTaskResult` for this subtask.
         """
         ctx = self._build_context(subtask, completed, context)
         self._emit(
@@ -730,7 +631,6 @@ class Orchestrator:
                 return self._specialist_factory("generalist", **kwargs)
 
     def _fallback_specialist_name(self) -> str:
-        """Pick the substitute for an unknown specialist name."""
         if not self.meta_selection:
             return "generalist"
         try:
@@ -752,11 +652,6 @@ class Orchestrator:
         completed: dict[str, SubTaskResult],
         context: str,
     ) -> str:
-        """Compose the context handed to a subtask's specialist.
-
-        Concatenates the shared base context with a labelled digest of each
-        completed dependency's output.
-        """
         parts: list[str] = []
         if context:
             parts.append(context.strip())
@@ -772,23 +667,11 @@ class Orchestrator:
 
         return "\n\n".join(parts)
 
-    # ------------------------------------------------------------------
-    # Synthesis
-    # ------------------------------------------------------------------
-
     def _synthesize(self, goal: str, results: list[SubTaskResult]) -> str:
         """Fold every subtask output into one cohesive final answer.
 
         A single subtask is returned verbatim. Otherwise one LLM call merges the
         outputs; on failure it falls back to concatenating them under headers.
-
-        Args:
-            goal: The original goal, for grounding the synthesis.
-            results: The completed subtask results.
-
-        Returns:
-            The synthesized final answer (possibly empty if there were no
-            results).
         """
         if not results:
             return ""
@@ -817,20 +700,7 @@ class Orchestrator:
 
         return sections
 
-    # ------------------------------------------------------------------
-    # LLM + recording helpers
-    # ------------------------------------------------------------------
-
     def _invoke(self, system: str, human: str) -> str:
-        """Call the manager LLM with a system+human message pair.
-
-        Args:
-            system: The system prompt.
-            human: The user prompt.
-
-        Returns:
-            The model's ``.content`` as a string.
-        """
         from langchain_core.messages import HumanMessage, SystemMessage
 
         boundary = _active_boundary.get()
@@ -853,13 +723,6 @@ class Orchestrator:
         duration_ms: float,
     ) -> None:
         """Record the outcome to the MetaLearner (best-effort).
-
-        Two rows are written per run:
-
-        * one ``orchestration`` row for the run as a whole (as before), and
-        * one ``specialist`` row **per subtask**, keyed by the specialist that
-          actually ran it.  Those per-specialist rows are the win-rates
-          :class:`~isaac.meta.specialist_selector.SpecialistSelector` reads.
 
         Recording happens regardless of the ``use_meta_selection`` toggle:
         collecting evidence is free, and the ablation needs both arms to build
@@ -906,14 +769,5 @@ class Orchestrator:
 
 
 def orchestrate(goal: str, *, context: str = "", **kwargs: Any) -> OrchestrationResult:
-    """Construct an :class:`Orchestrator` and run *goal* in one call.
-
-    Args:
-        goal: The high-level objective.
-        context: Optional shared context.
-        **kwargs: Forwarded to the :class:`Orchestrator` constructor.
-
-    Returns:
-        The :class:`OrchestrationResult`.
-    """
+    """Construct an :class:`Orchestrator` and run *goal* in one call."""
     return Orchestrator(**kwargs).run(goal, context=context)

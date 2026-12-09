@@ -19,15 +19,7 @@ class WebSearchConnector(BaseConnector):
     requires_env: ClassVar[list[str]] = []
 
     def run(self, **kwargs: Any) -> dict[str, Any]:
-        """Execute a web search.
-
-        Parameters
-        ----------
-        query : str
-            The search query.
-        max_results : int
-            Maximum number of results to return (default 5).
-        """
+        """Execute a web search."""
         query: str = kwargs.get("query", "")
         max_results: int = int(kwargs.get("max_results", 5))
 

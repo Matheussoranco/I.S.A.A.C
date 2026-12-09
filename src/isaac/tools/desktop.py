@@ -142,13 +142,7 @@ class DesktopBackend:
         raise ValueError(f"Unsupported desktop action: {action}")
 
     def perform_computer_action(self, action: dict[str, Any], frame: ScreenFrame) -> None:
-        """Execute one Responses-API computer action against a captured frame.
-
-        Model coordinates are relative to the screenshot. Windows coordinates
-        are relative to the virtual desktop and can be negative on a monitor to
-        the left of the primary display, so every point is translated through
-        ``frame.left``/``frame.top`` before input is sent.
-        """
+        """Execute one Responses-API computer action against a captured frame."""
         gui = self._pyautogui()
         kind = str(action.get("type", "")).lower().strip()
         keys = action.get("keys") or []

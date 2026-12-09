@@ -54,8 +54,6 @@ PASS_THRESHOLD = 1.0
 
 @dataclass
 class TestTimeResult:
-    """Outcome of a test-time compute escalation."""
-
     answer: Any = None
     strategy: str = "none"
     samples: list[Any] = field(default_factory=list)
@@ -105,7 +103,6 @@ def _collect[T](
     budget_s: float,
     started: float,
 ) -> list[T]:
-    """Draw up to *n* samples, stopping early if the budget runs out."""
     out: list[T] = []
     for i in range(n):
         if budget_s and time.perf_counter() - started > budget_s:
@@ -125,25 +122,6 @@ def self_consistency[T](
     min_agreement: float = 0.0,
     budget_s: float = 0.0,
 ) -> TestTimeResult:
-    """Sample *n* times and return the majority answer.
-
-    Parameters
-    ----------
-    sampler:
-        Zero-argument callable producing one answer.  Should be run at
-        **non-zero temperature** — identical greedy samples carry no
-        information and voting over them is pure waste.
-    n:
-        Number of draws.  Odd values avoid ties.
-    key:
-        Maps an answer to its vote bucket.  Defaults to a
-        whitespace/case-insensitive normalisation.
-    min_agreement:
-        Reject the winner if its share of votes is below this (0–1).  Use it
-        when a wrong-but-confident answer is worse than no answer.
-    budget_s:
-        Wall-clock ceiling across all draws (0 = unlimited).
-    """
     started = time.perf_counter()
     keyfn = key or _default_key
     samples = _collect(sampler, max(1, n), budget_s, started)
@@ -179,20 +157,6 @@ def best_of_n[T](
     threshold: float = PASS_THRESHOLD,
     budget_s: float = 0.0,
 ) -> TestTimeResult:
-    """Sample until the verifier accepts, then stop.
-
-    Mirrors the ARC solver's early exit: the first sample scoring at or above
-    *threshold* wins and no further compute is spent.  When nothing clears the
-    bar, the highest-scoring sample is returned with ``verified=False`` — a
-    best effort beats nothing, but the caller can tell the difference.
-
-    Parameters
-    ----------
-    verifier:
-        Cheap check returning a score in ``[0, 1]`` (``bool`` is accepted and
-        coerced).  Must be far cheaper than *sampler* or the scaling is
-        pointless.
-    """
     started = time.perf_counter()
     samples: list[T] = []
     best: T | None = None
@@ -240,17 +204,6 @@ def solve_hard_step[T](
     threshold: float = PASS_THRESHOLD,
     budget_s: float = 60.0,
 ) -> TestTimeResult:
-    """Escalating test-time compute for one hard step.
-
-    Ladder, cheapest first, stopping the instant an answer clears the bar:
-
-    1. **One greedy sample.**  Most steps are not hard; verify and leave.
-    2. **Best-of-N** (verifier available) — exits on the first accepted sample.
-    3. **Self-consistency** (no verifier) — majority vote over *n* draws.
-
-    With no verifier, step 1 cannot be checked and is folded into the vote, so
-    no sample is wasted.
-    """
     started = time.perf_counter()
 
     if verifier is not None:
@@ -311,7 +264,6 @@ def solve_hard_step[T](
 
 
 def aggregate(results: Iterable[TestTimeResult]) -> dict[str, Any]:
-    """Summarise a batch of escalations for reporting."""
     items = list(results)
     if not items:
         return {"runs": 0}

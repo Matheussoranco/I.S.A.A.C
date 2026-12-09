@@ -33,7 +33,6 @@ from isaac.tools.base import IsaacTool, ToolResult
 
 @pytest.fixture()
 def isolated_audit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Isolate ISAAC_HOME, audit dir, and token store per test."""
     home = tmp_path / "isaac_home"
     home.mkdir()
     monkeypatch.setenv("ISAAC_HOME", str(home))
@@ -48,13 +47,7 @@ def isolated_audit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     clear_settings_cache()
 
 
-# ---------------------------------------------------------------------------
-# 1. Tampering & tail-truncation detection (T-21)
-# ---------------------------------------------------------------------------
-
-
 def test_verify_detects_in_place_edit_delete_middle_and_reorder(tmp_path: Path) -> None:
-    """In-place edits (action/actor/details), middle deletions, and reordering all fail."""
     audit_dir = tmp_path / "audit"
     log = AuditLog(log_dir=audit_dir)
     for i in range(4):
@@ -92,7 +85,6 @@ def test_verify_detects_in_place_edit_delete_middle_and_reorder(tmp_path: Path) 
 
 
 def test_verify_detects_tail_truncation_and_refuses_further_appends(tmp_path: Path) -> None:
-    """Removing trailing entries is caught by verify_chain/verify_integrity and blocks appends."""
     audit_dir = tmp_path / "audit"
     log = AuditLog(log_dir=audit_dir)
     for i in range(4):
@@ -117,7 +109,6 @@ def test_verify_detects_tail_truncation_and_refuses_further_appends(tmp_path: Pa
 
 
 def test_verify_detects_log_wipe_and_sidecar_or_external_anchor_fallback(tmp_path: Path) -> None:
-    """Log wipe is detected, and sidecar + external anchor catch truncation without checkpoint."""
     audit_dir = tmp_path / "audit"
     external_anchor = tmp_path / "external" / "audit_anchor.json"
     log = AuditLog(log_dir=audit_dir, anchor_path=external_anchor)
@@ -151,7 +142,6 @@ def test_verify_detects_log_wipe_and_sidecar_or_external_anchor_fallback(tmp_pat
 
 
 def test_crash_between_append_and_anchor_writes_recovers_and_reanchors(tmp_path: Path) -> None:
-    """Crash windows between audit.jsonl append and anchor updates recover and re-anchor cleanly."""
     audit_dir = tmp_path / "audit"
     log = AuditLog(log_dir=audit_dir)
     log.log("tool", "e1")
@@ -203,7 +193,6 @@ def test_crash_between_append_and_anchor_writes_recovers_and_reanchors(tmp_path:
 def test_s4_fail_closed_blocks_externally_effective_actions_when_audit_unavailable(
     isolated_audit: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Corrupt/locked audit log blocks externally effective calls pre-execution."""
     # Seed and corrupt the audit log so any append fails closed.
     log = get_audit_log()
     log.log("system", "boot")
@@ -329,9 +318,7 @@ def test_s4_fail_closed_blocks_externally_effective_actions_when_audit_unavailab
     assert acted == []
 
 
-# ---------------------------------------------------------------------------
 # 2. S4: 100% reconstructibility across AgentLoop, secrets, cron, computer use, connectors
-# ---------------------------------------------------------------------------
 
 
 class _ReadTool(IsaacTool):
@@ -389,7 +376,6 @@ class _ScriptedLLM:
 def test_s4_agent_loop_reconstructs_all_outcomes_and_redacts_secrets(
     isolated_audit: Path,
 ) -> None:
-    """Every AgentLoop outcome (read, approved, token, denied, blocked) is 100% reconstructible."""
     send_args_approved = {
         "to": "alice@example.test",
         "body": "Quarterly report attached.",
@@ -473,7 +459,6 @@ def test_s4_agent_loop_reconstructs_all_outcomes_and_redacts_secrets(
     assert "super-secret-password" not in raw_log
     assert "ghp_1234567890abcdefghij1234567890" not in raw_log
 
-    # Also test blocked (no approval callback) path.
     blocked_loop = AgentLoop(
         llm=_ScriptedLLM([[{"name": "demo_send", "args": send_args_denied, "id": "b1"}]]),
         tools=[_SendTool()],
@@ -490,7 +475,6 @@ def test_s4_agent_loop_reconstructs_all_outcomes_and_redacts_secrets(
 def test_s4_cron_pre_run_script_and_connector_reconstructible(
     isolated_audit: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Cron pre-run scripts, connectors, and blocks are reconstructible under cron:<id>."""
     payload_text = "x" * 320  # Longer than legacy 200-char connector log truncation.
 
     class _DummyConnector(BaseConnector):
@@ -558,7 +542,6 @@ def test_s4_cron_pre_run_script_and_connector_reconstructible(
 def test_s4_computer_agent_and_computer_use_node_reconstructible(
     isolated_audit: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """ComputerAgentRunner and graph computer_use_node both record reconstructible UI actions."""
     # 1. ComputerAgentRunner (approved execution)
     fake_frame = SimpleNamespace(png=b"PNG", width=800, height=600, left=0, top=0)
     performed: list[dict[str, Any]] = []
@@ -639,13 +622,10 @@ def test_s4_computer_agent_and_computer_use_node_reconstructible(
     assert ui_replay.actions[0].is_reconstructible is True
 
 
-# ---------------------------------------------------------------------------
 # 3. Human-readable per-task replay & CLI (`isaac audit`)
-# ---------------------------------------------------------------------------
 
 
 def test_cli_audit_verify_tasks_and_human_readable_replay(isolated_audit: Path) -> None:
-    """`isaac audit` verifies chain, lists tasks, renders replay, and flags truncation."""
     loop = AgentLoop(
         llm=_ScriptedLLM(
             [
@@ -686,7 +666,6 @@ def test_cli_audit_verify_tasks_and_human_readable_replay(isolated_audit: Path) 
     assert "lead@example.test" in replay_res.output
     assert "Ship it" in replay_res.output
 
-    # Direct format_task_replay matches CLI content
     rendered = format_task_replay(get_audit_log().replay_task(res.run_id))
     assert "effect=irreversible" in rendered
 

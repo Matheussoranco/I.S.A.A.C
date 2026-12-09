@@ -22,7 +22,6 @@ REQUIREMENTS_PATH = REPO_ROOT / "requirements.txt"
 
 
 def _write_real_pcm_wav(path: Path, *, sample_rate: int = 16000, duration_s: float = 0.25) -> Path:
-    """Write a valid 16-bit mono PCM WAV file (440 Hz tone) to *path*."""
     n_frames = int(sample_rate * duration_s)
     samples = [
         int(0.2 * 32767 * math.sin(2.0 * math.pi * 440.0 * i / sample_rate))
@@ -37,7 +36,6 @@ def _write_real_pcm_wav(path: Path, *, sample_rate: int = 16000, duration_s: flo
 
 
 def test_every_faster_whisper_extra_constrains_compatible_av() -> None:
-    """Every extra declaring faster-whisper must reject PyAV >= 19 (#104)."""
     data = tomllib.loads(PYPROJECT_PATH.read_text(encoding="utf-8"))
     optional_deps: dict[str, list[str]] = data["project"]["optional-dependencies"]
 
@@ -63,7 +61,6 @@ def test_every_faster_whisper_extra_constrains_compatible_av() -> None:
 
 
 def test_faster_whisper_decode_audio_reads_real_wav_file(tmp_path: Path) -> None:
-    """Real faster_whisper.audio.decode_audio must open a real WAV via PyAV without error (#104)."""
     fw_audio = pytest.importorskip("faster_whisper.audio")
     wav_path = _write_real_pcm_wav(tmp_path / "tone.wav", sample_rate=16000, duration_s=0.25)
 
@@ -76,7 +73,6 @@ def test_faster_whisper_decode_audio_reads_real_wav_file(tmp_path: Path) -> None
 def test_transcribe_real_wav_exercises_real_faster_whisper_av_decode(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """isaac.multimodal.audio.transcribe() decodes a real WAV file through PyAV/faster-whisper."""
     fw = pytest.importorskip("faster_whisper")
     fw_audio = pytest.importorskip("faster_whisper.audio")
     wav_path = _write_real_pcm_wav(tmp_path / "speech.wav", sample_rate=16000, duration_s=0.3)
@@ -111,7 +107,6 @@ def test_transcribe_real_wav_exercises_real_faster_whisper_av_decode(
 
 
 def test_transcribe_real_wav_with_cached_local_whisper_model(tmp_path: Path) -> None:
-    """If a local tiny Whisper model is already cached offline, transcribe a real WAV end-to-end."""
     fw = pytest.importorskip("faster_whisper")
     try:
         model = fw.WhisperModel("tiny", device="cpu", compute_type="int8", local_files_only=True)

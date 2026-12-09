@@ -32,9 +32,7 @@ from isaac.memory.context_manager import compress_messages
 
 logger = logging.getLogger(__name__)
 
-# ---------------------------------------------------------------------------
 # Global UI handle so DirectResponse can stream to it
-# ---------------------------------------------------------------------------
 
 _active_ui: TerminalUI | None = None
 
@@ -44,13 +42,10 @@ def get_active_ui() -> TerminalUI | None:
     return _active_ui
 
 
-# ---------------------------------------------------------------------------
 # prompt_toolkit input (with fallback)
-# ---------------------------------------------------------------------------
 
 
 def _make_prompt_session() -> Any:
-    """Create a prompt_toolkit PromptSession with styling, or return None."""
     try:
         from prompt_toolkit import PromptSession
         from prompt_toolkit.history import FileHistory
@@ -76,7 +71,6 @@ def _make_prompt_session() -> Any:
 
 
 def _get_input(session: Any, ui: TerminalUI) -> str:
-    """Read user input using prompt_toolkit or plain input()."""
     if session is not None:
         from prompt_toolkit.formatted_text import FormattedText
 
@@ -85,13 +79,7 @@ def _get_input(session: Any, ui: TerminalUI) -> str:
     return input("\u276f ").strip()  # ❯
 
 
-# ---------------------------------------------------------------------------
-# Slash-command handlers
-# ---------------------------------------------------------------------------
-
-
 def _handle_slash_command(cmd: str, ui: TerminalUI, state: dict[str, Any]) -> bool:
-    """Handle /commands.  Returns True if the REPL should continue."""
     raw = cmd.strip()
     cmd = raw.lower().strip()
 
@@ -112,7 +100,6 @@ def _handle_slash_command(cmd: str, ui: TerminalUI, state: dict[str, Any]) -> bo
             ui.print_warning("Usage: /attach <path> [-- question]")
             return True
         rest = parts[1]
-        # Split optional question after " -- " or " -p "
         path, _, question = rest.partition(" -- ")
         if not question:
             path, _, question = rest.partition(" -p ")
@@ -133,7 +120,6 @@ def _handle_slash_command(cmd: str, ui: TerminalUI, state: dict[str, Any]) -> bo
                 info["attachments"].insert(0, {"type": "text", "text": question.strip()})
             pending.append(info)
             ui.print_info(f"Attached {Path(path).name} for the next message.")
-            # Show attachment preview
             ui.print_attachments(
                 [
                     {
@@ -250,7 +236,6 @@ def _handle_slash_command(cmd: str, ui: TerminalUI, state: dict[str, Any]) -> bo
         return True
 
     if cmd == "/status":
-        # Gather live status
         model = "unknown"
         try:
             from isaac.config.settings import settings
@@ -310,11 +295,6 @@ def _handle_slash_command(cmd: str, ui: TerminalUI, state: dict[str, Any]) -> bo
     return True
 
 
-# ---------------------------------------------------------------------------
-# Main REPL
-# ---------------------------------------------------------------------------
-
-
 def _run_turn(agent: Any, task: str, state: dict[str, Any], ui: TerminalUI) -> Any:
     messages = state.setdefault("messages", [])
     context = "\n\n".join(f"{message.type}: {message.content}" for message in messages)[-40_000:]
@@ -331,15 +311,7 @@ def _run_turn(agent: Any, task: str, state: dict[str, Any], ui: TerminalUI) -> A
 
 
 def run_repl() -> int:
-    """Launch the interactive REPL with full Rich UI.
-
-    This is the replacement for ``graph.build_and_run()``.
-
-    Returns
-    -------
-    int
-        Exit code (0 = normal).
-    """
+    """Launch the interactive REPL with full Rich UI."""
     global _active_ui
 
     # -- Setup logging (suppress to avoid clutter during rich output) -------
@@ -347,7 +319,6 @@ def run_repl() -> int:
         level=logging.WARNING,
         format="%(asctime)s  %(name)-30s  %(levelname)-7s  %(message)s",
     )
-    # Suppress noisy third-party loggers
     for noisy in ("httpx", "apscheduler", "chromadb", "isaac"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
@@ -374,7 +345,6 @@ def run_repl() -> int:
     ui = TerminalUI()
     _active_ui = ui
 
-    # -- Register tools & start services -----------------------------------
     try:
         from isaac.tools import register_all_tools
 
@@ -432,13 +402,10 @@ def run_repl() -> int:
 
     _threading.Thread(target=_prewarm, daemon=True, name="isaac-prewarm").start()
 
-    # -- prompt_toolkit session --------------------------------------------
     prompt_session = _make_prompt_session()
 
-    # -- Banner ------------------------------------------------------------
     ui.print_banner()
 
-    # -- REPL loop ---------------------------------------------------------
     try:
         while True:
             try:
@@ -449,7 +416,6 @@ def run_repl() -> int:
             if not user_input:
                 continue
 
-            # Slash commands
             if user_input.startswith("/"):
                 if not _handle_slash_command(user_input, ui, state):
                     break
@@ -466,7 +432,6 @@ def run_repl() -> int:
             except Exception:
                 pass
 
-            # Print user message
             ui.console.print(f"  [isaac.user]\u276f {user_input}[/isaac.user]")
 
             ui.start_thinking()
@@ -484,7 +449,6 @@ def run_repl() -> int:
         _active_ui = None
         ui.print_goodbye()
 
-        # Shutdown
         try:
             from isaac.nodes.computer_use import shutdown_ui_executor
 

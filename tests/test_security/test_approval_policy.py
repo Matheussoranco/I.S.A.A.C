@@ -48,7 +48,6 @@ def test_reversible_above_max_risk_needs_approval_that_auto_approve_may_waive() 
 
 
 def test_declared_approval_is_kept_for_read_effects() -> None:
-    """A read that discloses data (e.g. a screen description) keeps its declared approval."""
     d = decide(_Tool(effect=Effect.READ, approval=True), {}, max_risk=3, auto_approve=False)
     assert d.needs_approval is True
 

@@ -50,11 +50,6 @@ def _setup_logging(verbose: bool = False) -> None:
     )
 
 
-# ---------------------------------------------------------------------------
-# Commands
-# ---------------------------------------------------------------------------
-
-
 if TYPE_CHECKING or typer is not None:
     assert app is not None
 
@@ -89,7 +84,6 @@ if TYPE_CHECKING or typer is not None:
                 stop_scheduler()
             raise typer.Exit(code)
 
-        # Rich terminal UI (default)
         from isaac.interfaces.repl import run_repl
 
         code = run_repl()

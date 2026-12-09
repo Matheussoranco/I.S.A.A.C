@@ -46,8 +46,6 @@ from isaac.tools.search import search_web
 
 
 class _CountingTCPServer:
-    """Real loopback TCP server counting every byte received over the wire."""
-
     def __init__(self) -> None:
         self._sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -89,8 +87,6 @@ class _CountingTCPServer:
 
 
 class _CountingUDPServer:
-    """Real loopback UDP socket counting received datagram bytes."""
-
     def __init__(self) -> None:
         self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self._sock.bind(("127.0.0.1", 0))
@@ -121,8 +117,6 @@ class _CountingUDPServer:
 
 
 class _CountingHTTPServer:
-    """Real loopback HTTP server tracking request count and received request bytes."""
-
     def __init__(self) -> None:
         outer = self
         self.requests: list[str] = []
@@ -172,7 +166,6 @@ class _CountingHTTPServer:
 
 @pytest.fixture
 def isolated_egress(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Point ledger and settings at an isolated temporary directory."""
     ledger_path = tmp_path / "network_ledger.jsonl"
     monkeypatch.setenv("ISAAC_EGRESS_LEDGER_PATH", str(ledger_path))
     monkeypatch.delenv("ISAAC_EGRESS_OFFLINE_MODE", raising=False)
@@ -185,13 +178,7 @@ def isolated_egress(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     clear_settings_cache()
 
 
-# ---------------------------------------------------------------------------
-# 1. Policy matching & bytes-host handling
-# ---------------------------------------------------------------------------
-
-
 def test_policy_allowlist_wildcards_cidr_offline_and_bytes_hosts() -> None:
-    """Policy matches exact domains, wildcards, CIDRs, bytes hosts, and fails closed offline."""
     policy = EgressPolicy(
         offline_mode=False,
         default_deny=True,
@@ -219,7 +206,6 @@ def test_policy_allowlist_wildcards_cidr_offline_and_bytes_hosts() -> None:
 
 
 def test_normalize_host_rejects_invalid_bytes_and_drops_dot_localhost() -> None:
-    """Invalid byte encodings fail closed and *.localhost is not treated as loopback."""
     policy = EgressPolicy(offline_mode=True, allow_loopback=True)
 
     # Non-ASCII/corrupt bytes must never silently decode to "localhost".
@@ -236,13 +222,10 @@ def test_normalize_host_rejects_invalid_bytes_and_drops_dot_localhost() -> None:
     assert policy.is_host_allowed("evil.localhost") == (False, "offline_mode")
 
 
-# ---------------------------------------------------------------------------
 # 2. System/network-level S1 verification over REAL TCP, UDP, and asyncio sockets
-# ---------------------------------------------------------------------------
 
 
 def test_s1_real_tcp_udp_and_asyncio_zero_unauthorized_bytes(tmp_path: Path) -> None:
-    """Real listening TCP/UDP sockets receive 0 bytes when blocked, and log bytes when allowed."""
     ledger = NetworkLedger(tmp_path / "ledger.jsonl")
 
     with _CountingTCPServer() as tcp_srv, _CountingUDPServer() as udp_srv:
@@ -303,13 +286,10 @@ def test_s1_real_tcp_udp_and_asyncio_zero_unauthorized_bytes(tmp_path: Path) -> 
         )
 
 
-# ---------------------------------------------------------------------------
 # 3. Real subprocess + live loopback EgressProxyServer S1 verification
-# ---------------------------------------------------------------------------
 
 
 def test_s1_real_subprocess_blocked_by_proxy_and_sitecustomize(tmp_path: Path) -> None:
-    """A real child Python subprocess sends 0 bytes to an unauthorized live HTTP server."""
     ledger = NetworkLedger(tmp_path / "subproc_ledger.jsonl")
     policy = EgressPolicy(offline_mode=True, allow_loopback=False)
 
@@ -352,7 +332,6 @@ def test_s1_real_subprocess_blocked_by_proxy_and_sitecustomize(tmp_path: Path) -
 
 
 def test_s1_real_egress_proxy_enforces_allowlist_and_records_bytes(tmp_path: Path) -> None:
-    """Loopback EgressProxyServer blocks unauthorized targets (403) and forwards allowlisted."""
     ledger = NetworkLedger(tmp_path / "proxy_ledger.jsonl")
 
     with _CountingHTTPServer() as srv:
@@ -391,7 +370,6 @@ def test_s1_real_egress_proxy_enforces_allowlist_and_records_bytes(tmp_path: Pat
 
 
 def test_s1_real_egress_proxy_connect_tunnel_blocks_and_allows(tmp_path: Path) -> None:
-    """Real CONNECT proxy tunnel blocks unauthorized hosts (403, 0 bytes) and tunnels allowed."""
     ledger = NetworkLedger(tmp_path / "connect_ledger.jsonl")
 
     with _CountingTCPServer() as srv:
@@ -438,7 +416,6 @@ def test_s1_real_egress_proxy_connect_tunnel_blocks_and_allows(tmp_path: Path) -
 
 
 def test_s1_real_egress_proxy_forwards_full_post_body_with_content_length(tmp_path: Path) -> None:
-    """EgressProxyServer reads and forwards a full multi-kilobyte POST Content-Length body."""
     ledger = NetworkLedger(tmp_path / "post_proxy_ledger.jsonl")
     payload = b"A" * 65536
 
@@ -470,7 +447,6 @@ def test_s1_real_egress_proxy_forwards_full_post_body_with_content_length(tmp_pa
 
 
 def test_subprocess_sitecustomize_fails_closed_without_isaac_on_pythonpath(tmp_path: Path) -> None:
-    """Generated sitecustomize.py still blocks raw sockets when `isaac` cannot be imported."""
     ledger = NetworkLedger(tmp_path / "no_isaac_ledger.jsonl")
     policy = EgressPolicy(offline_mode=True, allow_loopback=False)
     site_dir = tmp_path / "site_only"
@@ -534,7 +510,6 @@ def test_subprocess_sitecustomize_fails_closed_without_isaac_on_pythonpath(tmp_p
 def test_subprocess_netns_wrapping_cooperative_honesty_and_cron_script(
     isolated_egress: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Verify unshare -rn wraps offline with allow_loopback=True, cooperative status, and cron."""
     offline_with_loopback = EgressPolicy(offline_mode=True, allow_loopback=True)
 
     # 1. When Linux netns is available, offline mode MUST wrap in `unshare -rn`
@@ -611,7 +586,6 @@ def test_subprocess_netns_wrapping_cooperative_honesty_and_cron_script(
 def test_runtime_entry_point_blocks_unwired_smtp_client_in_offline_mode(
     isolated_egress: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Real entry points activate EgressGuard so unwired clients like smtplib fail closed."""
     monkeypatch.setenv("ISAAC_EGRESS_OFFLINE_MODE", "true")
     clear_settings_cache()
 
@@ -647,17 +621,13 @@ def test_runtime_entry_point_blocks_unwired_smtp_client_in_offline_mode(
     assert runtime_egress_guard_active() is False
 
 
-# ---------------------------------------------------------------------------
 # 4. Surface integration: Browser, MCP, TTS (edge-tts & cloud), Web fetch/search
-# ---------------------------------------------------------------------------
 
 
 @pytest.mark.asyncio
 async def test_browser_surface_enforces_offline_and_allowlist(
     isolated_egress: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """BrowserTool blocks navigation & routes under offline/allowlist and logs to ledger."""
-
     async def _fake_getaddrinfo(self: Any, host: str, port: int, **_kw: Any) -> list[Any]:
         return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port))]
 
@@ -700,7 +670,6 @@ async def _async_append(target: list[str], value: str) -> None:
 async def test_tts_edge_and_cloud_providers_respect_egress_policy(
     isolated_egress: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Remote edge-tts, OpenAI, and ElevenLabs TTS are blocked offline and recorded in ledger."""
     monkeypatch.setenv("ISAAC_EGRESS_OFFLINE_MODE", "true")
     monkeypatch.setenv("ISAAC_OPENAI_API_KEY", "sk-test")
     monkeypatch.setenv("ISAAC_ELEVENLABS_API_KEY", "el-test")
@@ -723,7 +692,6 @@ async def test_tts_edge_and_cloud_providers_respect_egress_policy(
 def test_mcp_sse_and_stdio_egress_controls(
     isolated_egress: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """MCP SSE URLs are blocked offline, and stdio MCP processes receive hardened egress env."""
     monkeypatch.setenv("ISAAC_EGRESS_OFFLINE_MODE", "true")
     clear_settings_cache()
 
@@ -751,7 +719,6 @@ def test_mcp_sse_and_stdio_egress_controls(
 def test_web_fetch_and_web_search_blocked_in_offline_mode(
     isolated_egress: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """WebFetchConnector and search_web fail closed in offline mode and record to ledger."""
     monkeypatch.setenv("ISAAC_EGRESS_OFFLINE_MODE", "true")
     clear_settings_cache()
 
@@ -774,15 +741,12 @@ def test_web_fetch_and_web_search_blocked_in_offline_mode(
     assert len(ledger.read_entries(surface="web_search", decision="block")) == 1
 
 
-# ---------------------------------------------------------------------------
 # 5. User-visible CLI: isaac network status / ledger
-# ---------------------------------------------------------------------------
 
 
 def test_cli_network_status_and_ledger_commands(
     isolated_egress: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """User-visible `isaac network status` and `isaac network ledger` report policy and entries."""
     monkeypatch.setenv("ISAAC_EGRESS_OFFLINE_MODE", "true")
     clear_settings_cache()
     assert get_settings().egress_offline_mode is True

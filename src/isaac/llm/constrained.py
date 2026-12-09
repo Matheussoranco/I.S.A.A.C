@@ -70,21 +70,7 @@ def tool_envelope_schema(
     tools: list[dict[str, Any]],
     per_tool: bool = True,
 ) -> dict[str, Any]:
-    """Build the JSON Schema the model's output must satisfy.
-
-    Parameters
-    ----------
-    tools:
-        Function schemas as produced by
-        :meth:`isaac.tools.base.IsaacTool.to_function_schema`.  Plain
-        ``{"name", "parameters"}`` dicts are accepted too.
-    per_tool:
-        Emit a ``oneOf`` branch per tool, each pinning ``tool`` to a const and
-        carrying that tool's real parameter schema.  On by default: it is what
-        constrains the *argument* keys, without which a small model picks the
-        right tool and then invents its parameters.  Pass ``False`` for a flat
-        object with a tool-name enum if a backend rejects ``oneOf``.
-    """
+    """Build the JSON Schema the model's output must satisfy."""
     names = [n for n in (_tool_name(t) for t in tools) if n]
 
     if not per_tool:
@@ -144,10 +130,6 @@ def _tool_params(tool: dict[str, Any]) -> dict[str, Any]:
     return {"type": "object"}
 
 
-# --------------------------------------------------------------------------
-# GBNF (llama.cpp)
-# --------------------------------------------------------------------------
-
 _GBNF_PRELUDE = r"""
 ws      ::= [ \t\n]*
 string  ::= "\"" char* "\"" ws
@@ -166,17 +148,11 @@ object  ::= "{" ws (string ":" ws value ("," ws string ":" ws value)*)? "}" ws
 
 
 def _gbnf_literal(text: str) -> str:
-    """Quote a string for use as a GBNF terminal."""
     return '"\\"' + text.replace("\\", "\\\\").replace('"', '\\"') + '\\""'
 
 
 def gbnf_for_tools(tools: list[dict[str, Any]], per_tool: bool = True) -> str:
-    """Generate a GBNF grammar constraining output to the tool envelope.
-
-    llama.cpp accepts this via the ``grammar`` request field.  Unlike the JSON
-    Schema path this alternates per tool by default — GBNF is a real grammar,
-    so branching costs the sampler nothing.
-    """
+    """Generate a GBNF grammar constraining output to the tool envelope."""
     names = [n for n in (_tool_name(t) for t in tools) if n]
     if not names:
         return _GBNF_PRELUDE + '\nroot ::= "{" ws string ":" ws value "}" ws\n'
@@ -204,11 +180,6 @@ def gbnf_for_tools(tools: list[dict[str, Any]], per_tool: bool = True) -> str:
             '("," ws string ":" ws value)* "}" ws'
         )
     return "\n".join(lines) + "\n"
-
-
-# --------------------------------------------------------------------------
-# Applying the constraint to a provider
-# --------------------------------------------------------------------------
 
 
 def supports_constrained_decoding(llm: Any) -> str:
@@ -266,10 +237,6 @@ def apply_constraint(
         logger.debug("constrained decoding unavailable (%s): %s", channel, exc)
     return llm
 
-
-# --------------------------------------------------------------------------
-# Parsing the envelope back out
-# --------------------------------------------------------------------------
 
 _FENCE = re.compile(r"```(?:json)?\s*\n?(.*?)```", re.DOTALL)
 

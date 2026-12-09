@@ -31,13 +31,10 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-# ---------------------------------------------------------------------------
 # xdotool command builder (pure function — no I/O)
-# ---------------------------------------------------------------------------
 
 
 def _build_xdotool_command(action: UIAction) -> list[str]:  # type: ignore[name-defined]
-    """Convert a ``UIAction`` into an xdotool argv list."""
     t = action.type
     if t == "click":
         return ["xdotool", "mousemove", "--sync", str(action.x), str(action.y), "click", "1"]
@@ -90,15 +87,7 @@ def _build_xdotool_command(action: UIAction) -> list[str]:  # type: ignore[name-
 
 
 class SandboxManager:
-    """Create, track, and destroy ephemeral Docker containers.
-
-    Parameters
-    ----------
-    image:
-        Docker image tag used for sandbox containers.
-    policy:
-        Security policy governing resource limits and isolation.
-    """
+    """Create, track, and destroy ephemeral Docker containers."""
 
     def __init__(self, image: str, policy: SecurityPolicy) -> None:
         self._image = image
@@ -106,10 +95,7 @@ class SandboxManager:
         self._client = docker.from_env()
         self._verify_image()
 
-    # -- internal -----------------------------------------------------------
-
     def _verify_image(self) -> None:
-        """Ensure the sandbox image exists locally."""
         try:
             self._client.images.get(self._image)
             logger.info("Sandbox image '%s' verified.", self._image)
@@ -120,8 +106,6 @@ class SandboxManager:
                 self._image,
                 self._image,
             )
-
-    # -- public API ---------------------------------------------------------
 
     def create_container(
         self,
@@ -179,8 +163,6 @@ class SandboxManager:
         """Close the underlying Docker client."""
         self._client.close()
 
-    # -- Computer-Use API ---------------------------------------------------
-
     def exec_command(
         self,
         container: Container,
@@ -189,13 +171,7 @@ class SandboxManager:
         environment: dict[str, str] | None = None,
         workdir: str = "/workspace",
     ) -> tuple[int, str, str]:
-        """Execute *cmd* inside a *running* container.
-
-        Returns
-        -------
-        tuple[int, str, str]
-            ``(exit_code, stdout, stderr)``
-        """
+        """Execute *cmd* inside a *running* container."""
         env = environment or {}
         result = container.exec_run(
             cmd,
@@ -222,16 +198,7 @@ class SandboxManager:
         container: Container,
         display: str = ":99",
     ) -> bytes:
-        """Capture the virtual display as PNG bytes via ``scrot``.
-
-        The PNG is written to ``/tmp/isaac_screen.png`` inside the container
-        and streamed back to the host using the Docker archive API.
-
-        Returns
-        -------
-        bytes
-            Raw PNG bytes.  Empty bytes on failure.
-        """
+        """Capture the virtual display as PNG bytes via ``scrot``."""
         sc_path = "/tmp/isaac_screen.png"
         exit_code, _, stderr = self.exec_command(
             container,
@@ -242,7 +209,6 @@ class SandboxManager:
             logger.error("scrot failed (exit=%d): %s", exit_code, stderr[:300])
             return b""
 
-        # Stream the file out of the container
         try:
             bits, _ = container.get_archive(sc_path)
             buf = io.BytesIO(b"".join(bits))
@@ -260,22 +226,14 @@ class SandboxManager:
         action: UIAction,  # type: ignore[name-defined]
         display: str = ":99",
     ) -> UIActionResult:  # type: ignore[name-defined]
-        """Map *action* to xdotool commands, execute, capture before/after screenshots.
-
-        Returns
-        -------
-        UIActionResult
-            Populated with success flag and before/after screenshots.
-        """
+        """Map *action* to xdotool commands, execute, capture before/after screenshots."""
         from isaac.core.state import UIActionResult
 
         t0 = time.perf_counter()
 
-        # Before screenshot
         before_png = self.take_screenshot(container, display)
         before_b64 = base64.b64encode(before_png).decode() if before_png else ""
 
-        # Build and run xdotool command
         cmd = _build_xdotool_command(action)
         exit_code, _stdout, stderr = self.exec_command(
             container,
@@ -283,10 +241,8 @@ class SandboxManager:
             environment={"DISPLAY": display},
         )
 
-        # Small settle delay for UI to update
         time.sleep(0.4)
 
-        # After screenshot
         after_png = self.take_screenshot(container, display)
         after_b64 = base64.b64encode(after_png).decode() if after_png else ""
 

@@ -22,12 +22,7 @@ _WEB_ENGINES = "duckduckgo,brave,mojeek,startpage,yahoo"
 
 
 def search_web(query: str, max_results: int) -> list[dict[str, str]]:
-    """Return search results, or raise if there are none after three attempts.
-
-    Search engines often answer an automated query with an empty page, so an empty
-    answer does not mean that nothing exists. The last attempt also asks encyclopedias,
-    which ``ddgs`` ranks above better web pages.
-    """
+    """Return search results, or raise if there are none after three attempts."""
     from isaac.security.egress import check_egress
 
     check_egress(
@@ -82,15 +77,7 @@ class WebSearchTool(IsaacTool):
     }
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        """Run a web search.
-
-        Parameters
-        ----------
-        query:
-            The search query string.
-        max_results:
-            Maximum number of results (default 5).
-        """
+        """Run a web search."""
         query = str(kwargs.get("query", "")).strip()
         if not query:
             return ToolResult(success=False, error="Missing 'query' parameter.")
@@ -119,12 +106,9 @@ class WebSearchTool(IsaacTool):
         ]
         return ToolResult(success=True, output="\n".join(lines))
 
-    # ------------------------------------------------------------------
     # Searx fallback
-    # ------------------------------------------------------------------
 
     def _searx_search(self, query: str, max_results: int) -> ToolResult:
-        """Search via a self-hosted Searx instance."""
         searx_url = get_settings().searx_url
         try:
             import json

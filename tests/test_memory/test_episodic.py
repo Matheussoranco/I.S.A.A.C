@@ -67,8 +67,6 @@ class TestEpisodicMemory:
         mem.clear()
         assert mem.size == 0
 
-    # --- New method tests ---
-
     def test_recent_failures(self) -> None:
         mem = EpisodicMemory()
         mem.record(Episode(task="ok", hypothesis="", code="", result_summary="", success=True))

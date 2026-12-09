@@ -29,15 +29,7 @@ logger = logging.getLogger(__name__)
 
 
 class UIExecutor:
-    """Long-lived container executor for virtual-desktop Computer-Use tasks.
-
-    Parameters
-    ----------
-    image:
-        Docker image tag for the UI sandbox (default: ``isaac-ui-sandbox:latest``).
-    display:
-        X display identifier inside the container (default: ``:99``).
-    """
+    """Long-lived container executor for virtual-desktop Computer-Use tasks."""
 
     def __init__(
         self,
@@ -52,14 +44,8 @@ class UIExecutor:
         self._manager = SandboxManager(self._image, self._policy)
         self._container: Container | None = None
 
-    # -- lifecycle ----------------------------------------------------------
-
     def start(self) -> None:
-        """Create and start the virtual-desktop container.
-
-        The entrypoint boots Xvfb + openbox and then idles, waiting for
-        ``docker exec`` calls from the host.
-        """
+        """Create and start the virtual-desktop container."""
         from isaac.config.settings import get_settings
 
         cfg = get_settings().ui_sandbox
@@ -77,7 +63,6 @@ class UIExecutor:
         )
         self._manager.start(self._container)
 
-        # Wait for Xvfb to be ready
         import time
 
         timeout = 10.0
@@ -109,8 +94,6 @@ class UIExecutor:
     def __exit__(self, *_: object) -> None:
         self.stop()
 
-    # -- actions ------------------------------------------------------------
-
     def screenshot(self) -> bytes:
         """Return the current virtual display as raw PNG bytes."""
         self._require_running()
@@ -136,11 +119,6 @@ class UIExecutor:
         The script is written to a unique ``/tmp/isaac_task_<uuid>.py`` per
         execution (previously a fixed ``/tmp/isaac_task.py`` which raced
         concurrent runs), then executed with python3.
-
-        Returns
-        -------
-        tuple[int, str, str]
-            ``(exit_code, stdout, stderr)``
         """
         self._require_running()
 
@@ -186,8 +164,6 @@ class UIExecutor:
             screen_height=cfg.screen_height,
             display=self._display,
         )
-
-    # -- internal -----------------------------------------------------------
 
     def _require_running(self) -> None:
         if self._container is None:

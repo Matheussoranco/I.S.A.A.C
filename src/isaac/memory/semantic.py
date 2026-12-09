@@ -25,7 +25,6 @@ logger = logging.getLogger(__name__)
 
 
 def _fact_id(subject: str, predicate: str, object: str) -> str:
-    """Stable, collision-free Chroma document ID for a knowledge triple."""
     raw = "\x1f".join((subject, predicate, object)).encode("utf-8", "surrogatepass")
     return hashlib.sha256(raw).hexdigest()
 
@@ -56,13 +55,7 @@ class Fact:
 
 
 class SemanticMemory:
-    """Knowledge graph backed by NetworkX with SQLite persistence.
-
-    Parameters
-    ----------
-    db_path:
-        Path to the SQLite database for persistent storage.
-    """
+    """Knowledge graph backed by NetworkX with SQLite persistence."""
 
     def __init__(self, db_path: Path | None = None) -> None:
         if db_path is None:
@@ -99,10 +92,7 @@ class SemanticMemory:
         if collection is not None and collection.count() < self._graph.number_of_edges():
             self._index_facts([(s, p, o) for s, o, p in self._graph.edges(keys=True)])
 
-    # -- Database setup -----------------------------------------------------
-
     def _init_db(self) -> None:
-        """Create the facts table if it doesn't exist."""
         self._conn = sqlite3.connect(str(self._db_path))
         self._conn.execute("""
             CREATE TABLE IF NOT EXISTS facts (
@@ -119,7 +109,6 @@ class SemanticMemory:
         self._conn.commit()
 
     def _load_from_db(self) -> None:
-        """Load all facts from SQLite into the NetworkX graph."""
         if self._conn is None:
             return
         cursor = self._conn.execute(
@@ -140,8 +129,6 @@ class SemanticMemory:
             "SemanticMemory: loaded %d facts from %s.", self._graph.number_of_edges(), self._db_path
         )
 
-    # -- Write --------------------------------------------------------------
-
     def add_fact(
         self,
         subject: str,
@@ -150,21 +137,7 @@ class SemanticMemory:
         confidence: float = 1.0,
         source: str = "",
     ) -> None:
-        """Add or update a fact in the knowledge graph.
-
-        Parameters
-        ----------
-        subject:
-            The entity or concept that is the source of the relationship.
-        predicate:
-            The relationship type (e.g. 'is_a', 'has_property', 'depends_on').
-        object:
-            The target entity or value.
-        confidence:
-            Confidence score (0.0–1.0).
-        source:
-            Provenance of the fact (e.g. 'perception', 'user', 'inference').
-        """
+        """Add or update a fact in the knowledge graph."""
         from isaac.security.secret_broker import scrub
 
         # T09: memory never stores a configured secret.
@@ -197,7 +170,6 @@ class SemanticMemory:
         logger.debug("SemanticMemory: added fact (%s, %s, %s).", subject, predicate, object)
 
     def _index_facts(self, facts: list[tuple[str, str, str]]) -> None:
-        """Make facts available to semantic search."""
         if self._chroma_collection is None:
             return
         try:
@@ -213,10 +185,7 @@ class SemanticMemory:
             logger.warning("SemanticMemory: facts saved without an embedding: %s", exc)
 
     def search_similar_facts(self, query: str, top_k: int = 5) -> list[Fact]:
-        """Search for facts semantically similar to the given query.
-
-        Uses the underlying Chroma database to retrieve related knowledge graph facts.
-        """
+        """Search for facts semantically similar to the given query."""
         if self._chroma_collection is None:
             logger.debug("Chroma collection not initialized — semantic search unavailable.")
             return []
@@ -240,18 +209,13 @@ class SemanticMemory:
 
         return matches
 
-    # -- Read ---------------------------------------------------------------
-
     def query_facts(
         self,
         subject: str | None = None,
         predicate: str | None = None,
         object: str | None = None,
     ) -> list[Fact]:
-        """Query facts matching the given filters.
-
-        All parameters are optional.  ``None`` means "match any".
-        """
+        """Query facts matching the given filters."""
         results: list[Fact] = []
         for u, v, edge_pred, data in self._graph.edges(keys=True, data=True):
             if subject is not None and u != subject:
@@ -296,12 +260,7 @@ class SemanticMemory:
         predicate: str,
         depth: int = 3,
     ) -> list[Fact]:
-        """Infer transitive relationships up to ``depth`` hops.
-
-        For example, if A --is_a--> B --is_a--> C, then
-        ``infer_transitive('A', 'is_a', depth=2)`` returns facts for
-        both B and C.
-        """
+        """Infer transitive relationships up to ``depth`` hops."""
         results: list[Fact] = []
         visited: set[str] = set()
         queue: list[tuple[str, int]] = [(subject, 0)]
@@ -332,7 +291,6 @@ class SemanticMemory:
         """Get all facts related to an entity (as subject or object)."""
         results: list[Fact] = []
 
-        # As subject
         for _u, v, key, data in self._graph.out_edges(entity, keys=True, data=True):
             results.append(
                 Fact(
@@ -343,7 +301,6 @@ class SemanticMemory:
                 )
             )
 
-        # As object
         for u, _v, key, data in self._graph.in_edges(entity, keys=True, data=True):
             results.append(
                 Fact(
@@ -357,11 +314,7 @@ class SemanticMemory:
         return results
 
     def contradicts(self, subject: str, predicate: str, object: str) -> bool:
-        """Check if a new fact contradicts existing knowledge.
-
-        Simple heuristic: if the same (subject, predicate) points to a
-        *different* object with high confidence, it's a contradiction.
-        """
+        """Check if a new fact contradicts existing knowledge."""
         existing = self.query_facts(subject=subject, predicate=predicate)
         return any(fact.object != object and fact.confidence >= 0.8 for fact in existing)
 
@@ -454,10 +407,6 @@ class SemanticMemory:
             self._conn.close()
             self._conn = None
 
-
-# ---------------------------------------------------------------------------
-# Module-level singleton
-# ---------------------------------------------------------------------------
 
 _semantic_memory: SemanticMemory | None = None
 

@@ -69,7 +69,6 @@ def register_all_tools() -> ToolRegistry:
         FsMkdirTool,
         FsMoveTool,
         FsCopyTool,
-        # Kanban multi-agent queue tools
         *KANBAN_TOOL_CLASSES,
     ):
         try:

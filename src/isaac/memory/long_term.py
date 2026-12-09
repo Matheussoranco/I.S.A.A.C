@@ -21,13 +21,7 @@ logger = logging.getLogger(__name__)
 
 
 class LongTermMemory:
-    """SQLite-backed persistent memory with FTS5 full-text search.
-
-    Parameters
-    ----------
-    db_path:
-        Path to the SQLite database file.
-    """
+    """SQLite-backed persistent memory with FTS5 full-text search."""
 
     def __init__(self, db_path: str | Path | None = None, *, timeout: float = 5.0) -> None:
         if db_path is None or not str(db_path).strip():
@@ -48,10 +42,6 @@ class LongTermMemory:
         except BaseException:
             self.close()
             raise
-
-    # ------------------------------------------------------------------
-    # Lifecycle
-    # ------------------------------------------------------------------
 
     def close(self) -> None:
         """Close the underlying SQLite connection and release the file handle."""
@@ -119,32 +109,13 @@ class LongTermMemory:
         """)
         self._conn.commit()
 
-    # ------------------------------------------------------------------
-    # Write
-    # ------------------------------------------------------------------
-
     def remember(
         self,
         content: str,
         type: str = "fact",
         importance: float = 0.5,
     ) -> str:
-        """Store a new memory.
-
-        Parameters
-        ----------
-        content:
-            The memory text to store.
-        type:
-            One of ``'fact'``, ``'preference'``, ``'event'``, ``'skill_outcome'``.
-        importance:
-            Float 0–1 indicating how important this memory is.
-
-        Returns
-        -------
-        str
-            The UUID of the newly created memory.
-        """
+        """Store a new memory."""
         from isaac.security.secret_broker import scrub
 
         content = scrub(content)  # T09: memory never stores a configured secret
@@ -169,30 +140,11 @@ class LongTermMemory:
         )
         return memory_id
 
-    # ------------------------------------------------------------------
-    # Read
-    # ------------------------------------------------------------------
-
     def recall(self, query: str, top_k: int = 5) -> list[dict[str, Any]]:
-        """Search memories using FTS5 full-text search.
-
-        Parameters
-        ----------
-        query:
-            Natural language search query.
-        top_k:
-            Maximum number of results.
-
-        Returns
-        -------
-        list[dict]
-            Matching memories sorted by relevance, each containing
-            id, timestamp, type, content, importance, access_count.
-        """
+        """Search memories using FTS5 full-text search."""
         if not query.strip():
             return self.recent(top_k)
 
-        # Tokenise and join with OR for broader matching
         tokens = [t.strip() for t in query.split() if t.strip()]
         fts_query = " OR ".join(f'"{t}"' for t in tokens[:10])
 
@@ -212,7 +164,6 @@ class LongTermMemory:
             logger.debug("FTS query failed for '%s' — falling back to LIKE.", query)
             results = self._recall_fallback(query, top_k)
 
-        # Update access counts
         now = datetime.now(tz=UTC).isoformat()
         for mem in results:
             self._conn.execute(
@@ -227,7 +178,6 @@ class LongTermMemory:
         return results
 
     def _recall_fallback(self, query: str, top_k: int) -> list[dict[str, Any]]:
-        """LIKE-based fallback when FTS5 fails."""
         pattern = f"%{query}%"
         cursor = self._conn.execute(
             """SELECT id, timestamp, type, content, importance, access_count, last_accessed
@@ -260,28 +210,14 @@ class LongTermMemory:
         row = cursor.fetchone()
         return dict(row) if row else None
 
-    # ------------------------------------------------------------------
-    # Delete
-    # ------------------------------------------------------------------
-
     def forget(self, memory_id: str) -> bool:
-        """Delete a memory by ID.
-
-        Returns
-        -------
-        bool
-            ``True`` if a memory was deleted.
-        """
+        """Delete a memory by ID."""
         cursor = self._conn.execute("DELETE FROM memories WHERE id = ?", (memory_id,))
         self._conn.commit()
         deleted = cursor.rowcount > 0
         if deleted:
             logger.debug("LongTermMemory: forgot memory %s.", memory_id)
         return deleted
-
-    # ------------------------------------------------------------------
-    # Consolidation
-    # ------------------------------------------------------------------
 
     def record_turn(
         self,
@@ -360,10 +296,6 @@ class LongTermMemory:
         ).rowcount
         return removed
 
-    # ------------------------------------------------------------------
-    # Stats & context
-    # ------------------------------------------------------------------
-
     @property
     def size(self) -> int:
         """Total number of stored memories."""
@@ -380,10 +312,6 @@ class LongTermMemory:
             lines.append(f"  [{m['type']}] {m['content'][:200]}")
         return "## Long-term memories\n" + "\n".join(lines)
 
-
-# ---------------------------------------------------------------------------
-# Module-level singleton
-# ---------------------------------------------------------------------------
 
 _instance: LongTermMemory | None = None
 

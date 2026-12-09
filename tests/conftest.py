@@ -37,16 +37,13 @@ from isaac.core.state import (  # noqa: E402
 from isaac.llm.providers.ollama import DEFAULT_MODEL  # noqa: E402
 from isaac.security.capabilities import TokenStore  # noqa: E402
 
-# ---------------------------------------------------------------------------
 # Offline guarantees
-# ---------------------------------------------------------------------------
 
 
 @pytest.fixture(autouse=True)
 def isolate_capability_store(
     tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[TokenStore]:
-    """Keep authorization state deterministic and out of the user's profile."""
     from isaac.security import capabilities
 
     store_root = tmp_path_factory.mktemp("capability-store")
@@ -90,13 +87,6 @@ def block_internet(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture(autouse=True)
 def stub_ollama():
-    """Simulate a healthy local Ollama with the default model installed.
-
-    Ollama is the default provider, so without this the suite would probe
-    ``http://localhost:11434`` on any machine that runs it — flaky locally and
-    a forbidden network call in CI.  Tests that need the *unhealthy* path
-    patch these same symbols themselves; the innermost patch wins.
-    """
     from isaac.llm import provider as provider_mod
 
     with (
@@ -110,20 +100,13 @@ def stub_ollama():
         provider_mod._preflight_once.cache_clear()
 
 
-# ---------------------------------------------------------------------------
-# State fixtures
-# ---------------------------------------------------------------------------
-
-
 @pytest.fixture()
 def blank_state() -> IsaacState:
-    """A fully initialised blank state."""
     return make_initial_state()
 
 
 @pytest.fixture()
 def state_with_plan() -> IsaacState:
-    """State that already has a two-step plan with step-1 active."""
     state = make_initial_state()
     state["hypothesis"] = "Test hypothesis"
     state["plan"] = [
@@ -136,7 +119,6 @@ def state_with_plan() -> IsaacState:
 
 @pytest.fixture()
 def state_after_success(state_with_plan: IsaacState) -> IsaacState:
-    """State after a successful sandbox execution + reflection."""
     state_with_plan["execution_logs"] = [
         ExecutionResult(stdout="42\n", stderr="", exit_code=0, duration_ms=150.0)
     ]
@@ -153,7 +135,6 @@ def state_after_success(state_with_plan: IsaacState) -> IsaacState:
 
 @pytest.fixture()
 def state_after_failure(state_with_plan: IsaacState) -> IsaacState:
-    """State after a failed sandbox execution + reflection."""
     state_with_plan["execution_logs"] = [
         ExecutionResult(
             stdout="", stderr="NameError: name 'x' is not defined", exit_code=1, duration_ms=80.0
@@ -171,21 +152,12 @@ def state_after_failure(state_with_plan: IsaacState) -> IsaacState:
     return state_with_plan
 
 
-# ---------------------------------------------------------------------------
-# Mock LLM
-# ---------------------------------------------------------------------------
-
-
 class MockLLMResponse:
-    """Mimics a ``langchain_core`` AIMessage for prompt testing."""
-
     def __init__(self, content: str) -> None:
         self.content = content
 
 
 class MockLLM:
-    """Deterministic LLM stub that returns pre-configured responses."""
-
     def __init__(self, response: str = '{"observations": [], "hypothesis": "mock"}') -> None:
         self._response = response
 
@@ -200,19 +172,12 @@ def mock_llm() -> MockLLM:
 
 @pytest.fixture()
 def patch_llm(mock_llm: MockLLM):
-    """Patch ``get_llm`` globally to return the mock."""
     with patch("isaac.llm.provider.get_llm", return_value=mock_llm):
         yield mock_llm
 
 
-# ---------------------------------------------------------------------------
-# Mock Docker
-# ---------------------------------------------------------------------------
-
-
 @pytest.fixture()
 def mock_docker():
-    """Patch the ``docker`` module to avoid real container operations."""
     mock_client = MagicMock()
     mock_container = MagicMock()
     mock_container.short_id = "abc123"

@@ -95,7 +95,6 @@ class TestAuditLog:
         for i in range(3):
             audit_log.log("system", f"event_{i}")
 
-        # Tamper with the log
         log_path = audit_dir / "audit.jsonl"
         lines = log_path.read_text(encoding="utf-8").strip().split("\n")
         entry = json.loads(lines[1])

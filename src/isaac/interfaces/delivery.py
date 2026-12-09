@@ -13,13 +13,7 @@ logger = logging.getLogger(__name__)
 
 
 def deliver(target: str, text: str) -> None:
-    """Deliver *text* to *target*.
-
-    Supported targets are ``telegram``, ``email`` or ``email:<address>``,
-    ``discord`` (via ``DISCORD_WEBHOOK_URL``), and explicit ``http(s)://``
-    webhook URLs.  Raises ``RuntimeError`` when the channel is unavailable so
-    callers can record the failure.
-    """
+    """Deliver *text* to *target*."""
     kind, _, arg = target.strip().partition(":")
     kind = kind.lower()
     if kind == "telegram":

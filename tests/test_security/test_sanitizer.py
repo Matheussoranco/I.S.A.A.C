@@ -101,7 +101,6 @@ class TestSanitizePath:
         safe.mkdir()
         result = sanitize_path("file.txt", root=safe)
         if result is not None:
-            # Should be within root
             assert str(result).startswith(str(safe)) or result.is_relative_to(safe)
 
     def test_empty_path(self) -> None:

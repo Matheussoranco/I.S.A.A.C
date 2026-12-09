@@ -109,7 +109,6 @@ def is_loopback_host(host: str | bytes | bytearray | None) -> bool:
 
 
 def _match_allowlist_entry(host: str, pattern: str) -> bool:
-    """Match normalized *host* against a single allowlist pattern (domain, wildcard, IP, CIDR)."""
     try:
         pat = normalize_host(pattern)
     except InvalidHostError:
@@ -1054,7 +1053,6 @@ _RUNTIME_GUARD_POLICY: EgressPolicy | None = None
 
 
 def _read_settings_without_side_effects() -> Any:
-    """Load active profile settings without creating ``~/.isaac`` directories."""
     from isaac.config.profiles import get_active_profile
     from isaac.config.settings import load_profile_settings
 
@@ -1067,13 +1065,7 @@ def activate_runtime_egress_guard(
     policy: EgressPolicy | None = None,
     ledger: NetworkLedger | None = None,
 ) -> EgressGuard | None:
-    """Activate a process-wide :class:`EgressGuard` when the active policy restricts egress.
-
-    Safe to call repeatedly at CLI, web, desktop, gateway, MCP, cron, and agent
-    entry points: idempotent when already active for the same policy, and
-    re-arms if the policy changed. Returns ``None`` when the active policy is
-    not restricting (default-allow mode).
-    """
+    """Activate a process-wide :class:`EgressGuard` when the active policy restricts egress."""
     global _RUNTIME_GUARD_CTX, _RUNTIME_GUARD, _RUNTIME_GUARD_POLICY
     if policy is not None:
         active_policy = policy
@@ -1271,12 +1263,7 @@ def prepare_subprocess_egress(
     sitecustomize_dir: Path | None = None,
     enable_netns: bool = True,
 ) -> tuple[list[str], dict[str, str], str]:
-    """Harden a child subprocess command and environment under :class:`EgressPolicy`.
-
-    Returns ``(command, env, isolation_mode)`` where *isolation_mode* honestly
-    reports OS-enforced ``"netns+..."`` when Linux ``unshare -rn`` is active or
-    ``"cooperative:..."`` when enforcement relies on proxy env + ``sitecustomize``.
-    """
+    """Harden a child subprocess command and environment under :class:`EgressPolicy`."""
     active_policy = policy if policy is not None else EgressPolicy.from_settings()
     active_ledger = ledger if ledger is not None else get_network_ledger()
     child_env = dict(os.environ if env is None else env)

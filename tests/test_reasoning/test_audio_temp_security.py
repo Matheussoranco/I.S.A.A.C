@@ -168,7 +168,6 @@ def test_transcribe_local_failure_raises_without_calling_openai(tmp_path, monkey
 
 
 def test_transcribe_explicit_openai_provider_opt_in(tmp_path, monkeypatch):
-    """Explicit provider='openai' still uses the OpenAI Whisper API."""
     _stub_openai(monkeypatch, response=None)
     target = tmp_path / "voice.wav"
     target.write_bytes(b"RIFF")

@@ -32,11 +32,6 @@ logger = logging.getLogger(__name__)
 _REQUIRED_PERSONALITY = "personality"
 
 
-# ---------------------------------------------------------------------------
-# Locations
-# ---------------------------------------------------------------------------
-
-
 def _isaac_home() -> Path:
     from isaac.config.settings import get_settings
 
@@ -63,11 +58,6 @@ def active_soul_path() -> Path:
     return _isaac_home() / "soul.json"
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-
 def slugify(name: str) -> str:
     """Lowercase, kebab-case a name into a filesystem-safe slug."""
     slug = re.sub(r"[^a-z0-9]+", "-", (name or "").strip().lower()).strip("-")
@@ -75,7 +65,6 @@ def slugify(name: str) -> str:
 
 
 def _as_list(value: Any) -> list[str]:
-    """Normalise a list-or-comma-string into a clean ``list[str]``."""
     if value is None:
         return []
     if isinstance(value, str):
@@ -88,7 +77,6 @@ def _as_list(value: Any) -> list[str]:
 
 
 def _join_human(items: list[str]) -> str:
-    """Join a list into a readable 'a, b and c' phrase."""
     items = [i for i in items if i]
     if not items:
         return ""
@@ -97,28 +85,8 @@ def _join_human(items: list[str]) -> str:
     return f"{', '.join(items[:-1])} and {items[-1]}"
 
 
-# ---------------------------------------------------------------------------
-# Persona construction
-# ---------------------------------------------------------------------------
-
-
 def build_persona_from_answers(answers: dict[str, Any]) -> dict[str, Any]:
-    """Turn a Q&A dict into a persona ("soul") dict.
-
-    Recognised keys (all optional except ``name``): ``name``, ``full_name``,
-    ``role``, ``tone``, ``values`` (list or comma-string), ``expertise`` (list
-    or comma-string), ``quirks`` (free text), ``tagline``.
-
-    Args:
-        answers: The user's answers.
-
-    Returns:
-        A persona dict with keys ``name``, ``full_name``, ``personality``,
-        ``version``, ``tagline``, ``traits``, ``values``.
-
-    Raises:
-        ValueError: If no ``name`` is supplied.
-    """
+    """Turn a Q&A dict into a persona ("soul") dict."""
     name = str(answers.get("name", "")).strip()
     if not name:
         raise ValueError("A persona needs a 'name'.")
@@ -131,7 +99,6 @@ def build_persona_from_answers(answers: dict[str, Any]) -> dict[str, Any]:
     full_name = str(answers.get("full_name", "")).strip() or name
     tagline = str(answers.get("tagline", "")).strip()
 
-    # Compose a coherent first-person personality paragraph.
     sentences: list[str] = []
     sentences.append(f"I am {name}" + (f", a {role}." if role else "."))
     if tone:
@@ -178,30 +145,13 @@ def interactive_questions() -> list[dict[str, Any]]:
     ]
 
 
-# ---------------------------------------------------------------------------
-# Persistence
-# ---------------------------------------------------------------------------
-
-
 def list_personas() -> list[str]:
     """Return the slugs of all saved personas, sorted."""
     return sorted(p.stem for p in personas_dir().glob("*.json"))
 
 
 def save_persona(data: dict[str, Any], slug: str | None = None) -> Path:
-    """Validate, normalise, and persist a persona; return its file path.
-
-    Args:
-        data: The persona dict (must include a non-empty ``name`` and
-            ``personality``).
-        slug: Override the auto-derived slug.
-
-    Returns:
-        The path the persona was written to.
-
-    Raises:
-        ValueError: If ``name`` or ``personality`` is missing.
-    """
+    """Validate, normalise, and persist a persona; return its file path."""
     name = str(data.get("name", "")).strip()
     if not name:
         raise ValueError("A persona needs a 'name'.")
@@ -221,11 +171,7 @@ def save_persona(data: dict[str, Any], slug: str | None = None) -> Path:
 
 
 def load_persona(slug: str) -> dict[str, Any]:
-    """Load and return a saved persona dict.
-
-    Raises:
-        FileNotFoundError: If no persona is saved under *slug*.
-    """
+    """Load and return a saved persona dict."""
     path = personas_dir() / f"{slug}.json"
     if not path.is_file():
         raise FileNotFoundError(f"No persona saved under slug {slug!r}.")
@@ -239,11 +185,6 @@ def delete_persona(slug: str) -> bool:
         path.unlink()
         return True
     return False
-
-
-# ---------------------------------------------------------------------------
-# Activation
-# ---------------------------------------------------------------------------
 
 
 def active_persona() -> str | None:
@@ -261,12 +202,6 @@ def activate_persona(slug: str) -> dict[str, Any]:
     Writes the persona to the active soul file, records the slug, points the
     in-process settings at it, and invalidates the cached soul prompt so the
     change is effective immediately.
-
-    Returns:
-        The activated persona dict.
-
-    Raises:
-        FileNotFoundError: If no persona is saved under *slug*.
     """
     persona = load_persona(slug)
 
@@ -297,22 +232,13 @@ def activate_persona(slug: str) -> dict[str, Any]:
 def create_and_activate(
     answers: dict[str, Any], *, activate: bool = True
 ) -> tuple[str, dict[str, Any]]:
-    """Build a persona from answers, save it, and optionally activate it.
-
-    Returns:
-        A ``(slug, persona)`` tuple.
-    """
+    """Build a persona from answers, save it, and optionally activate it."""
     persona = build_persona_from_answers(answers)
     slug = slugify(persona["name"])
     save_persona(persona, slug=slug)
     if activate:
         activate_persona(slug)
     return slug, persona
-
-
-# ---------------------------------------------------------------------------
-# Example personas
-# ---------------------------------------------------------------------------
 
 
 EXAMPLE_PERSONAS: dict[str, dict[str, Any]] = {

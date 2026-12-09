@@ -27,10 +27,6 @@ logger = logging.getLogger(__name__)
 
 WhisperModel = Literal["tiny", "base", "small", "medium", "large-v3"]
 
-# ---------------------------------------------------------------------------
-# Speech-to-Text
-# ---------------------------------------------------------------------------
-
 
 def transcribe(
     audio_path: str | Path,
@@ -43,18 +39,6 @@ def transcribe(
     Runs local ``faster-whisper`` by default and never falls back silently to
     a cloud provider. Pass ``provider="openai"`` to opt into the OpenAI
     Whisper API explicitly.
-
-    Parameters
-    ----------
-    audio_path:
-        Path to audio file (.wav, .mp3, .m4a, .ogg, .flac).
-    model:
-        Whisper model size. Larger = slower but more accurate.
-    language:
-        ISO 639-1 language code (e.g. 'en', 'pt'). ``None`` = auto-detect.
-    provider:
-        ``"local"`` (default, ``faster-whisper`` only) or ``"openai"``
-        (explicit cloud opt-in).
     """
     path = Path(audio_path)
     if not path.exists():
@@ -118,11 +102,6 @@ def _transcribe_openai(path: Path, language: str | None, api_key: str) -> str:
     return transcript if isinstance(transcript, str) else transcript.text
 
 
-# ---------------------------------------------------------------------------
-# Text-to-Speech
-# ---------------------------------------------------------------------------
-
-
 def speak(
     text: str,
     output_path: str | Path | None = None,
@@ -130,29 +109,7 @@ def speak(
     voice: str = "default",
     speed: float = 1.0,
 ) -> Path | None:
-    """Convert text to speech.
-
-    Parameters
-    ----------
-    text:
-        Text to synthesize.
-    output_path:
-        Save audio to this file. If ``None``, plays directly (pyttsx3 only).
-    engine:
-        TTS engine. ``'auto'`` tries local engines only (pyttsx3 → kokoro) and
-        never falls back silently to cloud. Pass ``'openai'`` to opt into
-        OpenAI TTS explicitly.
-    voice:
-        Voice name/ID (engine-specific).
-    speed:
-        Speech rate multiplier (0.5–2.0).
-
-    Returns
-    -------
-    Path | None
-        Path to the saved audio file. Kokoro/OpenAI allocate a temporary output
-        when no path is supplied; pyttsx3 plays directly and returns ``None``.
-    """
+    """Convert text to speech."""
     if engine == "auto":
         for _engine in ("pyttsx3", "kokoro"):
             try:
@@ -217,7 +174,6 @@ def _speak_pyttsx3(
 
 
 def _reserve_audio_file(suffix: str) -> Path:
-    """Reserve a private file before exposing its name to an audio library."""
     descriptor, filename = tempfile.mkstemp(suffix=suffix)
     os.close(descriptor)
     return Path(filename)
@@ -278,19 +234,14 @@ def _speak_openai(
         return out_path
 
 
-# ---------------------------------------------------------------------------
 # Microphone capture (local only)
-# ---------------------------------------------------------------------------
 
 
 def record_microphone(
     duration_seconds: float = 5.0,
     sample_rate: int = 16000,
 ) -> Path:
-    """Record from the default microphone and return a .wav file path.
-
-    Requires ``sounddevice`` and ``soundfile``.
-    """
+    """Record from the default microphone and return a .wav file path."""
     try:
         import sounddevice as sd  # type: ignore[import-untyped]
         import soundfile as sf  # type: ignore[import-untyped]

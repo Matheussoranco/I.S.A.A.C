@@ -88,8 +88,6 @@ class EvalStore:
         finally:
             conn.close()
 
-    # ------------------------------------------------------------------
-
     def new_run_id(self) -> str:
         return uuid.uuid4().hex[:12]
 

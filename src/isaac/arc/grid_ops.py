@@ -19,11 +19,6 @@ logger = logging.getLogger(__name__)
 Grid = np.ndarray  # 2D array of ints (0 = background by convention)
 
 
-# ---------------------------------------------------------------------------
-# Data structures
-# ---------------------------------------------------------------------------
-
-
 @dataclass
 class GridObject:
     """A contiguous region of non-background cells."""
@@ -67,11 +62,6 @@ class GridAnalysis:
     grid_hash: str = ""
 
 
-# ---------------------------------------------------------------------------
-# Extraction functions
-# ---------------------------------------------------------------------------
-
-
 def extract_colours(grid: Grid) -> dict[int, int]:
     """Return a map of colour → count."""
     unique, counts = np.unique(grid, return_counts=True)
@@ -85,10 +75,7 @@ def detect_background(grid: Grid) -> int:
 
 
 def extract_objects(grid: Grid, background: int = 0) -> list[GridObject]:
-    """Flood-fill extraction of contiguous non-background objects.
-
-    Uses 4-connectivity (up/down/left/right). Each object gets a unique ID.
-    """
+    """Flood-fill extraction of contiguous non-background objects."""
     h, w = grid.shape
     visited = np.zeros_like(grid, dtype=bool)
     objects: list[GridObject] = []
@@ -98,7 +85,6 @@ def extract_objects(grid: Grid, background: int = 0) -> list[GridObject]:
         for c in range(w):
             if visited[r, c] or grid[r, c] == background:
                 continue
-            # BFS flood fill
             colour = int(grid[r, c])
             cells: list[tuple[int, int]] = []
             stack = [(r, c)]
@@ -192,16 +178,8 @@ def analyse_grid(grid: Grid) -> GridAnalysis:
     )
 
 
-# ---------------------------------------------------------------------------
-# Comparison / diff utilities
-# ---------------------------------------------------------------------------
-
-
 def grid_diff(input_grid: Grid, output_grid: Grid) -> dict[str, Any]:
-    """Compare input and output grids, returning structured observations.
-
-    Used to help the LLM understand what transformation was applied.
-    """
+    """Compare input and output grids, returning structured observations."""
     input_analysis = analyse_grid(input_grid)
     output_analysis = analyse_grid(output_grid)
 

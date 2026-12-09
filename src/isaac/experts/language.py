@@ -76,7 +76,6 @@ class LanguageExpert(Expert):
         resp = llm.invoke([SystemMessage(content=system), HumanMessage(content=query)])
         text = str(resp.content).strip()
 
-        # Heuristic confidence: lower if the model hedged
         confidence = 0.7
         lowered = text.lower()
         if any(

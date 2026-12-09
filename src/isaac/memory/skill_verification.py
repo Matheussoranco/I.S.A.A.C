@@ -274,10 +274,6 @@ class SkillVerifier:
         self._timeout = timeout
         self._require_sandbox = require_sandbox
 
-    # ------------------------------------------------------------------
-    # Settings
-    # ------------------------------------------------------------------
-
     def _settings(self) -> Any | None:
         try:
             from isaac.config.settings import get_settings
@@ -300,10 +296,6 @@ class SkillVerifier:
         s = self._settings()
         # Missing/broken configuration must retain the isolation boundary.
         return bool(getattr(s, "skill_verification_require_sandbox", True))
-
-    # ------------------------------------------------------------------
-    # Public API
-    # ------------------------------------------------------------------
 
     def verify(self, candidate: Any) -> VerificationOutcome:
         """Verify *candidate* and return the outcome (never raises)."""
@@ -399,14 +391,9 @@ class SkillVerifier:
             bool(independent), reason, checks, evidence=evidence, callables=run.callables or defined
         )
 
-    # ------------------------------------------------------------------
-    # Subprocess execution
-    # ------------------------------------------------------------------
-
     def _execute(
         self, code: str, example: dict | None, tests: list[dict[str, Any]] | None = None
     ) -> VerificationOutcome:
-        """Run the harness against *code* in Docker (or an explicit dev fallback)."""
         harness = _HARNESS.replace("{marker}", _RESULT_MARKER)
         from isaac.sandbox.mounts import make_container_readable, staged_input
 
@@ -499,7 +486,6 @@ class SkillVerifier:
         root: Path,
         example: dict | None,
     ) -> tuple[str, str, int]:
-        """Execute the prepared verification harness in the hardened container."""
         from isaac.config.settings import get_settings
         from isaac.sandbox.manager import SandboxManager
         from isaac.sandbox.mounts import input_mount_mode
@@ -525,13 +511,7 @@ class SkillVerifier:
             manager.close()
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-
 def _parse_marker(stdout: str) -> dict | None:
-    """Extract the harness verdict from *stdout*."""
     for line in reversed((stdout or "").splitlines()):
         if line.startswith(_RESULT_MARKER):
             try:
@@ -543,15 +523,6 @@ def _parse_marker(stdout: str) -> dict | None:
 
 
 def _example_args(candidate: Any) -> dict | None:
-    """Pull example call arguments out of a candidate's ``input_schema``.
-
-    Recognised shapes::
-
-        {"example": {"grid": [[1]]}}
-        {"example": {"grid": [[1]]}, "__function__": "rotate"}
-
-    Returns ``None`` when no JSON-serialisable example is available.
-    """
     schema = getattr(candidate, "input_schema", None)
     if not isinstance(schema, dict):
         return None
@@ -594,7 +565,6 @@ def _behavior_tests(candidate: Any) -> list[dict[str, Any]]:
 
 
 def _docker_available() -> bool:
-    """Best-effort check for a usable Docker daemon."""
     try:
         import docker  # type: ignore[import-not-found]
 

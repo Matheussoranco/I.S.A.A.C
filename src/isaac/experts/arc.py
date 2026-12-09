@@ -67,7 +67,6 @@ class ArcExpert(Expert):
             raise ExpertNotApplicable("ARC task payload missing (need arc_task / train_pairs)")
 
         result = synthesise(task)
-        # TaskResult is a dataclass — use attribute access defensively
         program = getattr(result, "program", None)
         method = getattr(result, "method", "unknown")
         correct = getattr(result, "correct", False)

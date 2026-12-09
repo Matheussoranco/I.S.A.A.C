@@ -51,15 +51,12 @@ def test_voice_and_all_extras_use_webrtcvad_wheels_not_sdist_only_webrtcvad(extr
 
 
 def test_requirements_txt_matches_webrtcvad_wheels_reference() -> None:
-    """Reference comment in requirements.txt must stay aligned with pyproject.toml."""
     text = REQUIREMENTS_PATH.read_text(encoding="utf-8")
     assert "webrtcvad-wheels>=" in text
     assert "webrtcvad>=" not in text
 
 
 def _make_fake_sounddevice(frames: list[np.ndarray]) -> ModuleType:
-    """Return a minimal sounddevice stub streaming predetermined frames."""
-
     class _FakeInputStream:
         def __init__(self, **_kwargs: Any) -> None:
             self._idx = 0
@@ -83,7 +80,6 @@ def _make_fake_sounddevice(frames: list[np.ndarray]) -> ModuleType:
 def test_record_until_silence_uses_webrtcvad_module_when_installed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """webrtcvad-wheels exposes the ``webrtcvad`` import used by record_until_silence."""
     frame_size = int(audio_io.DEFAULT_SAMPLE_RATE * audio_io.DEFAULT_FRAME_MS / 1000)
     frames = [np.zeros(frame_size, dtype="float32") for _ in range(10)]
     monkeypatch.setitem(sys.modules, "sounddevice", _make_fake_sounddevice(frames))
@@ -116,7 +112,6 @@ def test_record_until_silence_uses_webrtcvad_module_when_installed(
 def test_record_until_silence_falls_back_to_energy_gate_without_webrtcvad(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """When webrtcvad is unavailable (e.g., Windows ARM64), energy VAD stops cleanly."""
     frame_size = int(audio_io.DEFAULT_SAMPLE_RATE * audio_io.DEFAULT_FRAME_MS / 1000)
     loud = np.full(frame_size, 0.25, dtype="float32")
     quiet = np.zeros(frame_size, dtype="float32")

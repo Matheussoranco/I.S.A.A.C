@@ -33,7 +33,6 @@ def _fresh():
 
 
 def test_every_secret_setting_is_brokered() -> None:
-    """A new password/token/key setting is picked up automatically; this pins the list."""
     assert set(broker.secret_field_names()) == EXPECTED_SECRET_FIELDS
 
 
@@ -125,7 +124,6 @@ def test_log_records_are_scrubbed_including_tracebacks(monkeypatch, caplog) -> N
 
 
 def test_no_tool_lets_the_model_pass_or_receive_a_credential() -> None:
-    """Credentials are resolved inside tools; no tool schema has a credential parameter."""
     import re
 
     from isaac.tools import register_all_tools

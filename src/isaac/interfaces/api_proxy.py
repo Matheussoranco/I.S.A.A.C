@@ -13,8 +13,6 @@ from isaac.security.api_auth import validate_api_key
 
 app = FastAPI(title="I.S.A.A.C. OpenAI-Compatible API")
 
-# --- Models ---
-
 
 class ChatCompletionRequest(BaseModel):
     model: str
@@ -43,11 +41,7 @@ class EmbeddingRequest(BaseModel):
     input: Any  # str or List[str]
 
 
-# --- Helpers ---
-
-
 def _content_text(content: Any) -> str:
-    """Flatten OpenAI text content from a string or content-part list."""
     if isinstance(content, str):
         return content
     if isinstance(content, list):
@@ -66,11 +60,7 @@ def _content_text(content: Any) -> str:
 
 
 def openai_messages_to_task(messages: list[dict]) -> tuple[str, str]:
-    """Convert OpenAI messages to ``(task, context)``.
-
-    The last user message is the task; system, assistant, and earlier user
-    messages are folded into the context.
-    """
+    """Convert OpenAI messages to ``(task, context)``."""
     user_messages: list[str] = []
     context_lines: list[str] = []
     for message in messages:
@@ -94,7 +84,6 @@ def openai_messages_to_task(messages: list[dict]) -> tuple[str, str]:
 
 
 def _finish_reason(reason: str) -> str:
-    """Map agent stop reasons onto OpenAI ``finish_reason`` values."""
     if reason in {"max_iterations", "budget_exhausted"}:
         return "length"
     return "stop"
@@ -108,9 +97,6 @@ def _usage(task: str, context: str, output: str) -> dict[str, int]:
         "completion_tokens": completion_tokens,
         "total_tokens": prompt_tokens + completion_tokens,
     }
-
-
-# --- Endpoints ---
 
 
 @app.get("/v1/models", dependencies=[Depends(validate_api_key)])

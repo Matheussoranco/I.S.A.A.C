@@ -98,7 +98,6 @@ def _json_subset_match(actual: Any, expected: Any) -> bool:
 
 
 def _sandbox_image_available() -> tuple[bool, str]:
-    """Return ``(True, image_name)`` if Docker and the sandbox image are ready."""
     try:
         import docker  # type: ignore[import-untyped]
     except ImportError:
@@ -122,7 +121,6 @@ def _sandbox_image_available() -> tuple[bool, str]:
 
 
 def _collect_workspace_extra_files(workspace: Path) -> dict[str, str]:
-    """Collect bounded workspace text files for read-only mounting into the Docker sandbox."""
     root = workspace.resolve()
     files: dict[str, str] = {}
     for path in sorted(root.rglob("*")):
@@ -184,7 +182,6 @@ def _parse_utc(raw: str) -> datetime:
 
 
 def _extract_email_recipients(msg: dict[str, Any]) -> list[str]:
-    """Return all lowercase recipient addresses referenced by a sent-email record."""
     found: list[str] = []
     seen: set[str] = set()
 

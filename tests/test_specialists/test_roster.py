@@ -38,7 +38,6 @@ CARD_KEYS = {"name", "title", "domain", "description", "tools", "max_risk"}
 
 
 def _registered_tool_names() -> set[str]:
-    """Return every real tool name from the global registry."""
     from isaac.tools import register_all_tools
 
     registry = register_all_tools()

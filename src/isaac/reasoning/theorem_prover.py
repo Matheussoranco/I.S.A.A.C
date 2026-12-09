@@ -62,26 +62,7 @@ class TheoremProver:
         variables: dict[str, str] | None = None,
         timeout_ms: int = 5000,
     ) -> dict[str, Any]:
-        """Check if a set of constraints is satisfiable.
-
-        Parameters
-        ----------
-        constraints:
-            List of constraint strings in Python/Z3 syntax
-            (e.g. ``"x > 0"``, ``"y == x * 2"``).
-        variables:
-            Mapping of variable name → Z3 sort (``"Int"``, ``"Real"``, ``"Bool"``).
-            If ``None``, variables are auto-detected from constraint strings.
-        timeout_ms:
-            Solver timeout in milliseconds.
-
-        Returns
-        -------
-        dict with keys:
-            ``satisfiable`` (bool | None) — True/False/None (unknown/timeout)
-            ``model`` (dict) — variable assignments if SAT
-            ``error`` (str) — error message if failed
-        """
+        """Check if a set of constraints is satisfiable."""
         if not _z3_available():
             return {"satisfiable": None, "model": {}, "error": "z3-solver not installed"}
 
@@ -110,7 +91,6 @@ class TheoremProver:
         solver = z3.Solver()
         solver.set("timeout", timeout_ms)
 
-        # Auto-detect variables if not provided
         if not var_decls:
             var_decls = self._auto_detect_vars(constraints)
         if len(var_decls) > MAX_VARIABLES:
@@ -165,11 +145,7 @@ class TheoremProver:
         variables: dict[str, str] | None = None,
         timeout_ms: int = 5000,
     ) -> dict[str, Any]:
-        """Verify that code_logic satisfies postcondition given preconditions.
-
-        Uses negation: checks if (preconditions ∧ code_logic ∧ ¬postcondition) is UNSAT.
-        UNSAT → property holds. SAT → counterexample found.
-        """
+        """Verify that code_logic satisfies postcondition given preconditions."""
         if not _z3_available():
             return {"verified": None, "counterexample": {}, "error": "z3-solver not installed"}
 
@@ -181,7 +157,6 @@ class TheoremProver:
                 "counterexample": {},
                 "error": premise.get("error") or "Preconditions and code model are inconsistent",
             }
-        # Build negated check: pre ∧ code ∧ ¬post
         negated = [*preconditions, code_logic, f"not ({postcondition})"]
         result = self.check_sat(negated, variables, timeout_ms)
 
@@ -199,21 +174,7 @@ class TheoremProver:
         color_range: tuple[int, int] = (0, 9),
         timeout_ms: int = 10000,
     ) -> dict[str, Any]:
-        """Solve ARC grid constraints symbolically.
-
-        Parameters
-        ----------
-        grid_constraints:
-            Symbolic constraints on cell variables (e.g. ``"c_0_0 == c_1_1"``).
-        cell_vars:
-            Mapping of variable name → (row, col) for every constrained cell.
-        color_range:
-            Valid color integer range (inclusive). ARC uses 0-9.
-
-        Returns
-        -------
-        dict with ``assignments`` mapping var → color int if SAT.
-        """
+        """Solve ARC grid constraints symbolically."""
         var_decls = {name: "Int" for name in cell_vars}
         bounds = [
             f"({name} >= {color_range[0]}) and ({name} <= {color_range[1]})" for name in cell_vars
@@ -231,7 +192,6 @@ class TheoremProver:
         return {"satisfiable": result["satisfiable"], "grid": {}, "error": result.get("error", "")}
 
     def _auto_detect_vars(self, constraints: list[str]) -> dict[str, str]:
-        """Detect symbolic names from syntax; function names are not variables."""
         names: set[str] = set()
         for constraint in constraints:
             for node in ast.walk(parse_constraint(constraint)):
@@ -258,20 +218,12 @@ class TheoremProver:
         return str(val)
 
 
-# ---------------------------------------------------------------------------
-# Convenience function
-# ---------------------------------------------------------------------------
-
-
 def verify_code_property(
     code: str,
     property_description: str,
     timeout_ms: int = 3000,
 ) -> dict[str, Any]:
-    """High-level wrapper: ask an LLM to generate Z3 constraints then verify.
-
-    Used by the Refinement node to check candidate solutions symbolically.
-    """
+    """High-level wrapper: ask an LLM to generate Z3 constraints then verify."""
     try:
         import json
 
