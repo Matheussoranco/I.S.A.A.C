@@ -16,12 +16,12 @@ from unittest.mock import Mock
 import httpx
 import pytest
 
+from isaac.background import heartbeat
 from isaac.core.state import SkillCandidate
 from isaac.improvement.engine import ImprovementEngine
 from isaac.memory import reminders
 from isaac.memory.skill_library import SkillLibrary
 from isaac.memory.skill_verification import Check, SkillVerifier, VerificationOutcome
-from isaac.scheduler import heartbeat
 
 
 def test_reminder_concurrent_writers_and_reopen(tmp_path):

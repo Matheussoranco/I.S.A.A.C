@@ -11,7 +11,7 @@ import logging
 import threading
 from collections.abc import Iterable
 
-from isaac.experts.base import Expert
+from isaac.specialists.experts.base import Expert
 
 logger = logging.getLogger(__name__)
 
@@ -56,19 +56,18 @@ def register_default_experts(registry: ExpertRegistry) -> None:
     that an optional dependency (sympy, networkx, z3) doesn't kill the whole
     registry."""
     try:
-        from isaac.experts.language import LanguageExpert
+        from isaac.specialists.experts.language import LanguageExpert
 
         registry.register(LanguageExpert())
     except Exception as exc:
         logger.error("Failed to register LanguageExpert: %s", exc)
 
     optional = [
-        ("isaac.experts.math", "MathExpert"),
-        ("isaac.experts.code", "CodeExpert"),
-        ("isaac.experts.kg", "KGExpert"),
-        ("isaac.experts.arc", "ArcExpert"),
-        ("isaac.experts.logic", "LogicExpert"),
-        ("isaac.experts.vision", "VisionExpert"),
+        ("isaac.specialists.experts.math", "MathExpert"),
+        ("isaac.specialists.experts.code", "CodeExpert"),
+        ("isaac.specialists.experts.kg", "KGExpert"),
+        ("isaac.specialists.experts.logic", "LogicExpert"),
+        ("isaac.specialists.experts.vision", "VisionExpert"),
     ]
     for module, cls_name in optional:
         try:

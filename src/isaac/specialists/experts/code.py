@@ -11,7 +11,7 @@ import logging
 import re
 from typing import Any, ClassVar
 
-from isaac.experts.base import Expert, ExpertResponse
+from isaac.specialists.experts.base import Expert, ExpertResponse
 
 logger = logging.getLogger(__name__)
 

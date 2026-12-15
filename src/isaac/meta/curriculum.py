@@ -245,7 +245,7 @@ def schedule_self_play(every_seconds: int = 1800, batch_size: int = 3) -> Any:
     """Register a heartbeat callback that runs ``batch_size`` practice tasks
     each cycle and records the outcomes."""
     try:
-        from isaac.scheduler.heartbeat import register_callback
+        from isaac.background.heartbeat import register_callback
     except Exception as exc:
         logger.info("Heartbeat unavailable for self-play: %s", exc)
         return None
@@ -259,7 +259,7 @@ def schedule_self_play(every_seconds: int = 1800, batch_size: int = 3) -> Any:
             if task is None:
                 break
             try:
-                from isaac.experts import answer
+                from isaac.specialists.experts import answer
 
                 result = answer(task.description)
                 curriculum.record_attempt(task.id, success=result.confidence >= 0.6)

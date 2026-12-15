@@ -23,9 +23,9 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from isaac.experts.base import ExpertResponse
-from isaac.experts.registry import get_registry
-from isaac.experts.router import HybridRouter, RoutingResult
+from isaac.specialists.experts.base import ExpertResponse
+from isaac.specialists.experts.registry import get_registry
+from isaac.specialists.experts.router import HybridRouter, RoutingResult
 
 logger = logging.getLogger(__name__)
 

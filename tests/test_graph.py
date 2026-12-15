@@ -39,8 +39,8 @@ def test_build_and_run_fails_closed_when_sanitizer_raises(monkeypatch, caplog, c
     monkeypatch.setattr(graph_module, "build_graph", lambda: fake_compiled)
     monkeypatch.setattr(graph_module, "shutdown_ui_executor", lambda: None)
     monkeypatch.setattr("isaac.tools.register_all_tools", lambda: None)
-    monkeypatch.setattr("isaac.scheduler.heartbeat.start_scheduler", lambda: None)
-    monkeypatch.setattr("isaac.scheduler.heartbeat.stop_scheduler", lambda: None)
+    monkeypatch.setattr("isaac.background.heartbeat.start_scheduler", lambda: None)
+    monkeypatch.setattr("isaac.background.heartbeat.stop_scheduler", lambda: None)
     monkeypatch.setattr("isaac.security.audit.audit", lambda *a, **k: None)
 
     def boom(_text: str) -> str:
@@ -55,6 +55,16 @@ def test_build_and_run_fails_closed_when_sanitizer_raises(monkeypatch, caplog, c
     fake_compiled.stream.assert_not_called()
     assert "fail-closed" in caplog.text
     assert "blocked" in capsys.readouterr().out.lower()
+
+
+def test_build_graph_accepts_checkpointer() -> None:
+    from langgraph.checkpoint.memory import MemorySaver
+
+    from isaac.core.graph import build_graph
+
+    saver = MemorySaver()
+    compiled = build_graph(checkpointer=saver)
+    assert compiled.checkpointer is saver
 
 
 class TestAfterGuard:

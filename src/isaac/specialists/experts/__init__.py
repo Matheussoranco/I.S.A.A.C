@@ -23,7 +23,7 @@ parallel and merges answers.
 Public API
 ----------
 
->>> from isaac.experts import answer, get_moe
+>>> from isaac.specialists.experts import answer, get_moe
 >>> answer("solve x^2 - 4 = 0")     # → MathExpert
 >>> answer("what's the capital of France?")  # → LanguageExpert
 >>> get_moe().route("integrate sin(x) dx")    # → ExpertSelection
@@ -31,15 +31,15 @@ Public API
 
 from __future__ import annotations
 
-from isaac.experts.base import (
+from isaac.specialists.experts.base import (
     Expert,
     ExpertNotApplicable,
     ExpertResponse,
     ExpertSelection,
 )
-from isaac.experts.moe import MixtureOfExperts, answer, get_moe
-from isaac.experts.registry import ExpertRegistry, get_registry
-from isaac.experts.router import HybridRouter, RoutingFeatures
+from isaac.specialists.experts.moe import MixtureOfExperts, answer, get_moe
+from isaac.specialists.experts.registry import ExpertRegistry, get_registry
+from isaac.specialists.experts.router import HybridRouter, RoutingFeatures
 
 __all__ = [
     "Expert",

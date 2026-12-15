@@ -1,7 +1,7 @@
 from unittest.mock import patch
 
 from isaac.background.cron_engine import CronTask, add_task
-from isaac.scheduler.cron_parser import schedule_from_nl
+from isaac.background.cron_parser import schedule_from_nl
 
 
 def test_nl_parsing():

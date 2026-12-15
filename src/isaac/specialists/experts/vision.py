@@ -1,9 +1,8 @@
 """VisionExpert — grid / image perception.
 
-Currently focused on ARC-style grids (numpy arrays of integer colours), but
-extensible to images via the multimodal pipeline. Reports object counts,
-symmetries, and dominant colours — the "core knowledge priors" Chollet
-identifies as essential for visual abstraction.
+Reports connected-component object counts, basic symmetries, and dominant
+colour distributions over 2D integer grids without depending on the archived
+ARC solver package.
 """
 
 from __future__ import annotations
@@ -11,9 +10,46 @@ from __future__ import annotations
 import logging
 from typing import Any, ClassVar
 
-from isaac.experts.base import Expert, ExpertNotApplicable, ExpertResponse
+from isaac.specialists.experts.base import Expert, ExpertNotApplicable, ExpertResponse
 
 logger = logging.getLogger(__name__)
+
+
+def _extract_grid_objects(grid: Any) -> list[dict[str, int]]:
+    rows, cols = grid.shape
+    visited = [[False] * cols for _ in range(rows)]
+    objects: list[dict[str, int]] = []
+    for r in range(rows):
+        for c in range(cols):
+            colour = int(grid[r, c])
+            if colour == 0 or visited[r][c]:
+                continue
+            stack = [(r, c)]
+            visited[r][c] = True
+            size = 0
+            while stack:
+                cr, cc = stack.pop()
+                size += 1
+                for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                    nr, nc = cr + dr, cc + dc
+                    if (
+                        0 <= nr < rows
+                        and 0 <= nc < cols
+                        and not visited[nr][nc]
+                        and int(grid[nr, nc]) == colour
+                    ):
+                        visited[nr][nc] = True
+                        stack.append((nr, nc))
+            objects.append({"colour": colour, "size": size})
+    return objects
+
+
+def _detect_grid_symmetry(grid: Any, np: Any) -> dict[str, bool]:
+    return {
+        "horizontal": bool(np.array_equal(grid, np.fliplr(grid))),
+        "vertical": bool(np.array_equal(grid, np.flipud(grid))),
+        "rot180": bool(np.array_equal(grid, np.rot90(grid, 2))),
+    }
 
 
 class VisionExpert(Expert):
@@ -47,24 +83,23 @@ class VisionExpert(Expert):
 
         try:
             import numpy as np
-
-            from isaac.arc.grid_ops import detect_symmetry, extract_objects
         except ImportError as exc:
             raise ExpertNotApplicable(str(exc)) from exc
 
-        if not isinstance(grid, np.ndarray):
-            grid = np.asarray(grid)
+        arr = np.asarray(grid)
+        if arr.ndim != 2:
+            raise ExpertNotApplicable("expected a 2D grid")
 
-        objects = extract_objects(grid)
-        symmetry = detect_symmetry(grid)
-        unique, counts = np.unique(grid, return_counts=True)
+        objects = _extract_grid_objects(arr)
+        symmetry = _detect_grid_symmetry(arr, np)
+        unique, counts = np.unique(arr, return_counts=True)
         colour_dist = sorted(
             zip(unique.tolist(), counts.tolist(), strict=False),
             key=lambda x: -x[1],
         )
 
         text = (
-            f"Grid {grid.shape}: {len(objects)} objects, "
+            f"Grid {arr.shape}: {len(objects)} objects, "
             f"symmetry={symmetry}, colours={colour_dist[:5]}"
         )
 
@@ -77,7 +112,7 @@ class VisionExpert(Expert):
                 f"symmetry={symmetry}",
             ],
             artifacts={
-                "objects": [{"colour": int(o.colour), "size": int(o.size)} for o in objects[:20]],
+                "objects": objects[:20],
                 "symmetry": symmetry,
                 "colour_distribution": colour_dist,
             },

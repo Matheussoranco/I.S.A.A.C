@@ -12,7 +12,7 @@ The router calls ``can_handle`` on every registered expert (this should be
 fast: regex / keyword / cheap classifier — *not* an LLM call). Top-K experts
 are then asked to ``answer``, and their responses merged.
 
-Experts are registered in :class:`isaac.experts.registry.ExpertRegistry`.
+Experts are registered in :class:`isaac.specialists.experts.registry.ExpertRegistry`.
 """
 
 from __future__ import annotations

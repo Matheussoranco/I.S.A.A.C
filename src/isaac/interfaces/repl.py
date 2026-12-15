@@ -260,7 +260,7 @@ def _handle_slash_command(cmd: str, ui: TerminalUI, state: dict[str, Any]) -> bo
             pass
         scheduler_ok = False
         try:
-            from isaac.scheduler.heartbeat import _scheduler
+            from isaac.background.heartbeat import _scheduler
 
             scheduler_ok = _scheduler is not None and _scheduler.running
         except Exception:
@@ -354,8 +354,8 @@ def run_repl() -> int:
 
     stop_scheduler = lambda: None  # noqa: E731
     try:
-        from isaac.scheduler.heartbeat import start_scheduler
-        from isaac.scheduler.heartbeat import stop_scheduler as _stop
+        from isaac.background.heartbeat import start_scheduler
+        from isaac.background.heartbeat import stop_scheduler as _stop
 
         start_scheduler()
         stop_scheduler = _stop

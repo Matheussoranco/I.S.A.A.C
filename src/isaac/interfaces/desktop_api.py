@@ -152,11 +152,17 @@ def _registered_cli_commands() -> list[tuple[str, str]]:
             )
             if not name:
                 continue
-            help_text = (
-                getattr(info, "help", None)
-                or (getattr(getattr(info, "callback", None), "__doc__", "") or "").splitlines()[0]
-            ).strip()
-            commands.append((str(name), help_text))
+            callback = getattr(info, "callback", None)
+            help_text = getattr(info, "help", None)
+            if help_text is None and callback is not None:
+                doc = getattr(callback, "__doc__", None)
+                if doc:
+                    lines = doc.strip().splitlines()
+                    if lines:
+                        help_text = lines[0].strip()
+            if help_text is None:
+                help_text = ""
+            commands.append((str(name), help_text.strip()))
         for group in getattr(cli_app, "registered_groups", []):
             name = getattr(group, "name", None) or ""
             if name:

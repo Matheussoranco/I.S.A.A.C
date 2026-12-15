@@ -19,8 +19,8 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any
 
-from isaac.experts.base import Expert, ExpertSelection
-from isaac.experts.registry import ExpertRegistry, get_registry
+from isaac.specialists.experts.base import Expert, ExpertSelection
+from isaac.specialists.experts.registry import ExpertRegistry, get_registry
 
 logger = logging.getLogger(__name__)
 

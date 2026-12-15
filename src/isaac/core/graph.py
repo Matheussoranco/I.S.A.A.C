@@ -87,8 +87,13 @@ _META_LEARNER = "meta_learner"
 _CLARIFICATION = "clarification"
 
 
-def build_graph() -> Any:
-    """Construct and compile the I.S.A.A.C. cognitive graph."""
+def build_graph(*, checkpointer: Any | None = None) -> Any:
+    """Construct and compile the I.S.A.A.C. cognitive graph.
+
+    ``AgentLoop`` is the canonical primary execution engine for personal-agent
+    tasks; pass a LangGraph ``checkpointer`` (e.g. ``MemorySaver`` or a SQLite
+    saver) when persistent graph state across turns is required.
+    """
     graph = StateGraph(IsaacState)
 
     # Wrap each node with the telemetry decorator so per-node duration /
@@ -198,7 +203,7 @@ def build_graph() -> Any:
         },
     )
 
-    return graph.compile()
+    return graph.compile(checkpointer=checkpointer)
 
 
 def _prepare_turn_messages(previous: list[BaseMessage], user_input: str) -> list[BaseMessage]:
@@ -262,8 +267,8 @@ def build_and_run() -> int:
 
     stop_scheduler = lambda: None  # noqa: E731
     try:
-        from isaac.scheduler.heartbeat import start_scheduler
-        from isaac.scheduler.heartbeat import stop_scheduler as _stop_sched
+        from isaac.background.heartbeat import start_scheduler
+        from isaac.background.heartbeat import stop_scheduler as _stop_sched
 
         stop_scheduler = _stop_sched
         start_scheduler()
