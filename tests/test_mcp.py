@@ -137,3 +137,18 @@ def test_spawn_subagent_agentic_flag(monkeypatch: Any) -> None:
     assert calls["mode"] == "agentic"
     assert calls["role"] == "researcher"
     assert out["result"] == "agentic"
+
+
+def test_ask_validates_required_task_argument_and_returns_structured_error() -> None:
+    wrong_key = mcp_tools.call_tool("isaac_ask", {"question": "hello"})
+    assert wrong_key["code"] == "invalid_arguments"
+    assert wrong_key["expected_field"] == "task"
+    assert wrong_key["received_fields"] == ["question"]
+    assert "task" in wrong_key["error"]
+
+    blank = mcp_tools.call_tool("isaac_ask", {"task": "   "})
+    assert blank["code"] == "invalid_arguments"
+    assert blank["expected_field"] == "task"
+
+    non_dict = mcp_tools.call_tool("isaac_ask", "not-a-dict")  # type: ignore[arg-type]
+    assert non_dict["code"] == "invalid_arguments"

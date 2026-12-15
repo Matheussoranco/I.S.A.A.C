@@ -6,6 +6,8 @@
 #   docker compose build               # (re)build all images
 #   docker compose --profile ollama up # include local Ollama (default backend)
 #   docker compose --profile chromadb up # include ChromaDB
+#   docker compose -f docker-compose.yml -f docker-compose.sandbox.yml up -d
+#                                     # opt-in Docker sandbox via restricted socket proxy
 #   docker compose logs -f isaac       # follow agent logs
 #
 # The sandbox images (isaac-sandbox, isaac-ui-sandbox) are built here
@@ -54,11 +56,13 @@ services:
       # The companion container. Not ISAAC_OLLAMA_BASE_URL: .env.example sets that to
       # localhost, which inside this container is the container itself.
       - ISAAC_OLLAMA_BASE_URL=${ISAAC_DOCKER_OLLAMA_URL:-http://ollama:11434}
-      # Allow sandbox containers to be spawned via Docker socket
-      - DOCKER_HOST=unix:///var/run/docker.sock
+    # SECURITY: /var/run/docker.sock is intentionally NOT mounted in the default
+    # stack. On Linux, mounting docker.sock with ':ro' still permits connect()
+    # on the Unix socket, granting host-root equivalence. To enable ephemeral
+    # Docker sandboxes from inside the container, opt in explicitly with:
+    #   docker compose -f docker-compose.yml -f docker-compose.sandbox.yml up -d
     volumes:
-      - isaac-data:/root/.isaac
-      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - isaac-data:/home/isaac/.isaac
       - ./skills:/app/skills
     networks:
       - isaac-internal

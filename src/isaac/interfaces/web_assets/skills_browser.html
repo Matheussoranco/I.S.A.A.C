@@ -11,8 +11,12 @@
 <script>
 const skillsBrowser = {
     allSkills: [],
+    _headers(extra = {}) {
+        const token = document.querySelector('meta[name="isaac-session-token"]')?.content || '';
+        return token ? {...extra, 'X-Isaac-Token': token} : {...extra};
+    },
     async refresh() {
-        const res = await fetch('/api/desktop/skills/list');
+        const res = await fetch('/api/desktop/skills/list', {headers: this._headers()});
         const data = await res.json();
         this.allSkills = data.skills;
         this.render(this.allSkills);
@@ -20,7 +24,7 @@ const skillsBrowser = {
     async toggle(skillId, enabled) {
         await fetch('/api/desktop/skills/toggle', {
             method: 'POST',
-            headers: {'Content-Type': 'application/json'},
+            headers: this._headers({'Content-Type': 'application/json'}),
             body: JSON.stringify({skill_id: skillId, enabled})
         });
         this.refresh();

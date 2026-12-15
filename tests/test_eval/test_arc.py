@@ -88,15 +88,21 @@ def test_load_skips_taskfile_without_test_pairs(tmp_path) -> None:
     assert [t.id for t in tasks] == ["fliph001"]
 
 
-def test_symbolic_runner_solves_flip_task(tmp_path) -> None:
+def test_arc_suite_scores_with_runner_and_archived_symbolic_runner_raises(tmp_path) -> None:
+    from isaac.eval.runner import TaskAnswer
+
     split = _write_split(tmp_path)
     tasks = load_arc_tasks(split, time_budget_s=10.0)
+
+    with pytest.raises(RuntimeError, match="archive/pre-p2-arc"):
+        arc_runner(split)
+
     summary = run_suite(
         tasks,
-        arc_runner(split),
+        lambda _task: TaskAnswer(text=json.dumps([[[8, 7], [1, 9]]]), stopped_reason="final"),
         suite_name="arc-mini",
         workspace=tmp_path / "ws",
-        model="arc-synthesis (symbolic, no LLM)",
+        model="stub",
         provider="none",
     )
     assert summary.total == 1

@@ -87,6 +87,86 @@ async def test_chat_completion(client):
         assert data["object"] == "chat.completion"
         assert "choices" in data
         assert data["choices"][0]["message"]["content"] is not None
+        assert data["usage"]["usage_source"] == "unavailable"
+        assert data["usage"]["prompt_tokens"] is None
+        assert data["usage"]["completion_tokens"] is None
+
+
+@pytest.mark.asyncio
+async def test_chat_completion_reports_real_provider_usage_and_activates_egress_guard(
+    client, monkeypatch
+):
+    egress_calls: list[bool] = []
+    monkeypatch.setattr(
+        api_proxy,
+        "activate_runtime_egress_guard",
+        lambda: egress_calls.append(True),
+    )
+
+    async def arun(*args, **kwargs):
+        return AgentRunResult(
+            output="Real usage reply",
+            iterations=1,
+            prompt_tokens=42,
+            completion_tokens=17,
+        )
+
+    monkeypatch.setattr(api_proxy, "build_default_agent", lambda **kw: SimpleNamespace(arun=arun))
+
+    async with client:
+        headers = {"Authorization": f"Bearer {API_KEY}"}
+        payload = {
+            "model": "isaac-strong",
+            "messages": [{"role": "user", "content": "Count tokens"}],
+            "stream": False,
+        }
+        resp = await client.post(f"{BASE_URL}/chat/completions", json=payload, headers=headers)
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["usage"] == {
+            "prompt_tokens": 42,
+            "completion_tokens": 17,
+            "total_tokens": 59,
+            "usage_source": "provider",
+        }
+        assert egress_calls == [True]
+
+
+@pytest.mark.asyncio
+async def test_chat_completion_streams_live_on_event_chunks(client, monkeypatch):
+    def fake_build(on_event=None):
+        async def arun(*args, **kwargs):
+            if on_event is not None:
+                on_event("stream_chunk", {"text": "Hello "})
+                on_event("stream_chunk", {"text": "world!"})
+            return AgentRunResult(output="Hello world!", iterations=1)
+
+        return SimpleNamespace(arun=arun)
+
+    monkeypatch.setattr(api_proxy, "build_default_agent", fake_build)
+
+    async with client:
+        headers = {"Authorization": f"Bearer {API_KEY}"}
+        payload = {
+            "model": "isaac-strong",
+            "messages": [{"role": "user", "content": "Say hello"}],
+            "stream": True,
+        }
+        async with client.stream(
+            "POST", f"{BASE_URL}/chat/completions", json=payload, headers=headers
+        ) as response:
+            assert response.status_code == 200
+            deltas: list[str] = []
+            async for line in response.aiter_lines():
+                if line.startswith("data: "):
+                    body = line[6:]
+                    if body == "[DONE]":
+                        break
+                    chunk = __import__("json").loads(body)
+                    text = chunk["choices"][0]["delta"].get("content")
+                    if text:
+                        deltas.append(text)
+            assert deltas == ["Hello ", "world!"]
 
 
 @pytest.mark.asyncio

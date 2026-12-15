@@ -206,7 +206,7 @@ _WEEKDAY_CRON = {
 
 
 from isaac.background.cron_locks import _acquire_lock, _release_lock  # noqa: E402
-from isaac.scheduler.cron_parser import schedule_from_nl  # noqa: E402
+from isaac.background.cron_parser import schedule_from_nl  # noqa: E402
 
 
 class CronManifestError(RuntimeError):

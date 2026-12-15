@@ -68,7 +68,7 @@ def _ambiguity_score(query: str) -> float:
 
 def _moe_margin(state: Mapping[str, Any]) -> float:
     try:
-        from isaac.experts import get_moe
+        from isaac.specialists.experts import get_moe
 
         moe = get_moe()
         last_user = ""

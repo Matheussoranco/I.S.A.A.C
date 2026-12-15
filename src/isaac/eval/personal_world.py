@@ -31,9 +31,9 @@ from typing import Any
 
 from croniter import croniter  # type: ignore[import-untyped]
 
+from isaac.background.cron_parser import schedule_from_nl
 from isaac.background.kanban import KanbanBoard, reset_default_board
 from isaac.config.settings import clear_settings_cache
-from isaac.scheduler.cron_parser import schedule_from_nl
 from isaac.security.approval import Effect
 from isaac.tools.base import IsaacTool, ToolResult
 from isaac.tools.file import FileDeleteTool, FileListTool, FileReadTool, FileWriteTool

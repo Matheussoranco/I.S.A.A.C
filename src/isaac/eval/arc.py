@@ -101,45 +101,11 @@ def load_arc_tasks(
 
 
 def arc_runner(split_dir: str | Path, llm: object | None = None):
-    """A runner for ARC suites: solves each task with the bundled synthesis
-    engine (:func:`isaac.arc.solver.synthesise`) instead of the AgentLoop,
-    and answers with the JSON list of predicted test grids.
-
-    ``llm=None`` keeps the run purely symbolic (strategies 1-3, LLM-free) —
-    fully reproducible on any machine with no model configured.
-    """
-    import numpy as np
-
-    from isaac.arc.evaluator import ArcPair, ArcTask
-    from isaac.arc.solver import synthesise
-    from isaac.eval.runner import TaskAnswer
-
-    split = Path(split_dir)
-
-    def run(task: EvalTask) -> TaskAnswer:
-        obj = json.loads((split / f"{task.id}.json").read_text(encoding="utf-8"))
-        arc_task = ArcTask(
-            id=task.id,
-            train=[
-                ArcPair(
-                    input=np.array(p["input"], dtype=int),
-                    output=np.array(p["output"], dtype=int),
-                )
-                for p in obj["train"]
-            ],
-            test=[
-                ArcPair(
-                    input=np.array(p["input"], dtype=int),
-                    output=np.array(p["output"], dtype=int),
-                )
-                for p in obj["test"]
-            ],
-        )
-        result = synthesise(arc_task, llm=llm, time_budget_s=task.timeout_seconds)
-        predicted = [p.tolist() if p is not None else None for p in result.predicted]
-        return TaskAnswer(text=json.dumps(predicted), stopped_reason="final")
-
-    return run
+    """Deprecated symbolic ARC runner (archived at git tag ``archive/pre-p2-arc``)."""
+    raise RuntimeError(
+        "The bundled ARC symbolic solver (isaac.arc) was archived at git tag "
+        "'archive/pre-p2-arc'. Use default_runner() with an LLM or checkout that tag."
+    )
 
 
 def download_arc(dest: str | Path | None = None) -> Path:

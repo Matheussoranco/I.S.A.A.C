@@ -124,6 +124,8 @@ class PlanStep:
     """Execution mode: 'code' → Sandbox, 'ui' → ComputerUse, 'hybrid' → both."""
     status: Literal["pending", "active", "done", "failed"] = "pending"
     depends_on: list[str] = field(default_factory=list)
+    connector_calls: list[dict[str, Any]] = field(default_factory=list)
+    """Explicit structured connector invocations ``{"connector": str, "kwargs": dict}``."""
 
 
 @dataclass

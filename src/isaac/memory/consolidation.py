@@ -199,7 +199,7 @@ def _extract_heuristic(episode_text: str) -> list[dict[str, Any]]:
 def schedule_consolidation(every_seconds: int = 900) -> Any:
     """Register a heartbeat callback that runs ``consolidate_now`` periodically."""
     try:
-        from isaac.scheduler.heartbeat import register_callback
+        from isaac.background.heartbeat import register_callback
     except Exception as exc:
         logger.info("Heartbeat scheduler not available: %s", exc)
         return None

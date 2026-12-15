@@ -10,21 +10,25 @@
 
 <script>
 const cronManager = {
+    _headers(extra = {}) {
+        const token = document.querySelector('meta[name="isaac-session-token"]')?.content || '';
+        return token ? {...extra, 'X-Isaac-Token': token} : {...extra};
+    },
     async refresh() {
-        const res = await fetch('/api/desktop/cron/list');
+        const res = await fetch('/api/desktop/cron/list', {headers: this._headers()});
         const data = await res.json();
         this.render(data.jobs);
     },
     async toggle(jobId, enabled) {
         await fetch('/api/desktop/cron/toggle', {
             method: 'POST',
-            headers: {'Content-Type': 'application/json'},
+            headers: this._headers({'Content-Type': 'application/json'}),
             body: JSON.stringify({job_id: jobId, enabled})
         });
         this.refresh();
     },
     async viewLogs(jobId) {
-        const res = await fetch(`/api/desktop/cron/logs/${jobId}`);
+        const res = await fetch(`/api/desktop/cron/logs/${jobId}`, {headers: this._headers()});
         const data = await res.json();
         console.log(`Logs for ${jobId}:`, data.logs);
         alert(`Logs for ${jobId}:\n${data.logs.slice(-10).join('\n')}`);

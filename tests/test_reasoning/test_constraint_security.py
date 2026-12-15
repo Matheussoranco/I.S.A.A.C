@@ -97,10 +97,10 @@ def test_audio_file_is_already_created_and_private():
 
 @pytest.mark.parametrize("spec", [{}, {"constraints": []}, {"variables": {}, "constraints": []}])
 def test_llm_formalization_cannot_return_vacuous_success(spec, monkeypatch):
-    from isaac.experts.base import ExpertNotApplicable
-    from isaac.experts.logic import LogicExpert
     from isaac.llm import provider
     from isaac.reasoning.theorem_prover import verify_code_property
+    from isaac.specialists.experts.base import ExpertNotApplicable
+    from isaac.specialists.experts.logic import LogicExpert
 
     monkeypatch.setattr(
         provider,
@@ -115,8 +115,8 @@ def test_llm_formalization_cannot_return_vacuous_success(spec, monkeypatch):
 
 
 def test_llm_and_context_constraints_share_the_rejecting_boundary(monkeypatch):
-    from isaac.experts.logic import LogicExpert
     from isaac.llm import provider
+    from isaac.specialists.experts.logic import LogicExpert
 
     spec = {"variables": {"x": "Int"}, "constraints": ["x > 0", "x < < 0"]}
     monkeypatch.setattr(

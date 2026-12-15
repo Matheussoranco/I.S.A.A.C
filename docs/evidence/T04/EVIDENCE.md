@@ -70,8 +70,8 @@ have failed spuriously on Linux.
 
 | Run | Commit | Reached | Saved | Cause |
 |---|---|---|---|---|
-| 1 | `14dbff9` | 79/252 | console log only: `run1_partial_killed.log` | host out of RAM |
-| 2 | `0014126` | 121/252 | every run: `run2_partial_killed.progress.jsonl` (+ log) | host out of RAM |
+| 1 | `14dbff9` | 79/252 | console log archived in git (`0014126` / `archive/pre-p2-arc`) | host out of RAM |
+| 2 | `0014126` | 121/252 | every run: `run2_partial_killed.progress.jsonl` (raw log archived in git `0014126`) | host out of RAM |
 | 3 | `5248760` | **252/252** | analysed | — |
 
 Root cause of both interruptions: Ollama's runner (`llama-server`) kept a host-RAM prompt cache

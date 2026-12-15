@@ -18,10 +18,14 @@ const commandPalette = {
         this.isOpen = false;
         document.getElementById('command-palette').style.display = 'none';
     },
+    _headers(extra = {}) {
+        const token = document.querySelector('meta[name="isaac-session-token"]')?.content || '';
+        return token ? {...extra, 'X-Isaac-Token': token} : {...extra};
+    },
     async execute(cmd) {
         await fetch('/api/desktop/command/run', {
             method: 'POST',
-            headers: {'Content-Type': 'application/json'},
+            headers: this._headers({'Content-Type': 'application/json'}),
             body: JSON.stringify({command: cmd})
         });
         this.close();
@@ -29,7 +33,9 @@ const commandPalette = {
     async handleInput(e) {
         const query = e.target.value;
         if (!query) return;
-        const res = await fetch(`/api/desktop/palette/search?q=${encodeURIComponent(query)}`);
+        const res = await fetch(`/api/desktop/palette/search?q=${encodeURIComponent(query)}`, {
+            headers: this._headers()
+        });
         const data = await res.json();
         this.renderResults(data.results);
     },

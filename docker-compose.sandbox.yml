@@ -1,0 +1,55 @@
+# Opt-in Docker Compose override for spawning ephemeral sandbox containers
+# from a containerized I.S.A.A.C. agent via a restricted Docker socket proxy.
+#
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.sandbox.yml up -d
+#
+# SECURITY WARNING:
+#   Any access to the Docker Engine API that permits container creation is a
+#   high-trust boundary. This override avoids mounting /var/run/docker.sock
+#   directly into the agent container by placing a filtered proxy in between
+#   (denying Swarm, Secrets, Services, Volumes, Networks, Auth, and System
+#   mutations). Only enable this override when running on a trusted host and
+#   ephemeral Docker sandboxes are required inside Docker Compose.
+
+services:
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy:v0.3.0
+    container_name: isaac-docker-proxy
+    restart: unless-stopped
+    environment:
+      - CONTAINERS=1
+      - IMAGES=1
+      - POST=1
+      - INFO=1
+      - EXEC=1
+      # Explicitly deny high-risk endpoints
+      - AUTH=0
+      - BUILD=0
+      - COMMIT=0
+      - CONFIGS=0
+      - DISTRIBUTION=0
+      - NETWORKS=0
+      - NODES=0
+      - PLUGINS=0
+      - SECRETS=0
+      - SERVICES=0
+      - SESSION=0
+      - SWARM=0
+      - SYSTEM=0
+      - TASKS=0
+      - VOLUMES=0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - isaac-internal
+    read_only: true
+    tmpfs:
+      - /run
+
+  isaac:
+    environment:
+      - DOCKER_HOST=tcp://docker-socket-proxy:2375
+    depends_on:
+      docker-socket-proxy:
+        condition: service_started

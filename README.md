@@ -700,7 +700,7 @@ I.S.A.A.C/
 ├── src/
 │   └── isaac/
 │       ├── agents/          # Agent loops (AgentLoop, ComputerAgent)
-│       ├── background/      # Cron engine, goals, kanban dispatcher
+│       ├── background/      # Cron engine, NL parser, heartbeat scheduler, goals, kanban
 │       ├── cli/             # Typer CLI commands
 │       ├── config/          # Settings, profiles, .env loading
 │       ├── core/            # State, telemetry, graph building
@@ -714,10 +714,9 @@ I.S.A.A.C/
 │       ├── multimodal/      # Voice, vision, screen capture
 │       ├── nodes/           # Cognitive graph nodes
 │       ├── sandbox/         # Docker sandbox executor
-│       ├── scheduler/       # Cron parser + heartbeat scheduler
 │       ├── security/        # Audit, tokens, constitution, injection guard
 │       ├── skills/          # Skill library + connectors (skills/connectors/)
-│       ├── specialists/     # Specialist team + orchestrator
+│       ├── specialists/     # Specialist team, orchestrator, and symbolic experts
 │       └── tools/           # Agent tool implementations
 ├── tests/                   # pytest suite (1300+ tests)
 ├── .env.example             # Template configuration

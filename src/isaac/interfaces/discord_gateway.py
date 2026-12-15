@@ -4,16 +4,19 @@ Install with ``pip install discord.py``.
 
 Environment
 -----------
-DISCORD_BOT_TOKEN   — required; bot token from the Discord developer portal.
-DISCORD_CHANNEL_IDS — optional comma-separated allowlist of channel IDs the
-                      bot responds in (in addition to DMs and @mentions).
+DISCORD_BOT_TOKEN     — required; bot token from the Discord developer portal.
+DISCORD_ALLOWED_USERS — required comma-separated allowlist of Discord user IDs
+                        (also reads ``ISAAC_DISCORD_ALLOWED_USERS``). Fail-closed:
+                        when empty or unset, all incoming messages are rejected.
+DISCORD_CHANNEL_IDS   — optional comma-separated allowlist of channel IDs the
+                        bot responds in (in addition to DMs and @mentions, still
+                        restricted to ``DISCORD_ALLOWED_USERS``).
 
 Behaviour
 ---------
 * Bots (including itself) are ignored.
-* Always responds in DMs.
-* In guild channels, responds when mentioned, or when the channel is in the
-  ``DISCORD_CHANNEL_IDS`` allowlist.
+* Only users in ``DISCORD_ALLOWED_USERS`` may interact (fail-closed).
+* Responds to authorised users in DMs, on @mention, or in ``DISCORD_CHANNEL_IDS``.
 """
 
 from __future__ import annotations
@@ -37,6 +40,7 @@ class DiscordGateway(Gateway):
         *,
         token: str | None = None,
         channel_ids: set[str] | None = None,
+        allowed_users: set[str] | None = None,
     ) -> None:
         super().__init__(agent_runner)
         self._token = token if token is not None else os.environ.get("DISCORD_BOT_TOKEN", "")
@@ -47,10 +51,19 @@ class DiscordGateway(Gateway):
                 "DISCORD_BOT_TOKEN before enabling the discord gateway."
             )
         if channel_ids is not None:
-            self._channel_ids = {str(c) for c in channel_ids}
+            self._channel_ids = {str(c).strip() for c in channel_ids if str(c).strip()}
         else:
             raw = os.environ.get("DISCORD_CHANNEL_IDS", "")
             self._channel_ids = {c.strip() for c in raw.split(",") if c.strip()}
+        if allowed_users is not None:
+            self._allowed_users = {str(u).strip() for u in allowed_users if str(u).strip()}
+        else:
+            raw_users = (
+                os.environ.get("ISAAC_DISCORD_ALLOWED_USERS")
+                or os.environ.get("DISCORD_ALLOWED_USERS")
+                or ""
+            )
+            self._allowed_users = {u.strip() for u in raw_users.split(",") if u.strip()}
         self._client: Any | None = None
 
     @property
@@ -73,6 +86,11 @@ class DiscordGateway(Gateway):
     def _should_respond(self, message: Any) -> bool:
         if message.author.bot:
             return False
+        if not self._allowed_users:
+            return False
+        author_id = str(getattr(message.author, "id", "")).strip()
+        if author_id not in self._allowed_users:
+            return False
         if message.guild is None:
             return True
         if (
@@ -85,6 +103,16 @@ class DiscordGateway(Gateway):
 
     async def start(self) -> None:
         """Connect to Discord and run the event loop until stopped."""
+        from isaac.security.egress import activate_runtime_egress_guard
+
+        activate_runtime_egress_guard()
+
+        if not self._allowed_users:
+            logger.warning(
+                "DISCORD_ALLOWED_USERS is empty — Discord gateway will reject all "
+                "incoming messages (fail-closed)."
+            )
+
         try:
             import discord
         except ImportError as exc:

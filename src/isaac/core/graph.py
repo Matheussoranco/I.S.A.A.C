@@ -87,8 +87,13 @@ _META_LEARNER = "meta_learner"
 _CLARIFICATION = "clarification"
 
 
-def build_graph() -> Any:
-    """Construct and compile the I.S.A.A.C. cognitive graph."""
+def build_graph(*, checkpointer: Any | None = None) -> Any:
+    """Construct and compile the I.S.A.A.C. cognitive graph.
+
+    ``AgentLoop`` is the canonical primary execution engine for personal-agent
+    tasks; pass a LangGraph ``checkpointer`` (e.g. ``MemorySaver`` or a SQLite
+    saver) when persistent graph state across turns is required.
+    """
     graph = StateGraph(IsaacState)
 
     # Wrap each node with the telemetry decorator so per-node duration /
@@ -198,7 +203,7 @@ def build_graph() -> Any:
         },
     )
 
-    return graph.compile()
+    return graph.compile(checkpointer=checkpointer)
 
 
 def _prepare_turn_messages(previous: list[BaseMessage], user_input: str) -> list[BaseMessage]:
@@ -220,6 +225,13 @@ def _approve_ui_action(name: str, args: dict[str, Any], risk: int) -> bool:
         return input("Allow this action? [y/N] ").strip().lower() in {"y", "yes"}
     except (EOFError, KeyboardInterrupt):
         return False
+
+
+def _sanitize_user_input(user_input: str) -> str:
+    """Sanitize user input before entering the graph (fail-closed on error)."""
+    from isaac.security.sanitizer import sanitize_input
+
+    return sanitize_input(user_input)
 
 
 def build_and_run() -> int:
@@ -250,25 +262,25 @@ def build_and_run() -> int:
         from isaac.tools import register_all_tools
 
         register_all_tools()
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Tool registration failed during startup: %s", exc)
 
     stop_scheduler = lambda: None  # noqa: E731
     try:
-        from isaac.scheduler.heartbeat import start_scheduler
-        from isaac.scheduler.heartbeat import stop_scheduler as _stop_sched
+        from isaac.background.heartbeat import start_scheduler
+        from isaac.background.heartbeat import stop_scheduler as _stop_sched
 
         stop_scheduler = _stop_sched
         start_scheduler()
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Heartbeat scheduler failed to start: %s", exc)
 
     try:
         from isaac.security.audit import audit
 
         audit("system", "startup")
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Failed to record startup audit event: %s", exc)
 
     import uuid
 
@@ -293,13 +305,20 @@ def build_and_run() -> int:
             if user_input.lower() in {"exit", "quit"}:
                 break
 
-            # Sanitize user input before it enters the cognitive graph
+            # Sanitize user input before it enters the cognitive graph (fail-closed)
             try:
-                from isaac.security.sanitizer import sanitize_input
+                user_input = _sanitize_user_input(user_input)
+            except Exception as exc:
+                logger.error(
+                    "Input sanitization failed — blocking turn (fail-closed): %s",
+                    exc,
+                    exc_info=True,
+                )
+                print("\n[ERROR] Input sanitization failed; message blocked.\n")
+                continue
 
-                user_input = sanitize_input(user_input)
-            except Exception:
-                pass
+            if not user_input.strip():
+                continue
 
             # Keep prior turns available to the graph and its direct-response path.
             state["messages"] = _prepare_turn_messages(state.get("messages", []), user_input)
@@ -378,7 +397,7 @@ def build_and_run() -> int:
             from isaac.security.audit import audit
 
             audit("system", "shutdown")
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Failed to record shutdown audit event: %s", exc)
 
     return 0

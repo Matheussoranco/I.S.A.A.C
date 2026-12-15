@@ -110,14 +110,9 @@ def sandbox_node(state: IsaacState) -> dict[str, Any]:
                 duration_ms=round((time.perf_counter() - started) * 1000, 2),
             )
     else:
-        extra_files = None
-        if "isaac_arc" in code:
-            from isaac.arc.sandbox_bundle import arc_sandbox_files
-
-            extra_files = arc_sandbox_files()
         executor = CodeExecutor()
         try:
-            result = executor.execute(code, extra_files=extra_files)
+            result = executor.execute(code)
         finally:
             executor.close()
 

@@ -6,9 +6,9 @@ from typing import Any
 
 import pytest
 
-from isaac.experts.base import Expert, ExpertResponse
-from isaac.experts.registry import ExpertRegistry
-from isaac.experts.router import HybridRouter
+from isaac.specialists.experts.base import Expert, ExpertResponse
+from isaac.specialists.experts.registry import ExpertRegistry
+from isaac.specialists.experts.router import HybridRouter
 
 
 class _FakeMath(Expert):

@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import html
 import json
+import os
 import tempfile
 import threading
 import uuid
@@ -20,8 +22,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -33,6 +35,15 @@ from isaac.config.profiles import get_active_profile, use_profile
 from isaac.config.settings import get_settings
 from isaac.interfaces.conversation_store import ConversationStore
 from isaac.interfaces.desktop_api import router as desktop_router
+from isaac.interfaces.web_auth import (
+    SESSION_COOKIE_NAME,
+    generate_session_token,
+    has_valid_http_token,
+    has_valid_session_cookie,
+    has_valid_ws_token,
+    require_session_token,
+    token_matches,
+)
 from isaac.llm.provider import build_llm_for_profile
 from isaac.multimodal.files import AttachmentError, parse_uploads, read_any_file
 from isaac.security.credentials import credential_available, set_credential
@@ -142,6 +153,7 @@ def create_app(
     computer_runner_builder: ComputerRunnerBuilder = ComputerAgentRunner,
     conversation_store: ConversationStore | None = None,
     llm_builder: ProfileLLMBuilder = build_llm_for_profile,
+    session_token: str | None = None,
 ) -> FastAPI:
     """Build the local-only FastAPI application.
 
@@ -157,6 +169,7 @@ def create_app(
         computer_runner_builder=computer_runner_builder,
         conversation_store=conversation_store,
         llm_builder=llm_builder,
+        session_token=session_token,
     )
 
 
@@ -176,6 +189,7 @@ def _create_app(
     computer_runner_builder: ComputerRunnerBuilder = ComputerAgentRunner,
     conversation_store: ConversationStore | None = None,
     llm_builder: ProfileLLMBuilder = build_llm_for_profile,
+    session_token: str | None = None,
 ) -> FastAPI:
     profile = get_active_profile()
     with use_profile(profile):
@@ -184,21 +198,58 @@ def _create_app(
         settings.isaac_home / "ui" / "conversations.sqlite3"
     )
     app = FastAPI(title=_APP_TITLE, version=_APP_VERSION, docs_url=None, redoc_url=None)
+    resolved_token = (
+        session_token.strip()
+        if isinstance(session_token, str) and session_token.strip()
+        else os.environ.get("ISAAC_UI_TOKEN", "").strip()
+    ) or generate_session_token()
+    app.state.session_token = resolved_token
     app.add_middleware(_StartupProfileMiddleware, profile=profile)
     app.mount("/assets", StaticFiles(directory=_ASSETS), name="assets")
     app.include_router(desktop_router)
 
     @app.middleware("http")
     async def check_origin(request: Request, call_next):
-        if request.method not in {"GET", "HEAD", "OPTIONS"} and not _same_origin(request):
-            if request.headers.get("x-test-client"):
-                return await call_next(request)
-            return JSONResponse({"error": "Same-origin request required"}, status_code=403)
+        if request.method not in {"GET", "HEAD", "OPTIONS"}:
+            if not _loopback_host(request):
+                return JSONResponse({"error": "Same-origin request required"}, status_code=403)
+            origin = request.headers.get("origin")
+            if origin:
+                if not _same_origin(request):
+                    return JSONResponse({"error": "Same-origin request required"}, status_code=403)
+            else:
+                sec_fetch_site = request.headers.get("sec-fetch-site", "same-origin")
+                if sec_fetch_site != "same-origin" or not has_valid_http_token(request):
+                    return JSONResponse({"error": "Same-origin request required"}, status_code=403)
         return await call_next(request)
 
     @app.get("/", include_in_schema=False)
-    async def index() -> FileResponse:
-        return FileResponse(_ASSETS / "index.html")
+    async def index(request: Request) -> HTMLResponse:
+        content = (_ASSETS / "index.html").read_text(encoding="utf-8")
+        query_token = request.query_params.get("token", "").strip()
+        bootstrap = token_matches(query_token, resolved_token)
+        authenticated = bootstrap or has_valid_session_cookie(request)
+        if authenticated:
+            escaped_token = html.escape(resolved_token, quote=True)
+            meta = f'<meta name="isaac-session-token" content="{escaped_token}" />'
+            content = content.replace("</head>", f"    {meta}\n  </head>", 1)
+        response = HTMLResponse(
+            content,
+            headers={
+                "Cache-Control": "no-store",
+                "X-Frame-Options": "DENY",
+                "Content-Security-Policy": "frame-ancestors 'none'",
+            },
+        )
+        if bootstrap:
+            response.set_cookie(
+                key=SESSION_COOKIE_NAME,
+                value=resolved_token,
+                httponly=True,
+                samesite="strict",
+                path="/",
+            )
+        return response
 
     @app.get("/api/status")
     async def status() -> dict[str, Any]:
@@ -215,7 +266,7 @@ def _create_app(
             "anthropic_configured": credential_available("anthropic"),
         }
 
-    @app.post("/api/read-file")
+    @app.post("/api/read-file", dependencies=[Depends(require_session_token)])
     async def read_file(request: Request) -> dict[str, Any]:
         body = await _bounded_json(request)
         path = body.get("path")
@@ -229,7 +280,7 @@ def _create_app(
             raise HTTPException(422, info["error"])
         return info
 
-    @app.get("/api/reminders")
+    @app.get("/api/reminders", dependencies=[Depends(require_session_token)])
     async def reminders_list() -> dict[str, Any]:
         try:
             from isaac.memory.reminders import due_reminders, list_reminders
@@ -240,7 +291,7 @@ def _create_app(
         except Exception as exc:
             return {"ok": False, "error": str(exc)}
 
-    @app.post("/api/speak")
+    @app.post("/api/speak", dependencies=[Depends(require_session_token)])
     async def speak(request: Request) -> Response:
         body = await _bounded_json(request)
         text = body.get("text")
@@ -256,6 +307,9 @@ def _create_app(
     async def agent_socket(websocket: WebSocket) -> None:
         if not _same_origin_websocket(websocket):
             await websocket.close(code=1008, reason="Origin not allowed")
+            return
+        if not has_valid_ws_token(websocket):
+            await websocket.close(code=1008, reason="Authentication required")
             return
         await websocket.accept()
         settings = get_settings()
@@ -568,9 +622,9 @@ def _same_origin_websocket(websocket: WebSocket) -> bool:
     if not _loopback_host(websocket):
         return False
     origin = websocket.headers.get("origin")
-    if not origin:
-        return True
-    return _same_origin(websocket)
+    if origin:
+        return _same_origin(websocket)
+    return websocket.headers.get("sec-fetch-site", "same-origin") == "same-origin"
 
 
 def _loopback_host(request: Request | WebSocket) -> bool:
@@ -652,6 +706,3 @@ def _model_profiles(settings: Any) -> list[dict[str, Any]]:
             unique.append(profile)
             seen.add(key)
     return unique
-
-
-app = create_app()
