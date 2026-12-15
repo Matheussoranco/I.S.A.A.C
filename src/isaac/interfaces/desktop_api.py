@@ -4,7 +4,7 @@ import asyncio
 import logging
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
 from isaac.config.profiles import DEFAULT_PROFILE, get_active_profile, list_profiles, switch_profile
 from isaac.interfaces.dashboard import (
@@ -14,9 +14,14 @@ from isaac.interfaces.dashboard import (
     memory_browser,
     session_search,
 )
+from isaac.interfaces.web_auth import require_session_token
 
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/api/desktop", tags=["desktop"])
+router = APIRouter(
+    prefix="/api/desktop",
+    tags=["desktop"],
+    dependencies=[Depends(require_session_token)],
+)
 
 
 @router.get("/cron/list")
@@ -132,13 +137,72 @@ async def command_run(payload: dict[str, Any]):
         raise HTTPException(500, str(e)) from e
 
 
+def _registered_cli_commands() -> list[tuple[str, str]]:
+    """Return ``(name, summary)`` pairs for registered Typer CLI commands."""
+    commands: list[tuple[str, str]] = []
+    try:
+        from isaac.cli import legacy as cli_legacy
+
+        cli_app = getattr(cli_legacy, "app", None)
+        if cli_app is None:
+            return commands
+        for info in getattr(cli_app, "registered_commands", []):
+            name = getattr(info, "name", None) or getattr(
+                getattr(info, "callback", None), "__name__", ""
+            )
+            if not name:
+                continue
+            help_text = (
+                getattr(info, "help", None)
+                or (getattr(getattr(info, "callback", None), "__doc__", "") or "").splitlines()[0]
+            ).strip()
+            commands.append((str(name), help_text))
+        for group in getattr(cli_app, "registered_groups", []):
+            name = getattr(group, "name", None) or ""
+            if name:
+                help_text = (getattr(group, "help", None) or "").strip()
+                commands.append((str(name), help_text))
+    except Exception as exc:
+        logger.debug("Failed to introspect CLI commands for palette search: %s", exc)
+    return commands
+
+
 @router.get("/palette/search")
-async def palette_search(q: str):
-    # Mock search: in reality, this would search command history and available CLI commands
-    results = [
-        {"label": f"Run: {q}", "cmd": q, "type": "cmd"},
-        {"label": f"History: {q} (Yesterday)", "cmd": q, "type": "history"},
-    ]
+async def palette_search(q: str, limit: int = 10):
+    query = q.strip()
+    if not query:
+        return {"results": []}
+
+    lower = query.lower()
+    results: list[dict[str, Any]] = []
+
+    for name, help_text in _registered_cli_commands():
+        if lower in name.lower() or lower in help_text.lower():
+            label = f"isaac {name} — {help_text}" if help_text else f"isaac {name}"
+            results.append({"label": label, "cmd": name, "type": "cmd"})
+            if len(results) >= limit:
+                break
+
+    remaining = max(0, limit - len(results))
+    if remaining:
+        try:
+            hits = session_search.search_sessions(query, limit=remaining)
+        except HTTPException:
+            hits = []
+        for hit in hits:
+            snippet = str(hit.get("snippet") or hit.get("content") or "").strip()
+            title = str(hit.get("title") or "").strip()
+            label = f"{title}: {snippet}" if title and snippet else (snippet or title)
+            if label:
+                results.append(
+                    {
+                        "label": label[:160],
+                        "cmd": "",
+                        "type": "history",
+                        "conversation_id": hit.get("id") or hit.get("conversation_id", ""),
+                    }
+                )
+
     return {"results": results}
 
 

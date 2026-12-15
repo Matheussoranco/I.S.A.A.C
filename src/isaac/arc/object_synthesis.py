@@ -381,16 +381,18 @@ def _validate_rule_code(
     code: str,
     train_pairs: list[tuple[Grid, Grid]],
 ) -> float:
-    if not code.strip():
+    if not code.strip() or not train_pairs:
         return 0.0
-    namespace: dict[str, Any] = {"np": np, "numpy": np}
+    from isaac.arc.sandbox_runner import run_candidate
+
     try:
-        exec(code, namespace)
-        solve_fn = namespace.get("solve")
-        if solve_fn is None:
+        predictions = run_candidate(code, [inp for inp, _ in train_pairs])
+        if predictions is None:
             return 0.0
         correct = sum(
-            1 for inp, expected in train_pairs if _safe_equal(solve_fn(inp.copy()), expected)
+            1
+            for pred, (_, expected) in zip(predictions, train_pairs, strict=False)
+            if pred is not None and _safe_equal(pred, expected)
         )
         return correct / len(train_pairs)
     except Exception:

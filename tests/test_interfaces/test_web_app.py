@@ -41,12 +41,21 @@ def _isolated_credentials(monkeypatch) -> None:
     monkeypatch.setattr(web_app_module, "set_credential", lambda provider, value: None)
 
 
-def _app(tmp_path):
+def _app(tmp_path, *, session_token: str = "test-session-token"):
     return create_app(
         agent_builder=_builder,
         conversation_store=ConversationStore(tmp_path / "conversations.sqlite3"),
         llm_builder=lambda *args, **kwargs: _FAKE_LLM,
+        session_token=session_token,
     )
+
+
+def _auth_headers(token: str = "test-session-token") -> dict[str, str]:
+    return {
+        "host": "127.0.0.1",
+        "origin": "http://127.0.0.1",
+        "x-isaac-token": token,
+    }
 
 
 def test_index_and_status_do_not_expose_secrets(tmp_path) -> None:
@@ -127,11 +136,96 @@ def test_websocket_rejects_cross_origin(tmp_path) -> None:
     with (
         pytest.raises(WebSocketDisconnect),
         client.websocket_connect(
-            "/ws",
+            "/ws?token=test-session-token",
             headers={"host": "127.0.0.1", "origin": "http://evil.example"},
         ) as websocket,
     ):
         websocket.receive_json()
+
+
+def test_websocket_rejects_missing_or_invalid_token_even_without_origin(tmp_path) -> None:
+    client = TestClient(_app(tmp_path))
+
+    with (
+        pytest.raises(WebSocketDisconnect) as exc_missing,
+        client.websocket_connect("/ws", headers={"host": "127.0.0.1"}) as websocket,
+    ):
+        websocket.receive_json()
+    assert exc_missing.value.code == 1008
+
+    with (
+        pytest.raises(WebSocketDisconnect) as exc_wrong,
+        client.websocket_connect(
+            "/ws?token=wrong-token",
+            headers={"host": "127.0.0.1", "origin": "http://127.0.0.1"},
+        ) as websocket,
+    ):
+        websocket.receive_json()
+    assert exc_wrong.value.code == 1008
+
+
+def test_x_test_client_header_never_bypasses_csrf_or_auth(tmp_path) -> None:
+    client = TestClient(_app(tmp_path))
+
+    # Cross-origin POST with X-Test-Client must be rejected (403).
+    cross = client.post(
+        "/api/speak",
+        json={"text": "hello"},
+        headers={
+            "host": "127.0.0.1",
+            "origin": "http://evil.example",
+            "x-test-client": "1",
+        },
+    )
+    assert cross.status_code == 403
+
+    # Missing Origin + X-Test-Client + no session token must be rejected (403).
+    no_origin = client.post(
+        "/api/speak",
+        json={"text": "hello"},
+        headers={"host": "127.0.0.1", "x-test-client": "1"},
+    )
+    assert no_origin.status_code == 403
+
+    # Same-origin POST to /api/read-file without session token must be rejected (401).
+    unauth_read = client.post(
+        "/api/read-file",
+        json={"path": str(tmp_path / "x.txt")},
+        headers={
+            "host": "127.0.0.1",
+            "origin": "http://127.0.0.1",
+            "x-test-client": "1",
+        },
+    )
+    assert unauth_read.status_code == 401
+
+    # Unauthenticated GET to desktop dashboard endpoints must be rejected (401).
+    for path in (
+        "/api/desktop/dashboard/config",
+        "/api/desktop/dashboard/keys",
+        "/api/desktop/dashboard/gateways",
+        "/api/desktop/profile/list",
+        "/api/desktop/cron/list",
+        "/api/reminders",
+    ):
+        resp = client.get(path, headers={"x-test-client": "1"})
+        assert resp.status_code == 401, f"{path} returned {resp.status_code}"
+
+
+def test_index_only_emits_token_when_bootstrapped(tmp_path) -> None:
+    client = TestClient(_app(tmp_path, session_token="secret-ui-tok"))
+
+    unauth = client.get("/")
+    assert unauth.status_code == 200
+    assert "secret-ui-tok" not in unauth.text
+
+    authed = client.get("/?token=secret-ui-tok")
+    assert authed.status_code == 200
+    assert 'name="isaac-session-token" content="secret-ui-tok"' in authed.text
+
+
+def test_importing_web_app_has_no_module_level_app_side_effect() -> None:
+    assert not hasattr(web_app_module, "app")
 
 
 def test_speak_endpoint_returns_wav(tmp_path, monkeypatch) -> None:
@@ -144,7 +238,7 @@ def test_speak_endpoint_returns_wav(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr("isaac.multimodal.voice.tts.TextToSpeech", _FakeTTS)
     client = TestClient(_app(tmp_path))
 
-    response = client.post("/api/speak", json={"text": "hello"}, headers={"x-test-client": "1"})
+    response = client.post("/api/speak", json={"text": "hello"}, headers=_auth_headers())
 
     assert response.status_code == 200
     assert response.headers["content-type"] == "audio/wav"
@@ -157,7 +251,7 @@ def test_speak_endpoint_respects_voice_disabled(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(get_settings(), "voice_enabled", False)
     client = TestClient(_app(tmp_path))
 
-    response = client.post("/api/speak", json={"text": "hello"}, headers={"x-test-client": "1"})
+    response = client.post("/api/speak", json={"text": "hello"}, headers=_auth_headers())
 
     assert response.status_code == 503
     assert "disabled" in response.json()["detail"]
@@ -166,7 +260,7 @@ def test_speak_endpoint_respects_voice_disabled(tmp_path, monkeypatch) -> None:
 def test_websocket_runs_agent_and_streams_completion(tmp_path) -> None:
     client = TestClient(_app(tmp_path))
 
-    with client.websocket_connect("/ws", headers={"host": "127.0.0.1"}) as websocket:
+    with client.websocket_connect("/ws", headers=_auth_headers()) as websocket:
         assert websocket.receive_json()["type"] == "connected"
         assert websocket.receive_json()["type"] == "conversation_list"
         assert websocket.receive_json()["type"] == "history_loaded"
@@ -187,7 +281,7 @@ def test_websocket_runs_agent_and_streams_completion(tmp_path) -> None:
 def test_websocket_configures_model_without_exposing_credentials(tmp_path) -> None:
     client = TestClient(_app(tmp_path))
 
-    with client.websocket_connect("/ws", headers={"host": "127.0.0.1"}) as websocket:
+    with client.websocket_connect("/ws", headers=_auth_headers()) as websocket:
         for _ in range(3):
             websocket.receive_json()
         websocket.send_json(
@@ -218,10 +312,11 @@ def test_websocket_persists_completed_conversation(tmp_path) -> None:
             agent_builder=_builder,
             conversation_store=store,
             llm_builder=lambda *args, **kwargs: _FAKE_LLM,
+            session_token="test-session-token",
         )
     )
 
-    with client.websocket_connect("/ws", headers={"host": "127.0.0.1"}) as websocket:
+    with client.websocket_connect("/ws", headers=_auth_headers()) as websocket:
         websocket.receive_json()
         listed = websocket.receive_json()
         websocket.receive_json()
@@ -253,10 +348,11 @@ def test_computer_mode_uses_first_party_runner(tmp_path) -> None:
             computer_runner_builder=cast(Any, _Runner),
             conversation_store=ConversationStore(tmp_path / "conversations.sqlite3"),
             llm_builder=lambda *args, **kwargs: _FAKE_LLM,
+            session_token="test-session-token",
         )
     )
 
-    with client.websocket_connect("/ws", headers={"host": "127.0.0.1"}) as websocket:
+    with client.websocket_connect("/ws", headers=_auth_headers()) as websocket:
         for _ in range(3):
             websocket.receive_json()
         websocket.send_json(

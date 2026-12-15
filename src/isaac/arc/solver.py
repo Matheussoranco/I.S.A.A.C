@@ -614,16 +614,10 @@ def _make_task_result(
     if best.ops and best.ops[0].get("op") == "_custom_python":
         code = best.ops[0].get("code", "")
         try:
-            # Fail closed: only the solver's own templates run in-process.
-            if best.method != "object_synthesis":
-                from isaac.arc.sandbox_runner import run_candidate
+            # ADR-0003: never execute generated Python in the host interpreter.
+            from isaac.arc.sandbox_runner import run_candidate
 
-                predictions = run_candidate(code, [pair.input for pair in task.test])
-            else:
-                namespace: dict[str, Any] = {"np": np, "numpy": np}
-                exec(code, namespace)
-                solve_fn = namespace.get("solve")
-                predictions = [solve_fn(p.input) for p in task.test] if solve_fn else None
+            predictions = run_candidate(code, [pair.input for pair in task.test])
             if predictions is not None:
                 correct = all(
                     pred is not None and np.array_equal(pred, p.output)

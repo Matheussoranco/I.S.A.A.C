@@ -28,8 +28,15 @@ COPY skills/ /app/skills/
 # Install the package in editable mode
 RUN pip install --no-cache-dir -e .
 
-# Create Isaac home directory
-RUN mkdir -p /root/.isaac/workspace
+# Create dedicated non-root user and Isaac home directory
+RUN groupadd --gid 10001 isaac \
+    && useradd --uid 10001 --gid 10001 --create-home --home-dir /home/isaac --shell /bin/sh isaac \
+    && mkdir -p /home/isaac/.isaac/workspace \
+    && chown -R isaac:isaac /app /home/isaac
+
+ENV HOME=/home/isaac
+ENV ISAAC_HOME=/home/isaac/.isaac
+USER isaac
 
 # Expose nothing by default — all comms go through Telegram or CLI
 ENTRYPOINT ["python", "-m", "isaac"]

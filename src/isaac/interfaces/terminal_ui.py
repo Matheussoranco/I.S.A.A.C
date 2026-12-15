@@ -35,7 +35,6 @@ from rich.theme import Theme
 
 from isaac import __version__
 
-
 ISAAC_THEME = Theme(
     {
         "isaac.name": "bold cyan",

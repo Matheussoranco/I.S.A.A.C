@@ -207,14 +207,39 @@ _READ_CONNECTOR_ACTIONS = {
 
 
 def test_graph_connector_node_auto_authorizes_only_read_actions() -> None:
+    from isaac.core.state import PlanStep, make_initial_state
     from isaac.nodes import connector_execution as ce
+    from isaac.security.approval import decide
 
-    assert set(ce._AUTO_AUTHORIZED_CONNECTORS) == set(_READ_CONNECTOR_ACTIONS)
-    # Even a step that asks to write gets the fixed read mapping.
-    step = "write file and send email and add calendar event and create github issue"
-    for name, action in _READ_CONNECTOR_ACTIONS.items():
-        kwargs = ce._extract_kwargs_from_description(name, step)
-        assert kwargs.get("action") == action, name
+    assert set(ce._READ_CAPABLE_CONNECTORS) == set(_READ_CONNECTOR_ACTIONS)
+    # Prose alone never extracts connector calls.
+    step = PlanStep(
+        id="s1",
+        description="write file and send email and add calendar event and create github issue",
+        status="active",
+    )
+    assert ce._extract_structured_calls(step) == []
+
+    # Mutating actions are classified IRREVERSIBLE and non-waivable by T06 decide().
+    for name, kwargs in (
+        ("shell", {"command": "rm -rf /tmp/x"}),
+        ("github", {"action": "create_issue", "title": "x"}),
+        ("email", {"action": "send", "to": "x@example.test"}),
+        ("filesystem", {"action": "write_file", "path": "a.txt", "content": "hi"}),
+    ):
+        decision = decide(
+            ce._ConnectorPolicyAdapter(name),
+            kwargs,
+            max_risk=5,
+            auto_approve=True,
+        )
+        assert decision.effect is Effect.IRREVERSIBLE, name
+        assert decision.needs_approval and not decision.waivable, name
+
+    # Verify the node executes nothing for prose-only plans.
+    state = make_initial_state()
+    state["plan"] = [step]
+    assert ce.connector_execution_node(state) == {}
 
 
 def test_explorer_only_calls_a_read_tool() -> None:

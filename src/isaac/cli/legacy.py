@@ -244,18 +244,26 @@ if TYPE_CHECKING or typer is not None:
                 "without an authenticated reverse proxy."
             )
 
+        from isaac.interfaces.web_app import create_app
+
+        web_app = create_app()
+        token = str(getattr(web_app.state, "session_token", ""))
+        url_host = "127.0.0.1" if host == "localhost" else host
+        open_url = (
+            f"http://{url_host}:{port}/?token={token}" if token else f"http://{url_host}:{port}"
+        )
+
         if not no_open:
             import threading
             import webbrowser
 
-            url_host = "127.0.0.1" if host == "localhost" else host
-            timer = threading.Timer(1.0, lambda: webbrowser.open(f"http://{url_host}:{port}"))
+            timer = threading.Timer(1.0, lambda: webbrowser.open(open_url))
             timer.daemon = True
             timer.start()
 
         typer.echo(f"I.S.A.A.C. UI: http://{host}:{port}")
         uvicorn.run(
-            "isaac.interfaces.web_app:app",
+            web_app,
             host=host,
             port=port,
             log_level="debug" if verbose else "info",
@@ -2240,15 +2248,17 @@ def main() -> int:
             return build_and_run()
 
 
-def run_command(command: str) -> str:
-    """Run a CLI command and return captured output for the desktop API."""
+def run_command(command: str, *, timeout: float = 60.0) -> str:
+    """Run a CLI command in an isolated subprocess and return its output.
+
+    Avoids ``typer.testing.CliRunner`` which mutates process-global
+    ``sys.stdout``/``sys.stderr`` and is not thread-safe in FastAPI workers.
+    """
     import os
     import shlex
+    import subprocess
+    import sys
 
-    from typer.testing import CliRunner
-
-    if app is None:
-        raise RuntimeError("The CLI requires Typer to execute commands.")
     parts = shlex.split(command, posix=os.name != "nt")
     args = [
         part[1:-1] if len(part) > 1 and part[0] == part[-1] and part[0] in {"'", '"'} else part
@@ -2256,7 +2266,18 @@ def run_command(command: str) -> str:
     ]
     if not args:
         raise ValueError("Empty command.")
-    result = CliRunner().invoke(app, args)
-    if result.exception is not None:
-        raise result.exception
-    return result.output
+    completed = subprocess.run(
+        [sys.executable, "-m", "isaac", *args],
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
+    )
+    if completed.returncode != 0:
+        detail = (
+            completed.stderr.strip()
+            or completed.stdout.strip()
+            or f"Command exited with status {completed.returncode}"
+        )
+        raise RuntimeError(detail)
+    return completed.stdout

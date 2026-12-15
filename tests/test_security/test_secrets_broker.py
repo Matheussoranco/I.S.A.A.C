@@ -99,6 +99,43 @@ def test_mcp_server_credentials_are_secrets(monkeypatch) -> None:
     assert "LANG=C" in out  # non-secret env values are left alone
 
 
+def test_scrub_before_get_settings_does_not_poison_mcp_secret_cache(tmp_path, monkeypatch) -> None:
+    from isaac.config.settings import clear_settings_cache
+
+    monkeypatch.setenv("ISAAC_HOME", str(tmp_path))
+    monkeypatch.delenv("ISAAC_PROFILE", raising=False)
+    clear_settings_cache()
+    broker.refresh_known_secrets()
+
+    try:
+        # First scrub runs BEFORE get_settings() and before mcp.json exists.
+        assert broker.scrub("startup log line") == "startup log line"
+
+        # Now mcp.json is written and get_settings() initializes settings.
+        (tmp_path / "mcp.json").write_text(
+            json.dumps(
+                {
+                    "mcpServers": {
+                        "ext": {
+                            "command": "x",
+                            "env": {"API_TOKEN": "late-mcp-secret-987654"},
+                        }
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        assert get_settings().isaac_home == tmp_path
+
+        # Subsequent scrub MUST discover the mcp.json secret without refresh_known_secrets().
+        scrubbed = broker.scrub("leaked late-mcp-secret-987654 here")
+        assert "late-mcp-secret-987654" not in scrubbed
+        assert "[REDACTED:secret://mcp.ext.env.API_TOKEN]" in scrubbed
+    finally:
+        clear_settings_cache()
+        broker.refresh_known_secrets()
+
+
 def test_scrub_obj_walks_nested_structures(monkeypatch) -> None:
     monkeypatch.setattr(get_settings(), "github_token", "nested-token-value-77")
     broker.refresh_known_secrets()

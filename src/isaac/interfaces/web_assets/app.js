@@ -26,9 +26,26 @@ let currentMode = "agent";
 let activeConversation = null;
 let appStatus = { profiles: [], openai_configured: false, anthropic_configured: false };
 
+function getSessionToken() {
+  return document.querySelector('meta[name="isaac-session-token"]')?.content || "";
+}
+
+function authHeaders(extra = {}) {
+  const token = getSessionToken();
+  return token ? { ...extra, "X-Isaac-Token": token } : { ...extra };
+}
+
+if (location.search.includes("token=")) {
+  try {
+    history.replaceState(null, "", location.pathname + location.hash);
+  } catch (_) { /* ignore history restrictions */ }
+}
+
 function connect() {
   const protocol = location.protocol === "https:" ? "wss" : "ws";
-  socket = new WebSocket(`${protocol}://${location.host}/ws`);
+  const token = getSessionToken();
+  const query = token ? `?token=${encodeURIComponent(token)}` : "";
+  socket = new WebSocket(`${protocol}://${location.host}/ws${query}`);
   socket.addEventListener("open", () => setStatus("Pronto para ajudar", true));
   socket.addEventListener("message", (event) => handleEvent(JSON.parse(event.data)));
   socket.addEventListener("close", () => {
@@ -388,7 +405,7 @@ function setupVoice() {
       const text = last?.querySelector(".assistant-text")?.textContent.slice(0, 2000) || "";
       if (!text) return;
       speak.disabled = true;
-      const response = await fetch("/api/speak", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text})});
+      const response = await fetch("/api/speak", {method: "POST", headers: authHeaders({"Content-Type": "application/json"}), body: JSON.stringify({text})});
       if (!response.ok) throw new Error((await response.json()).detail || "TTS indisponível");
       url = URL.createObjectURL(await response.blob());
       const audio = new Audio(url);

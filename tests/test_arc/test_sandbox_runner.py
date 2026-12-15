@@ -57,3 +57,43 @@ def test_refinement_validation_uses_sandbox_predictions() -> None:
     assert accuracy == 1.0
     assert failures == []
     runner.assert_called_once()
+
+
+def test_no_host_exec_in_arc_object_synthesis_or_solver() -> None:
+    import ast
+    from pathlib import Path
+
+    repo_root = Path(__file__).resolve().parent.parent.parent
+    for rel in ("src/isaac/arc/object_synthesis.py", "src/isaac/arc/solver.py"):
+        tree = ast.parse((repo_root / rel).read_text(encoding="utf-8"))
+        exec_calls = [
+            node.lineno
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "exec"
+        ]
+        assert exec_calls == [], f"{rel} still calls host exec() on lines {exec_calls}"
+
+
+def test_object_synthesis_and_solver_route_through_docker_sandbox() -> None:
+    from isaac.arc.object_synthesis import _validate_rule_code
+    from isaac.arc.solver import CandidateProgram, _make_task_result
+
+    pair = ArcPair(input=np.array([[0]]), output=np.array([[1]]))
+    task = ArcTask(id="obj-safe", train=[pair], test=[pair])
+    host_bomb = "raise AssertionError('must never execute on host')"
+
+    with patch("isaac.arc.sandbox_runner.run_candidate", return_value=[pair.output]) as runner:
+        acc = _validate_rule_code(host_bomb, [(pair.input, pair.output)])
+        assert acc == 1.0
+        runner.assert_called_once()
+
+    candidate = CandidateProgram(
+        ops=[{"op": "_custom_python", "code": host_bomb}],
+        method="object_synthesis",
+    )
+    with patch("isaac.arc.sandbox_runner.run_candidate", return_value=[pair.output]) as runner:
+        res = _make_task_result(task, candidate, 0.0)
+        assert res.correct is True
+        runner.assert_called_once()

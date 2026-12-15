@@ -1,10 +1,8 @@
 name: Nightly Eval
 
-# ROADMAP-1.0 WS1: a nightly eval job — separate from PR CI — that runs a
-# reproducible benchmark and publishes a scoreboard artifact. The ARC-AGI-1
-# symbolic run is LLM-free and deterministic, so it works on a bare runner;
-# suites that need a live model (golden_v1, GAIA) stay local until a runner
-# with a model exists.
+# Nightly keyless regression & evaluation suite for the Personal Agent 2.0
+# security boundaries (approval, egress, secret broker, audit, prompt-injection
+# resistance) and personal-agent benchmark suites.
 
 on:
   schedule:
@@ -15,14 +13,10 @@ permissions:
   contents: read
 
 jobs:
-  arc-agi-1:
-    name: ARC-AGI-1 evaluation (symbolic solver)
+  personal-agent-and-security-eval:
+    name: Personal Agent & Security Nightly Suite
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      # Regression floor: fail the job when the solver scores below the
-      # last published number (see README "Measured results").
-      ARC_MIN_SOLVED: "2"
+    timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
@@ -34,32 +28,21 @@ jobs:
           cache: "pip"
 
       - name: Install
-        run: pip install -e ".[dev]"
+        run: pip install -e ".[dev,reasoning,mcp]"
 
-      - name: Run ARC-AGI-1 public evaluation set
+      - name: Run Personal Agent & Security eval suites
         run: |
           set -o pipefail
-          isaac eval --format arc --download 2>&1 | tee arc-scoreboard.txt || true
+          pytest tests/test_security/ tests/test_eval/ \
+            --junitxml=nightly-eval-junit.xml \
+            --tb=short -v 2>&1 | tee nightly-eval-report.txt
 
-      - name: Enforce regression floor
-        run: |
-          SOLVED=$(grep -oP 'SCORE:\s*\K\d+' arc-scoreboard.txt | head -1)
-          echo "solved=$SOLVED floor=$ARC_MIN_SOLVED"
-          if [ -z "$SOLVED" ]; then
-            echo "No SCORE line found — the eval run itself failed." >&2
-            exit 1
-          fi
-          if [ "$SOLVED" -lt "$ARC_MIN_SOLVED" ]; then
-            echo "Score $SOLVED fell below the published floor $ARC_MIN_SOLVED." >&2
-            exit 1
-          fi
-
-      - name: Upload scoreboard artifact
+      - name: Upload nightly eval artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
-          name: arc-agi-1-scoreboard
+          name: nightly-personal-agent-eval
           path: |
-            arc-scoreboard.txt
-            ~/.isaac/eval.db
+            nightly-eval-report.txt
+            nightly-eval-junit.xml
           retention-days: 90

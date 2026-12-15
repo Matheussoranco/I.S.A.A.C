@@ -237,6 +237,9 @@ class AgentRunResult:
     # Loop-guard counters (Phase 1.3)
     no_progress_streak: int = 0
     tool_call_count: int = 0
+    # Provider-reported token counts (None when the provider did not report usage).
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
 
     @property
     def completed(self) -> bool:
@@ -1081,6 +1084,7 @@ class AgentLoop:
         start_time = time.monotonic()
         total_prompt_tokens = 0
         total_completion_tokens = 0
+        saw_usage = False
 
         llm = self._bind_tools(self._resolve_llm())
         user = task if not context else f"{task}\n\n<context>\n{context}\n</context>"
@@ -1162,6 +1166,7 @@ class AgentLoop:
                 messages.append(ai)
                 usage = getattr(ai, "usage_metadata", None)
                 if isinstance(usage, dict):
+                    saw_usage = True
                     total_prompt_tokens += int(usage.get("input_tokens") or 0)
                     total_completion_tokens += int(usage.get("output_tokens") or 0)
                 tool_calls = list(getattr(ai, "tool_calls", None) or [])
@@ -1402,6 +1407,8 @@ class AgentLoop:
             completed_at=time.time(),
             no_progress_streak=no_progress_streak,
             tool_call_count=tool_call_count,
+            prompt_tokens=total_prompt_tokens if saw_usage else None,
+            completion_tokens=total_completion_tokens if saw_usage else None,
         )
 
         if result.completed and self._task_validator is not None:

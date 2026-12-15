@@ -209,6 +209,26 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
 ]
 
 
+class _InvalidToolArgumentsError(ValueError):
+    """Structured argument validation failure returned as an MCP error envelope."""
+
+    def __init__(self, tool_name: str, field: str, received_keys: list[str]) -> None:
+        super().__init__(
+            f"Invalid arguments for '{tool_name}': "
+            f"missing required non-empty string field '{field}'."
+        )
+        self.tool_name = tool_name
+        self.field = field
+        self.received_keys = received_keys
+
+
+def _require_str_arg(args: dict[str, Any], field: str, *, tool_name: str) -> str:
+    value = args.get(field)
+    if not isinstance(value, str) or not value.strip():
+        raise _InvalidToolArgumentsError(tool_name, field, sorted(str(k) for k in args))
+    return value.strip()
+
+
 def _handle_ask(args: dict[str, Any]) -> dict[str, Any]:
     import uuid
 
@@ -217,7 +237,7 @@ def _handle_ask(args: dict[str, Any]) -> dict[str, Any]:
     from isaac.core.graph import build_graph
     from isaac.core.state import make_initial_state
 
-    task = args["task"]
+    task = _require_str_arg(args, "task", tool_name="isaac_ask")
     context = args.get("context", "")
     mode = args.get("mode", "auto")
 
@@ -268,7 +288,7 @@ def _handle_ask(args: dict[str, Any]) -> dict[str, Any]:
 def _handle_memory_search(args: dict[str, Any]) -> dict[str, Any]:
     from isaac.memory.manager import MemoryManager
 
-    query = args["query"]
+    query = _require_str_arg(args, "query", tool_name="isaac_memory_search")
     top_k = args.get("top_k", 5)
 
     # recall() spells the limit ``k``, and returns a RecallResult dataclass
@@ -282,7 +302,7 @@ def _handle_skill_search(args: dict[str, Any]) -> dict[str, Any]:
     from isaac.config.settings import settings
     from isaac.memory.skill_library import SkillLibrary
 
-    query = args["query"]
+    query = _require_str_arg(args, "query", tool_name="isaac_skill_search")
     top_k = args.get("top_k", 3)
 
     # SkillLibrary calls .mkdir() on this: it must stay a Path, not str().
@@ -297,7 +317,7 @@ def _handle_code_execute(args: dict[str, Any]) -> dict[str, Any]:
     from isaac.sandbox.executor import CodeExecutor
     from isaac.sandbox.security import default_policy
 
-    code = args["code"]
+    code = _require_str_arg(args, "code", tool_name="isaac_code_execute")
     timeout = min(args.get("timeout", 30), 120)
 
     try:
@@ -317,7 +337,7 @@ def _handle_web_search(args: dict[str, Any]) -> dict[str, Any]:
     from isaac.security.capabilities import get_token_store
     from isaac.skills.connectors.registry import run_connector
 
-    query = args["query"]
+    query = _require_str_arg(args, "query", tool_name="isaac_web_search")
     max_results = args.get("max_results", 5)
 
     # MCP is an external entry point, so route through the same capability and
@@ -364,7 +384,7 @@ def _handle_knowledge_query(args: dict[str, Any]) -> dict[str, Any]:
 def _handle_agent(args: dict[str, Any]) -> dict[str, Any]:
     from isaac.agents.agent_loop import build_default_agent
 
-    task = args["task"]
+    task = _require_str_arg(args, "task", tool_name="isaac_agent")
     context = args.get("context", "")
     max_iterations = int(args.get("max_iterations", 12))
     only = args.get("tools") or None
@@ -387,7 +407,7 @@ def _handle_agent(args: dict[str, Any]) -> dict[str, Any]:
 def _handle_spawn_subagent(args: dict[str, Any]) -> dict[str, Any]:
     from isaac.agents.claude_subagent import ClaudeSubAgent
 
-    subtask = args["subtask"]
+    subtask = _require_str_arg(args, "subtask", tool_name="isaac_spawn_subagent")
     context = args.get("context", "")
     role = args.get("role", "coder")
     agentic = bool(args.get("agentic", False))
@@ -424,8 +444,20 @@ def call_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     handler = _HANDLERS.get(name)
     if handler is None:
         raise ValueError(f"Unknown tool: {name!r}")
+    if not isinstance(arguments, dict):
+        return {
+            "error": f"Invalid arguments for '{name}': expected a JSON object.",
+            "code": "invalid_arguments",
+        }
     try:
         return handler(arguments)
+    except _InvalidToolArgumentsError as exc:
+        return {
+            "error": str(exc),
+            "code": "invalid_arguments",
+            "expected_field": exc.field,
+            "received_fields": exc.received_keys,
+        }
     except Exception as exc:
         logger.exception("Tool %r failed: %s", name, exc)
         return {"error": str(exc)}

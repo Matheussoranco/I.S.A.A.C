@@ -10,8 +10,22 @@ from fastapi.testclient import TestClient
 from isaac.interfaces.desktop_api import router
 
 app = FastAPI()
+app.state.session_token = "dashboard-test-token"
 app.include_router(router)
-client = TestClient(app)
+client = TestClient(app, headers={"X-Isaac-Token": "dashboard-test-token"})
+
+
+def test_dashboard_rejects_unauthenticated_requests():
+    unauth = TestClient(app)
+    assert unauth.get("/api/desktop/dashboard/config").status_code == 401
+    assert unauth.get("/api/desktop/dashboard/keys").status_code == 401
+    assert unauth.get("/api/desktop/dashboard/memory/search?query=test").status_code == 401
+    assert unauth.get("/api/desktop/dashboard/sessions/search?query=test").status_code == 401
+    post_resp = unauth.post(
+        "/api/desktop/dashboard/keys",
+        json={"provider": "openai", "value": "x"},
+    )
+    assert post_resp.status_code == 401
 
 
 def test_config_get_post():

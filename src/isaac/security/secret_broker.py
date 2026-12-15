@@ -43,6 +43,7 @@ _KEYRING_PROVIDERS = ("openai", "anthropic")
 _state = threading.local()
 _cache_lock = threading.Lock()
 _cached_external: dict[str, str] | None = None
+_cached_external_home: Any = None
 
 
 # Resolution (inside tools only)
@@ -129,7 +130,20 @@ def _settings_and_env_values() -> dict[str, str]:
     return found
 
 
-def _external_values() -> dict[str, str]:
+def _resolve_mcp_home() -> tuple[Any, bool]:
+    """Return ``(home_path, settings_loaded)`` without forcing ``get_settings()``."""
+    settings = _loaded_settings()
+    if settings is not None:
+        return settings.isaac_home, True
+    try:
+        from isaac.config.profiles import get_active_profile, profile_dir
+
+        return profile_dir(get_active_profile(), create=False), False
+    except Exception:
+        return None, False
+
+
+def _external_values(home: Any = None) -> dict[str, str]:
     found: dict[str, str] = {}
     for provider in _KEYRING_PROVIDERS:
         try:
@@ -142,9 +156,10 @@ def _external_values() -> dict[str, str]:
             value = ""
         if value:
             found.setdefault(value, f"{provider}_api_key")
-    settings = _loaded_settings()
-    if settings is not None:
-        for value, name in _mcp_config_values(settings.isaac_home / "mcp.json").items():
+    if home is None:
+        home, _ = _resolve_mcp_home()
+    if home is not None:
+        for value, name in _mcp_config_values(home / "mcp.json").items():
             found.setdefault(value, name)
     return found
 
@@ -180,22 +195,29 @@ def _mcp_config_values(path: Any) -> dict[str, str]:
 
 def refresh_known_secrets() -> None:
     """Re-read the cached sources (keyring, ``mcp.json``) on the next scrub."""
-    global _cached_external
+    global _cached_external, _cached_external_home
     with _cache_lock:
         _cached_external = None
+        _cached_external_home = None
 
 
 def known_secret_values() -> list[tuple[str, str]]:
     """``(value, name)`` pairs, longest value first, for every configured secret."""
-    global _cached_external
+    global _cached_external, _cached_external_home
     if getattr(_state, "busy", False):
         return []  # Resolving secrets logged something; avoid recursion.
     _state.busy = True
     try:
-        with _cache_lock:
-            if _cached_external is None:
-                _cached_external = _external_values()
-            external = dict(_cached_external)
+        home, settings_loaded = _resolve_mcp_home()
+        if settings_loaded:
+            with _cache_lock:
+                if _cached_external is None or _cached_external_home != home:
+                    _cached_external = _external_values(home)
+                    _cached_external_home = home
+                external = dict(_cached_external)
+        else:
+            # Never pin an empty/pre-settings cache before get_settings() has run.
+            external = _external_values(home)
         merged = {**external, **_settings_and_env_values()}
     except Exception:
         merged = {}

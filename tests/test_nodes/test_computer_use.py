@@ -23,7 +23,6 @@ from isaac.nodes.computer_use import (
 from isaac.sandbox.manager import _build_xdotool_command
 from tests.conftest import MockLLM
 
-
 _DUMMY_B64 = "aGVsbG8="  # "hello" base64 — non-empty placeholder
 
 

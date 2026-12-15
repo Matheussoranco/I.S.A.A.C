@@ -27,6 +27,36 @@ def test_interactive_turn_retains_prior_exchange() -> None:
     ]
 
 
+def test_build_and_run_fails_closed_when_sanitizer_raises(monkeypatch, caplog, capsys) -> None:
+    from unittest.mock import MagicMock
+
+    from isaac.core import graph as graph_module
+
+    inputs = iter(["malicious payload", "quit"])
+    monkeypatch.setattr("builtins.input", lambda _prompt="": next(inputs))
+
+    fake_compiled = MagicMock()
+    monkeypatch.setattr(graph_module, "build_graph", lambda: fake_compiled)
+    monkeypatch.setattr(graph_module, "shutdown_ui_executor", lambda: None)
+    monkeypatch.setattr("isaac.tools.register_all_tools", lambda: None)
+    monkeypatch.setattr("isaac.scheduler.heartbeat.start_scheduler", lambda: None)
+    monkeypatch.setattr("isaac.scheduler.heartbeat.stop_scheduler", lambda: None)
+    monkeypatch.setattr("isaac.security.audit.audit", lambda *a, **k: None)
+
+    def boom(_text: str) -> str:
+        raise RuntimeError("sanitizer broken")
+
+    monkeypatch.setattr(graph_module, "_sanitize_user_input", boom)
+
+    with caplog.at_level("ERROR"):
+        rc = graph_module.build_and_run()
+
+    assert rc == 0
+    fake_compiled.stream.assert_not_called()
+    assert "fail-closed" in caplog.text
+    assert "blocked" in capsys.readouterr().out.lower()
+
+
 class TestAfterGuard:
     def test_clean_input_routes_to_perception(self) -> None:
         state = make_initial_state()

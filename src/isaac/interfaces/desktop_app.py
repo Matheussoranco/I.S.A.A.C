@@ -29,10 +29,17 @@ class NativeAppServer:
         self.port = self.port or _free_loopback_port(self.host)
         self._thread: threading.Thread | None = None
         self._server: Any | None = None
+        self._session_token: str = ""
 
     @property
     def url(self) -> str:
         return f"http://{self.host}:{self.port}"
+
+    @property
+    def authenticated_url(self) -> str:
+        if not self._session_token:
+            return self.url
+        return f"{self.url}/?token={self._session_token}"
 
     def start(self, timeout: float = 10.0) -> None:
         import uvicorn
@@ -42,8 +49,11 @@ class NativeAppServer:
 
         activate_runtime_egress_guard()
 
+        app = create_app()
+        self._session_token = str(getattr(app.state, "session_token", ""))
+
         config = uvicorn.Config(
-            create_app(),
+            app,
             host=self.host,
             port=self.port,
             log_level="debug" if self.verbose else "warning",
@@ -93,7 +103,7 @@ def run_desktop_app(*, verbose: bool = False) -> int:
     try:
         window = webview.create_window(
             "I.S.A.A.C.",
-            server.url,
+            server.authenticated_url,
             width=1500,
             height=930,
             min_size=(1080, 680),

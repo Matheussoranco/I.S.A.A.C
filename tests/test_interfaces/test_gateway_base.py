@@ -133,17 +133,24 @@ def test_discord_lazy_import_error_message(monkeypatch: pytest.MonkeyPatch) -> N
 
 def test_discord_should_respond(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DISCORD_BOT_TOKEN", "fake-token")
+    monkeypatch.delenv("DISCORD_ALLOWED_USERS", raising=False)
+    monkeypatch.delenv("ISAAC_DISCORD_ALLOWED_USERS", raising=False)
     from isaac.interfaces.discord_gateway import DiscordGateway
 
-    gw = DiscordGateway(channel_ids={"42"})
+    gw = DiscordGateway(channel_ids={"42"}, allowed_users={"7"})
 
     bot_user = types.SimpleNamespace(id=999)
 
-    def make_msg(*, author_bot: bool, dm: bool, mentioned: bool, channel_id: int) -> Any:
-        author = types.SimpleNamespace(bot=author_bot, id=7)
+    def make_msg(
+        *,
+        author_bot: bool,
+        dm: bool,
+        mentioned: bool,
+        channel_id: int,
+        author_id: int = 7,
+    ) -> Any:
+        author = types.SimpleNamespace(bot=author_bot, id=author_id)
         guild = None if dm else object()
-        client_user_ref: list[Any] = [999]
-        _ = client_user_ref
         return types.SimpleNamespace(
             author=author,
             guild=guild,
@@ -154,18 +161,86 @@ def test_discord_should_respond(monkeypatch: pytest.MonkeyPatch) -> None:
     gw._client = types.SimpleNamespace(user=bot_user)
 
     def check(
-        *, author_bot: bool = False, dm: bool = False, mentioned: bool = False, channel_id: int = 1
+        *,
+        author_bot: bool = False,
+        dm: bool = False,
+        mentioned: bool = False,
+        channel_id: int = 1,
+        author_id: int = 7,
     ) -> bool:
         return gw._should_respond(
-            make_msg(author_bot=author_bot, dm=dm, mentioned=mentioned, channel_id=channel_id)
+            make_msg(
+                author_bot=author_bot,
+                dm=dm,
+                mentioned=mentioned,
+                channel_id=channel_id,
+                author_id=author_id,
+            )
         )
 
-    # Ignore bots
-    assert check(author_bot=True, dm=True) is False
-    assert check(dm=True) is True
-    assert check(mentioned=True) is True
-    assert check(channel_id=42) is True
-    assert check(channel_id=5) is False
+    # Ignore bots even when allowlisted
+    assert check(author_bot=True, dm=True, author_id=7) is False
+    # Authorised user in DM, mention, and allowlisted channel
+    assert check(dm=True, author_id=7) is True
+    assert check(mentioned=True, author_id=7) is True
+    assert check(channel_id=42, author_id=7) is True
+    assert check(channel_id=5, author_id=7) is False
+    # Unauthorised user must be rejected everywhere (DM, guild mention, allowlisted channel)
+    assert check(dm=True, author_id=99999) is False
+    assert check(mentioned=True, author_id=99999) is False
+    assert check(channel_id=42, author_id=99999) is False
+
+
+def test_discord_empty_allowlist_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DISCORD_BOT_TOKEN", "fake-token")
+    monkeypatch.delenv("DISCORD_ALLOWED_USERS", raising=False)
+    monkeypatch.delenv("ISAAC_DISCORD_ALLOWED_USERS", raising=False)
+    from isaac.interfaces.discord_gateway import DiscordGateway
+
+    gw = DiscordGateway(channel_ids={"42"})
+    bot_user = types.SimpleNamespace(id=999)
+    gw._client = types.SimpleNamespace(user=bot_user)
+
+    dm_msg = types.SimpleNamespace(
+        author=types.SimpleNamespace(bot=False, id=7),
+        guild=None,
+        mentions=[],
+        channel=types.SimpleNamespace(id=1),
+    )
+    mention_msg = types.SimpleNamespace(
+        author=types.SimpleNamespace(bot=False, id=7),
+        guild=object(),
+        mentions=[bot_user],
+        channel=types.SimpleNamespace(id=42),
+    )
+    assert gw._should_respond(dm_msg) is False
+    assert gw._should_respond(mention_msg) is False
+
+
+def test_discord_reads_allowed_users_from_env_and_activates_egress_guard(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DISCORD_BOT_TOKEN", "fake-token")
+    monkeypatch.setenv("DISCORD_ALLOWED_USERS", "111, 222")
+    monkeypatch.delenv("ISAAC_DISCORD_ALLOWED_USERS", raising=False)
+    monkeypatch.setitem(sys.modules, "discord", None)
+
+    egress_calls: list[bool] = []
+    monkeypatch.setattr(
+        "isaac.security.egress.activate_runtime_egress_guard",
+        lambda: egress_calls.append(True),
+    )
+
+    from isaac.interfaces.discord_gateway import DiscordGateway
+
+    gw = DiscordGateway()
+    assert gw._allowed_users == {"111", "222"}
+
+    import asyncio
+
+    with pytest.raises(RuntimeError, match=r"discord\.py is not installed"):
+        asyncio.run(gw.start())
+    assert egress_calls == [True]
 
 
 def test_dispatcher_load_enabled_gateways_default(monkeypatch: pytest.MonkeyPatch) -> None:
