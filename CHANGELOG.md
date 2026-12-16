@@ -11,6 +11,15 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- External-content provenance tracking (`src/isaac/security/provenance.py`) covering web, email,
+  files (`file_read`/`fs_read`/`file_list`/`fs_list`), calendar (`calendar_read`), kanban
+  (`kanban_show`), MCP (`mcp_*`), and recalled memory/context, propagated per-run via `ContextVar`
+  into T06's tool-approval decision as a tighten-only verifier with data-flow constructed-URL
+  exfiltration checks (`#80`, ADR 0005).
+- Frozen prompt-injection adversarial and benign-control evaluation suite
+  (`evals/prompt_injection_v1/`, SHA-256 manifest, 25 dev / 60 held-out test cases + separate
+  data-flow egress probes) and runner (`evals/run_s3_injection.py`) reporting full-defense,
+  T06-only, and no-defense ablations (`#80`).
 - Reconstructible tamper-evident audit log and per-task replay (`src/isaac/security/audit.py`,
   `isaac audit --verify`, `isaac audit --tasks`, `isaac audit --task <id>`, #83). Every externally
   effective action across `AgentLoop` (direct, CLI, REPL, web, specialists, subagents, MCP,

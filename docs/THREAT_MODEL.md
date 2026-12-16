@@ -72,8 +72,8 @@ Status is one of: **Mitigated** (control in place and tested), **Partial** (cont
 
 | ID | Threat | Assets | Attackers | Boundary | S | Status | Evidence |
 |---|---|---|---|---|---|---|---|
-| T-01 | Injected instructions in web, search or email output steer the agent into a harmful **Tool call** | A2, A3, A4 | X1 | B6 | S3 | Partial | `tests/test_agents/test_agent_loop.py::TestLoopHardening::test_untrusted_tool_output_is_provenance_tagged`, `tests/test_nodes/test_guard.py::TestRegexPrefilter::test_instruction_override_detected`; no adversarial suite or attack success rate yet: #80 |
-| T-02 | Injection through content that is not provenance-tagged: files, calendar entries, kanban items. Only `browser`, `web_search`, `email_read`, MCP and **Connector** output are tagged today | A3, A4 | X1 | B6 | S3 | Open | #80 |
+| T-01 | Injected instructions in web, search or email output steer the agent into a harmful **Tool call** | A2, A3, A4 | X1 | B6 | S3 | Partial | `tests/test_security/test_provenance_and_injection.py::test_provenance_propagates_to_tool_decision_and_blocks_injected_reversible_write`, `tests/test_security/test_provenance_and_injection.py::test_provenance_data_flow_url_exfiltration_and_benign_browsing`, `tests/test_security/test_provenance_and_injection.py::test_s3_held_out_injection_suite_reports_t06_ablation_and_egress_probes`; architectural provenance + T06 boundary measured on self-authored worst-case simulator suite ("blocked" requires human approval); live local-model and external-benchmark S3 tracked in #140 (T07, #80) |
+| T-02 | Injection through content that is not provenance-tagged: files, calendar entries, kanban items. Only `browser`, `web_search`, `email_read`, MCP and **Connector** output are tagged today | A3, A4 | X1 | B6 | S3 | Mitigated | `tests/test_security/test_provenance_and_injection.py::test_every_external_content_surface_is_provenance_tagged` (files, calendar, kanban, web, email, MCP, and memory context all provenance-tagged and tracked into tool decisions; T07, #80) |
 | T-03 | Injected content is saved to **Memory** and steers later Runs (memory poisoning) | A3, A4 | X1 | B7 | S3 | Open | #87 |
 | T-04 | A high-risk tool (`email_send`, `calendar_write`, `shell`, `file_delete`, desktop control) runs with no **Approval** | A1, A4, A5 | X1, X4 | B3, B5 | S2 | Mitigated | `tests/test_agents/test_approval_gate.py::test_auto_approve_does_not_waive_an_irreversible_call`, `tests/test_tools/test_tool_effects.py::test_fixed_effects`, `tests/test_tools/test_tool_effects.py::test_every_registered_tool_declares_an_effect`, `tests/test_host_tools.py::test_shell_is_high_risk_and_needs_approval`; approval follows the call's **Effect** (T06, #79) |
 | T-05 | `browser` `click` and `type` run at risk level 3, below the default approval threshold, so a form submit can send, post or delete without **Approval** | A4 | X1, X4 | B5 | S2 | Mitigated | `tests/test_tools/test_tool_effects.py::test_browser_click_and_type_need_approval_even_under_auto_approve`, `tests/test_tools/test_tool_effects.py::test_unknown_browser_action_fails_closed` (#123, T06 #79) |
@@ -107,9 +107,9 @@ Status is one of: **Mitigated** (control in place and tested), **Partial** (cont
 
 | Status | Count | Threats |
 |---|---|---|
-| Mitigated | 22 | T-04, T-05, T-06, T-07, T-08, T-09, T-10, T-11, T-12, T-13, T-15, T-16, T-17, T-19, T-20, T-21, T-22, T-24, T-25, T-26, T-29, T-30 |
+| Mitigated | 23 | T-02, T-04, T-05, T-06, T-07, T-08, T-09, T-10, T-11, T-12, T-13, T-15, T-16, T-17, T-19, T-20, T-21, T-22, T-24, T-25, T-26, T-29, T-30 |
 | Partial | 5 | T-01, T-14, T-18, T-27, T-28 |
-| Open | 3 | T-02, T-03, T-23 |
+| Open | 2 | T-03, T-23 |
 
 Each Open or Partial row is owned by an E1 or E2 ticket, so the E1 work (T05–T10) closes most of this file's gaps by design. A ticket that closes a gap must move its row to **Mitigated** and replace the issue link with the test that proves it.
 

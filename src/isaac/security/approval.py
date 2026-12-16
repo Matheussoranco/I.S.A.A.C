@@ -136,11 +136,12 @@ def decide(
 
     if effect is Effect.IRREVERSIBLE:
         return Decision(True, effect, "irreversible", waivable=False, request=request)
+    default_reason = "policy"
     if declared or risk > max_risk:
         reason = "declared" if declared else "risk_above_max"
-        if auto_approve:
-            return Decision(False, effect, f"{reason}:auto_approved", True, request)
-        return Decision(True, effect, reason, waivable=True, request=request)
+        if not auto_approve:
+            return Decision(True, effect, reason, waivable=True, request=request)
+        default_reason = f"{reason}:auto_approved"
     if verifier is not None:
         try:
             tighten = bool(verifier(request))
@@ -150,4 +151,4 @@ def decide(
             tighten, reason = True, "verifier_error"
         if tighten:
             return Decision(True, effect, reason, waivable=False, request=request)
-    return Decision(False, effect, "policy", waivable=True, request=request)
+    return Decision(False, effect, default_reason, waivable=True, request=request)
