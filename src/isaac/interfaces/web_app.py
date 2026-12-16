@@ -23,7 +23,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -224,11 +224,24 @@ def _create_app(
         return await call_next(request)
 
     @app.get("/", include_in_schema=False)
-    async def index(request: Request) -> HTMLResponse:
+    async def index(request: Request) -> HTMLResponse | RedirectResponse:
         content = (_ASSETS / "index.html").read_text(encoding="utf-8")
         query_token = request.query_params.get("token", "").strip()
         bootstrap = token_matches(query_token, resolved_token)
         authenticated = bootstrap or has_valid_session_cookie(request)
+
+        # If bootstrap: redirect to / with cookie (302), don't render token in URL/meta
+        if bootstrap:
+            redirect_response = RedirectResponse(url="/", status_code=302)
+            redirect_response.set_cookie(
+                key=SESSION_COOKIE_NAME,
+                value=resolved_token,
+                httponly=True,
+                samesite="strict",
+                path="/",
+            )
+            return redirect_response
+
         if authenticated:
             escaped_token = html.escape(resolved_token, quote=True)
             meta = f'<meta name="isaac-session-token" content="{escaped_token}" />'
@@ -241,14 +254,6 @@ def _create_app(
                 "Content-Security-Policy": "frame-ancestors 'none'",
             },
         )
-        if bootstrap:
-            response.set_cookie(
-                key=SESSION_COOKIE_NAME,
-                value=resolved_token,
-                httponly=True,
-                samesite="strict",
-                path="/",
-            )
         return response
 
     @app.get("/api/status")
