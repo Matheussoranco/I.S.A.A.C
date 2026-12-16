@@ -256,7 +256,7 @@ def _create_app(
         )
         return response
 
-    @app.get("/api/status")
+    @app.get("/api/status", dependencies=[Depends(require_session_token)])
     async def status() -> dict[str, Any]:
         settings = get_settings()
         model = settings.llm.strong_model or settings.llm.model_name

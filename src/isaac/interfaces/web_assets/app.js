@@ -56,7 +56,7 @@ function connect() {
 
 async function loadStatus() {
   try {
-    const status = await fetch("/api/status").then((response) => response.json());
+    const status = await fetch("/api/status", { headers: authHeaders() }).then((response) => response.json());
     appStatus = status;
     ui.name.textContent = status.name;
     ui.provider.textContent = status.provider;
