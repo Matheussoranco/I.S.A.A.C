@@ -62,7 +62,7 @@ def test_index_and_status_do_not_expose_secrets(tmp_path) -> None:
     client = TestClient(_app(tmp_path))
 
     index = client.get("/")
-    status = client.get("/api/status")
+    status = client.get("/api/status", headers=_auth_headers())
 
     assert index.status_code == 200
     assert "Área do agente" in index.text
@@ -99,10 +99,12 @@ def test_app_keeps_startup_profile_after_saved_switch(tmp_path, monkeypatch) -> 
         profiles.switch_profile("coding")
         coding = TestClient(_app(tmp_path))
 
-        assert research.get("/api/status").json()["name"] == "research"
-        assert research.get("/api/status").json()["openai_configured"] is True
-        assert coding.get("/api/status").json()["name"] == "coding"
-        assert coding.get("/api/status").json()["openai_configured"] is False
+        research_status = research.get("/api/status", headers=_auth_headers()).json()
+        coding_status = coding.get("/api/status", headers=_auth_headers()).json()
+        assert research_status["name"] == "research"
+        assert research_status["openai_configured"] is True
+        assert coding_status["name"] == "coding"
+        assert coding_status["openai_configured"] is False
         assert profiles.get_active_profile() == "coding"
     finally:
         clear_settings_cache()
@@ -222,6 +224,21 @@ def test_index_only_emits_token_when_bootstrapped(tmp_path) -> None:
     authed = client.get("/?token=secret-ui-tok")
     assert authed.status_code == 200
     assert 'name="isaac-session-token" content="secret-ui-tok"' in authed.text
+
+
+def test_bootstrap_redirect_sets_httponly_strict_cookie(tmp_path) -> None:
+    client = TestClient(_app(tmp_path, session_token="secret-ui-tok"))
+
+    # Bootstrap via query token should return 302 redirect to / with Set-Cookie
+    response = client.get("/?token=secret-ui-tok", follow_redirects=False)
+    assert response.status_code == 302
+    assert response.headers["location"] == "/"
+
+    cookie = response.headers.get("set-cookie", "")
+    assert "isaac_session=secret-ui-tok" in cookie
+    assert "HttpOnly" in cookie
+    assert "samesite=strict" in cookie.lower()
+    assert "Path=/" in cookie
 
 
 def test_importing_web_app_has_no_module_level_app_side_effect() -> None:

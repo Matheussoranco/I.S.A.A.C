@@ -12,7 +12,8 @@ def test_native_server_uses_loopback_and_stops_cleanly() -> None:
     server = NativeAppServer()
     server.start()
     try:
-        response = httpx.get(f"{server.url}/api/status", timeout=3.0)
+        headers = {"X-Isaac-Token": server._session_token} if server._session_token else {}
+        response = httpx.get(f"{server.url}/api/status", headers=headers, timeout=3.0)
         assert response.status_code == 200
         assert response.json()["name"]
         assert server.url.startswith("http://127.0.0.1:")
