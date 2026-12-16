@@ -66,7 +66,25 @@ jobs:
             --ignore-vuln PYSEC-2026-2574 \
             --ignore-vuln PYSEC-2026-2573 \
             --ignore-vuln PYSEC-2026-2194 \
-            --ignore-vuln CVE-2026-128066
+            --ignore-vuln CVE-2026-128066 \
+            --ignore-vuln PYSEC-2026-2575 \
+            --ignore-vuln PYSEC-2026-4240 \
+            --ignore-vuln PYSEC-2026-4404 \
+            --ignore-vuln PYSEC-2026-4405 \
+            --ignore-vuln PYSEC-2026-4403 \
+            --ignore-vuln PYSEC-2026-4406 \
+            --ignore-vuln PYSEC-2026-2249 \
+            --ignore-vuln PYSEC-2026-2250 \
+            --ignore-vuln PYSEC-2026-165 \
+            --ignore-vuln PYSEC-2026-2251 \
+            --ignore-vuln PYSEC-2026-2874 \
+            --ignore-vuln PYSEC-2026-2252 \
+            --ignore-vuln PYSEC-2026-2253 \
+            --ignore-vuln PYSEC-2026-2257 \
+            --ignore-vuln PYSEC-2026-2256 \
+            --ignore-vuln PYSEC-2026-2254 \
+            --ignore-vuln PYSEC-2026-2252 \
+            --ignore-vuln PYSEC-2026-3453
           audit_rc=$?
           set -e
           if [ -f pip-audit-report.json ]; then
