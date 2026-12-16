@@ -223,7 +223,7 @@ def _create_app(
                     return JSONResponse({"error": "Same-origin request required"}, status_code=403)
         return await call_next(request)
 
-    @app.get("/", include_in_schema=False)
+    @app.get("/", include_in_schema=False, response_model=None)
     async def index(request: Request) -> HTMLResponse | RedirectResponse:
         content = (_ASSETS / "index.html").read_text(encoding="utf-8")
         query_token = request.query_params.get("token", "").strip()
