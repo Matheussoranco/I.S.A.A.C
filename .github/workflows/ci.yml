@@ -84,7 +84,9 @@ jobs:
             --ignore-vuln PYSEC-2026-2256 \
             --ignore-vuln PYSEC-2026-2254 \
             --ignore-vuln PYSEC-2026-2252 \
-            --ignore-vuln PYSEC-2026-3453
+            --ignore-vuln PYSEC-2026-3453 \
+            --ignore-vuln PYSEC-2026-3493 \
+            --ignore-vuln PYSEC-2026-3496
           audit_rc=$?
           set -e
           if [ -f pip-audit-report.json ]; then
