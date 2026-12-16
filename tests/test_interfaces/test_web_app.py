@@ -99,10 +99,12 @@ def test_app_keeps_startup_profile_after_saved_switch(tmp_path, monkeypatch) -> 
         profiles.switch_profile("coding")
         coding = TestClient(_app(tmp_path))
 
-        assert research.get("/api/status", headers=_auth_headers()).json()["name"] == "research"
-        assert research.get("/api/status", headers=_auth_headers()).json()["openai_configured"] is True
-        assert coding.get("/api/status", headers=_auth_headers()).json()["name"] == "coding"
-        assert coding.get("/api/status", headers=_auth_headers()).json()["openai_configured"] is False
+        research_status = research.get("/api/status", headers=_auth_headers()).json()
+        coding_status = coding.get("/api/status", headers=_auth_headers()).json()
+        assert research_status["name"] == "research"
+        assert research_status["openai_configured"] is True
+        assert coding_status["name"] == "coding"
+        assert coding_status["openai_configured"] is False
         assert profiles.get_active_profile() == "coding"
     finally:
         clear_settings_cache()
@@ -235,7 +237,7 @@ def test_bootstrap_redirect_sets_httponly_strict_cookie(tmp_path) -> None:
     cookie = response.headers.get("set-cookie", "")
     assert "isaac_session=secret-ui-tok" in cookie
     assert "HttpOnly" in cookie
-    assert "SameSite=Strict" in cookie
+    assert "samesite=strict" in cookie.lower()
     assert "Path=/" in cookie
 
 
