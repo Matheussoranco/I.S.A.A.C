@@ -67,3 +67,8 @@ work/
 # Local scratch: security scan dumps and draft patches
 bandit*.json
 patches/
+
+# The ARC symbolic solver (src/isaac/arc/) was removed in b00422a and is
+# archived at git tag 'archive/pre-p2-arc'. It must not reappear in the tree;
+# stale bytecode leftovers were purged 2026-12-17 (audit follow-up).
+src/isaac/arc/
