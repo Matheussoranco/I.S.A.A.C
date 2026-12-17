@@ -43,58 +43,71 @@ jobs:
         run: python scripts/forbidden_terms.py
 
       - name: Security audit (pip-audit)
+        # Policy: no silent suppression. Every ID in ALLOWED below MUST have an
+        # entry in docs/security/pip-audit-allowlist.md (advisory, why it is not
+        # fixed by an upgrade, real exposure, remediation path). Entries are
+        # removed as soon as a dependency bump fixes them. The full report is
+        # generated WITHOUT ignores and every detected advisory is checked
+        # against ALLOWED: anything unsuppressed fails the build. The exit code
+        # is captured, never swallowed (see
+        # tests/test_security/test_infra_hardening.py::test_ci_pip_audit_does_not_swallow_failures).
         run: |
           pip install pip-audit
-          pip-audit --desc --format=json --output=pip-audit-report.json \
-            --ignore-vuln PYSEC-2026-311 \
-            --ignore-vuln PYSEC-2026-3814 \
-            --ignore-vuln PYSEC-2026-3815 \
-            --ignore-vuln PYSEC-2026-3813 \
-            --ignore-vuln PYSEC-2026-2556 \
-            --ignore-vuln PYSEC-2026-2193 \
-            --ignore-vuln PYSEC-2026-2562 \
-            --ignore-vuln PYSEC-2026-76 \
-            --ignore-vuln PYSEC-2026-83 \
-            --ignore-vuln PYSEC-2026-128066 \
-            --ignore-vuln PYSEC-2026-2255 \
-            --ignore-vuln PYSEC-2026-3454 \
-            --ignore-vuln PYSEC-2026-3451 \
-            --ignore-vuln PYSEC-2026-3494 \
-            --ignore-vuln PYSEC-2026-3495 \
-            --ignore-vuln PYSEC-2026-1845 \
-            --ignore-vuln PYSEC-2026-2574 \
-            --ignore-vuln PYSEC-2026-2573 \
-            --ignore-vuln PYSEC-2026-2194 \
-            --ignore-vuln CVE-2026-128066 \
-            --ignore-vuln PYSEC-2026-2575 \
-            --ignore-vuln PYSEC-2026-4240 \
-            --ignore-vuln PYSEC-2026-4404 \
-            --ignore-vuln PYSEC-2026-4405 \
-            --ignore-vuln PYSEC-2026-4403 \
-            --ignore-vuln PYSEC-2026-4406 \
-            --ignore-vuln PYSEC-2026-2249 \
-            --ignore-vuln PYSEC-2026-2250 \
-            --ignore-vuln PYSEC-2026-165 \
-            --ignore-vuln PYSEC-2026-2251 \
-            --ignore-vuln PYSEC-2026-2874 \
-            --ignore-vuln PYSEC-2026-2252 \
-            --ignore-vuln PYSEC-2026-2253 \
-            --ignore-vuln PYSEC-2026-2257 \
-            --ignore-vuln PYSEC-2026-2256 \
-            --ignore-vuln PYSEC-2026-2254 \
-            --ignore-vuln PYSEC-2026-2252 \
-            --ignore-vuln PYSEC-2026-3453 \
-            --ignore-vuln PYSEC-2026-3493 \
-            --ignore-vuln PYSEC-2026-3496 \
-            --ignore-vuln PYSEC-2026-4327 \
-            --ignore-vuln PYSEC-2026-4328 \
-            --ignore-vuln PYSEC-2026-4326 \
-            --ignore-vuln PYSEC-2026-4339 \
-            --ignore-vuln PYSEC-2026-4340 \
-            --ignore-vuln CVE-2026-112393 || true
-          if [ -f pip-audit-report.json ]; then
-            jq -r '.dependencies[] | select((.vulns | length) > 0) | .name as $pkg | .version as $ver | .vulns[] | "\($pkg) \($ver) \(.id) \(.description)"' pip-audit-report.json || true
+          ALLOWED=(
+            # chromadb 1.5.9 — no fixed release; embedded-only use, vulnerable
+            # paths unreachable (allowlist §2)
+            PYSEC-2026-311
+            PYSEC-2026-3813
+            PYSEC-2026-3814
+            PYSEC-2026-3815
+            # orjson 3.12.0 — no fixed release; never imported directly (allowlist §2)
+            PYSEC-2026-4403
+            PYSEC-2026-4404
+            PYSEC-2026-4405
+            PYSEC-2026-4406
+            # langchain/langgraph 0.x — fixes only in 1.x majors (tracked
+            # migration); vulnerable paths unreachable in default config (allowlist §2)
+            PYSEC-2026-2556   # langchain-anthropic: file-search path traversal (LLM-client-only usage)
+            PYSEC-2026-2193   # langchain-core: prompts.loading path traversal (own skills dir only)
+            PYSEC-2026-2562   # langchain-core: SSRF in get_num_tokens_from_messages (never called)
+            PYSEC-2026-76     # langchain-openai: same SSRF path (never called)
+            PYSEC-2026-83     # langgraph: checkpoint deserialization RCE (checkpointer=None)
+            PYSEC-2026-2573   # langgraph-checkpoint: JsonPlusSerializer RCE (no persistent checkpoints)
+            PYSEC-2026-2574   # langgraph-checkpoint: BaseCache RCE (no cache backends enabled)
+            PYSEC-2026-2194   # langgraph-sdk: URL template injection (no LangGraph Platform)
+            PYSEC-2026-2575   # langgraph-sdk: URL template injection (no LangGraph Platform)
+            PYSEC-2026-4240   # langgraph-sdk: auth decorators (Platform-only, unused)
+          )
+          # Full report, no ignores. pip-audit exits 1 when vulnerabilities are
+          # found; the code is captured (not swallowed) and the gate below is
+          # the real check. A missing/empty report is also a failure.
+          set +e
+          pip-audit --desc --format=json --output=pip-audit-report.json
+          rc=$?
+          set -e
+          if [ ! -s pip-audit-report.json ]; then
+            echo "::error::pip-audit produced no report (exit $rc)"
+            exit 1
           fi
+          if ! found=$(jq -r '.dependencies[].vulns[].id' pip-audit-report.json 2>/dev/null | sort -u); then
+            echo "::error::could not parse pip-audit report"
+            exit 1
+          fi
+          if [ -n "$found" ]; then
+            FAIL=0
+            IFS=$'\n'
+            for id in $found; do
+              if printf ' %s\n' "${ALLOWED[@]}" | grep -qxF " $id"; then
+                echo "suppressed (justified in docs/security/pip-audit-allowlist.md): $id"
+              else
+                echo "::error::pip-audit: unsuppressed vulnerability $id — fix it or justify it in docs/security/pip-audit-allowlist.md"
+                FAIL=1
+              fi
+            done
+            unset IFS
+            exit $FAIL
+          fi
+          echo "pip-audit: no vulnerabilities detected"
 
   test:
     name: Test Suite (Python ${{ matrix.python-version }})
