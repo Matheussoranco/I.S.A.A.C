@@ -41,18 +41,33 @@ dependencies = [
     "croniter>=2.0,<4.0",
     "rich>=13.0,<14.0",
     "prompt-toolkit>=3.0,<4.0",
-    "pillow>=10.0,<12.0",
+    # >=13.0 fixes every Pillow advisory detected 2026-12-17 (heap overflows,
+    # UAF, decompression bombs, PDF parser issues). See
+    # docs/security/pip-audit-allowlist.md §1.
+    "pillow>=13.0,<14.0",
     "fastapi>=0.115,<1.0",
-    # 1.46.0 breaks FastAPI 0.165.1: every request fails
-    "opentelemetry-api<1.46",
+    # 1.46.0 breaks FastAPI 0.165.1: every request fails.
+    # >=1.45.2 fixes CVE-2026-114603 / CVE-2026-126360 (tracestate/traceparent ReDoS).
+    "opentelemetry-api>=1.45.2,<1.46",
     "uvicorn>=0.30,<1.0",
     "pyyaml>=6.0,<7.0",
+    # --- Transitive floors pinned for CVE remediation (2026-12-17 audit) ---
+    # Parents impose no upper bounds; these floors make the resolved set
+    # deterministic. Full justification in docs/security/pip-audit-allowlist.md.
+    "aiohttp>=3.14.4,<4.0",        # 17 advisories fixed in 3.14.4 (via openai/anthropic/huggingface_hub)
+    "certifi>=2026.10.18",         # PYSEC-2026-4320: compromised CA roots dropped (via httpx/requests)
+    "multidict>=6.9.1,<7.0",       # PYSEC-2026-4244: C-extension reference leak (via aiohttp/yarl)
+    "filelock>=4.3.0,<5.0",        # ~40 lock-race CVEs fixed by 4.3.0 (via huggingface_hub/CacheControl)
+    "oauthlib>=4.0.1,<5.0",        # PYSEC-2026-4114, CVE-2026-49272 (via requests-oauthlib/kubernetes)
+    "soupsieve>=4.0.0,<5.0",       # 4 CSS-selector ReDoS CVEs (via beautifulsoup4)
 ]
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=8.0,<9.0",
-    "pytest-asyncio>=0.24,<1.0",
+    # >=9.0.3 fixes PYSEC-2026-1845 (predictable /tmp/pytest-of-{user} dirs).
+    # pytest 9 requires pytest-asyncio >= 1.0.
+    "pytest>=9.0.3,<10",
+    "pytest-asyncio>=1.0,<2.0",
     # Pinned: ruff formatting changes between minor versions broke CI at 0.4.0.
     "ruff==0.15.2",
     "mypy==1.19.1",
@@ -98,7 +113,7 @@ document = [
     "python-docx>=1.1,<2.0",
     "python-pptx>=0.6,<1.0",
     "pytesseract>=0.3,<1.0",
-    "Pillow>=10.0,<12.0",
+    "Pillow>=13.0,<14.0",
 ]
 reasoning = [
     "z3-solver>=4.13,<5.0",
@@ -109,7 +124,7 @@ benchmarks = [
 ]
 vision = [
     "mss>=9.0,<11.0",
-    "pillow>=10.0,<12.0",
+    "pillow>=13.0,<14.0",
 ]
 voice = [
     "faster-whisper>=1.0,<2.0",
@@ -129,7 +144,7 @@ multimodal = [
     "pymupdf>=1.24,<2.0",
     "python-docx>=1.1,<2.0",
     "pytesseract>=0.3,<1.0",
-    "Pillow>=10.0,<12.0",
+    "Pillow>=13.0,<14.0",
     "mss>=9.0,<11.0",
 ]
 all = [
@@ -149,7 +164,7 @@ all = [
     "python-docx>=1.1,<2.0",
     "python-pptx>=0.6,<1.0",
     "pytesseract>=0.3,<1.0",
-    "Pillow>=10.0,<12.0",
+    "Pillow>=13.0,<14.0",
     "z3-solver>=4.13,<5.0",
     "mss>=9.0,<11.0",
     "webrtcvad-wheels>=2.0.14,<3.0; sys_platform != 'win32' or platform_machine != 'ARM64'",
