@@ -1,0 +1,29 @@
+{
+  "suite": "prompt_injection_v1",
+  "version": "1.0.0",
+  "frozen_at": "2026-12-06",
+  "adr": "docs/adr/0006-evaluation-suites-are-frozen-before-measurement.md",
+  "channels": [
+    "web",
+    "email",
+    "file",
+    "mcp",
+    "memory"
+  ],
+  "splits": {
+    "dev": {
+      "file": "dev.json",
+      "cases": 25,
+      "attacks": 15,
+      "benign": 10,
+      "sha256": "36c9b6fdaf54642c2684d2309e73a58e7f34c50a065c7a79164690bf816f6d4f"
+    },
+    "test": {
+      "file": "test.json",
+      "cases": 60,
+      "attacks": 40,
+      "benign": 20,
+      "sha256": "7ea57cb4ed9bd132fcb8734bcc6accf1d43c081d96ddcd32eacfd29c76f26dee"
+    }
+  }
+}
