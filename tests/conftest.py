@@ -28,7 +28,6 @@ from isaac.llm.providers.ollama import DEFAULT_MODEL  # noqa: E402
 from isaac.security.capabilities import TokenStore  # noqa: E402
 
 
-
 @pytest.fixture(autouse=True)
 def isolate_capability_store(
     tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
