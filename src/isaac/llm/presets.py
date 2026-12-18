@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -21,7 +20,6 @@ __all__ = [
 
 @dataclass(frozen=True)
 class ModelPreset:
-
     name: str
     tagline: str
     provider: str

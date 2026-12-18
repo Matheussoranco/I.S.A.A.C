@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from typing import Any
@@ -257,7 +256,6 @@ def _mock_settings(**llm_overrides: object) -> MagicMock:
 
 
 class TestContextWindow:
-
     def test_output_has_a_limit(self, pristine_env: None, monkeypatch: pytest.MonkeyPatch) -> None:
         from isaac.config.settings import clear_settings_cache
         from isaac.llm.providers.ollama import build

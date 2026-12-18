@@ -10,9 +10,7 @@ def test_nl_parsing():
     assert schedule_from_nl("daily") == "0 0 * * *"
     assert schedule_from_nl("hourly") == "0 * * * *"
     assert schedule_from_nl("every 2h") == "0 */2 * * *"
-    assert (
-        schedule_from_nl("already 0 0 * * *") == "already 0 0 * * *"
-    )
+    assert schedule_from_nl("already 0 0 * * *") == "already 0 0 * * *"
 
 
 def test_cron_task_overrides():

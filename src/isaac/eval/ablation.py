@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -24,7 +23,6 @@ ARMS = ("on", "off")
 
 @dataclass
 class TrialResult:
-
     arm: str
     trial: int
     passed: dict[str, bool] = field(default_factory=dict)
@@ -59,7 +57,6 @@ class TrialResult:
 
 @dataclass
 class AblationReport:
-
     suite: str
     suite_hash: str
     model: str
@@ -387,7 +384,6 @@ def run_ablation(
 
 @dataclass
 class SimulationResult:
-
     rounds: int
     repeats: int
     on_success_rate: float

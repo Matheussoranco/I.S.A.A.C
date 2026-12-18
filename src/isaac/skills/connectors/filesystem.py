@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -13,7 +12,6 @@ logger = logging.getLogger(__name__)
 
 
 class FileSystemConnector(BaseConnector):
-
     name = "filesystem"
     description = (
         "Read, write, list, and search files on the local filesystem. "

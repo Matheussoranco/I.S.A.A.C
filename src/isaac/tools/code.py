@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import asyncio
@@ -13,7 +12,6 @@ logger = logging.getLogger(__name__)
 
 
 class CodeTool(IsaacTool):
-
     name = "code"
     effect = Effect.READ
     description = (

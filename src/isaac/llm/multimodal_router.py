@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -38,7 +37,6 @@ class RouteError(RuntimeError):
 
 @dataclass(frozen=True)
 class Route:
-
     provider: str
     model: str
     base_url: str = ""
@@ -66,7 +64,6 @@ RouteSpec = Route | list[Route]
 
 
 class MultimodalRouter:
-
     _HEALTH_TTL_SECONDS = 60.0
 
     def __init__(

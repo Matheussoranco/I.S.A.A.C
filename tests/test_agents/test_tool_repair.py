@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import pytest
@@ -199,7 +198,6 @@ class TestReflexionPrompt:
 
 
 class TestProseAroundTheCall:
-
     CALL = '{"name": "web_search", "arguments": {"query": "cats"}}'
 
     @pytest.mark.parametrize(
@@ -228,7 +226,6 @@ class TestProseAroundTheCall:
 
 
 class TestZeroArgumentCalls:
-
     ZERO_ARG = {"system_info", "file_list", "web_search"}
 
     @pytest.mark.parametrize(

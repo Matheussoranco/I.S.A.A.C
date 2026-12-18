@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -43,7 +42,6 @@ _MAX_STORED_ANSWER = 4_000
 
 @dataclass
 class RunRecord:
-
     run_id: str
     suite: str
     suite_hash: str
@@ -60,7 +58,6 @@ class RunRecord:
 
 
 class EvalStore:
-
     def __init__(self, db_path: str | Path) -> None:
         self._path = Path(db_path)
         self._path.parent.mkdir(parents=True, exist_ok=True)

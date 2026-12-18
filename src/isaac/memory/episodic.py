@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -16,7 +15,6 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class Episode:
-
     task: str
     hypothesis: str
     code: str
@@ -30,7 +28,6 @@ class Episode:
 
 
 class EpisodicMemory:
-
     def __init__(
         self,
         max_episodes: int = 200,

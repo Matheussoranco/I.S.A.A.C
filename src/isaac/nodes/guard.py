@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -82,7 +81,6 @@ _INJECTION_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 
 @dataclass
 class GuardResult:
-
     suspicion_score: float = 0.0
     flagged_patterns: list[str] = field(default_factory=list)
     explanation: str = ""
@@ -91,7 +89,6 @@ class GuardResult:
 
 
 class PromptInjectionGuard:
-
     def __init__(
         self,
         threshold: float = 0.7,

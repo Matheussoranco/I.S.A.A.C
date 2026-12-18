@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -13,7 +12,6 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class RoutingFeatures:
-
     raw_confidence: float = 0.0
     meta_winrate: float = 0.0
     cost: float = 1.0
@@ -32,7 +30,6 @@ class RoutingResult:
 
 
 class HybridRouter:
-
     def __init__(
         self,
         registry: ExpertRegistry | None = None,

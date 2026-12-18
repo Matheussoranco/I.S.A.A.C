@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import importlib.util
@@ -18,7 +17,6 @@ _OPTIONAL_DEPS = {
 
 @dataclass
 class CheckResult:
-
     name: str
     status: str
     detail: str

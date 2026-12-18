@@ -211,7 +211,6 @@ print("{marker}" + json.dumps(_RESULT))
 
 @dataclass
 class Check:
-
     name: str
     status: str
     detail: str = ""
@@ -226,7 +225,6 @@ class Check:
 
 @dataclass
 class VerificationOutcome:
-
     skill_name: str
     verified: bool
     reason: str = ""
@@ -248,7 +246,6 @@ class VerificationOutcome:
 
 
 class SkillVerifier:
-
     INDEPENDENT = ("behavior_test",)
     SELF_REPORTED = ("doctest", "selftest", "example")
     BEHAVIOURAL = SELF_REPORTED + INDEPENDENT

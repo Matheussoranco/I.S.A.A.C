@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import asyncio
@@ -112,7 +111,6 @@ def _send_smtp(cfg: dict[str, Any], to_addr: str, subject: str, body: str) -> No
 
 
 class EmailReadTool(IsaacTool):
-
     name = "email_read"
     effect = Effect.READ
     description = "Read recent emails from an IMAP mailbox."
@@ -154,7 +152,6 @@ class EmailReadTool(IsaacTool):
 
 
 class EmailSendTool(IsaacTool):
-
     name = "email_send"
     effect = Effect.IRREVERSIBLE
     description = "Send an email via SMTP. High risk — requires human approval."

@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import contextlib
@@ -72,7 +71,6 @@ class SkillStats:
 
 
 class PerformanceTracker:
-
     def __init__(self, db_path: Path | str | None = None) -> None:
         if db_path is None:
             from isaac.config.settings import get_settings

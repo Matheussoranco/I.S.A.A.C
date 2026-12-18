@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -70,7 +69,6 @@ def _atomic_write(path: Path, text: str) -> None:
 
 @dataclass
 class PromotionOutcome:
-
     skill_name: str
     promoted: bool
     reason: str = ""
@@ -98,7 +96,6 @@ def _get_chroma_client() -> Any | None:
 
 
 class SkillLibrary:
-
     def __init__(self, skills_dir: Path) -> None:
         self._dir = skills_dir
         self._dir.mkdir(parents=True, exist_ok=True)

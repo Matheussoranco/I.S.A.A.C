@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -209,7 +208,6 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
 
 
 class _InvalidToolArgumentsError(ValueError):
-
     def __init__(self, tool_name: str, field: str, received_keys: list[str]) -> None:
         super().__init__(
             f"Invalid arguments for '{tool_name}': "

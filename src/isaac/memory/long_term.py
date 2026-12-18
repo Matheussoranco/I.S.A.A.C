@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -13,7 +12,6 @@ logger = logging.getLogger(__name__)
 
 
 class LongTermMemory:
-
     def __init__(self, db_path: str | Path | None = None, *, timeout: float = 5.0) -> None:
         if db_path is None or not str(db_path).strip():
             from isaac.config.settings import get_settings

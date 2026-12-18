@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import os
@@ -11,7 +10,6 @@ from isaac.tools.base import IsaacTool, ToolResult
 
 
 class SystemInfoTool(IsaacTool):
-
     name = "system_info"
     effect = Effect.READ
     description = (

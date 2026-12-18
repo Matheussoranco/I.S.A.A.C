@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -72,7 +71,6 @@ def _safe_link_path(relative: str) -> Path | None:
 
 
 class FileReadTool(IsaacTool):
-
     name = "file_read"
     effect = Effect.READ
     description = "Read the contents of a file within the Isaac workspace."
@@ -122,7 +120,6 @@ class FileReadTool(IsaacTool):
 
 
 class FileWriteTool(IsaacTool):
-
     name = "file_write"
     effect = Effect.REVERSIBLE
     description = "Write content to a file within the Isaac workspace (creates parent dirs)."
@@ -179,7 +176,6 @@ class FileWriteTool(IsaacTool):
 
 
 class FileListTool(IsaacTool):
-
     name = "file_list"
     effect = Effect.READ
     description = "List contents of a directory within the Isaac workspace."
@@ -224,7 +220,6 @@ class FileListTool(IsaacTool):
 
 
 class FileDeleteTool(IsaacTool):
-
     name = "file_delete"
     effect = Effect.IRREVERSIBLE
     description = "Delete a file within the Isaac workspace. High risk — requires human approval."

@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -14,7 +13,6 @@ logger = logging.getLogger(__name__)
 
 
 class CalendarConnector(BaseConnector):
-
     name = "calendar"
     description = "Read or add events to a local .ics calendar file. Uses the icalendar package."
     requires_env: ClassVar[list[str]] = []

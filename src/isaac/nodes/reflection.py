@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -51,8 +50,6 @@ def _parse_reflection_json(content: str, fallback_hypothesis: str) -> dict[str, 
             "diagnosis": f"Unparseable reflection output: {content[:300]}",
             "revised_hypothesis": fallback_hypothesis,
         }
-
-
 
 
 def _reflect_ui(

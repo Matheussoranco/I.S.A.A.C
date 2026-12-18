@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -10,7 +9,6 @@ from langgraph.graph.message import add_messages
 
 @dataclass
 class ScreenElement:
-
     label: str
     role: str
     """Semantic role: 'button', 'input', 'link', 'text', 'image', 'checkbox'."""
@@ -23,7 +21,6 @@ class ScreenElement:
 
 @dataclass
 class GUIState:
-
     screenshot_b64: str = ""
     """Current screen as PNG encoded to base64."""
     active_window_title: str = ""
@@ -43,7 +40,6 @@ class GUIState:
 
 @dataclass
 class UIAction:
-
     type: Literal[
         "screenshot",
         "click",
@@ -70,7 +66,6 @@ class UIAction:
 
 @dataclass
 class UIActionResult:
-
     action: UIAction = field(default_factory=UIAction)
     success: bool = False
     screenshot_before_b64: str = ""
@@ -81,7 +76,6 @@ class UIActionResult:
 
 @dataclass
 class WorldModel:
-
     files: dict[str, str] = field(default_factory=dict)
     """path → content hash or short summary."""
     resources: dict[str, Any] = field(default_factory=dict)
@@ -101,7 +95,6 @@ class WorldModel:
 
 @dataclass
 class PlanStep:
-
     id: str
     description: str
     mode: Literal["code", "ui", "hybrid"] = "code"
@@ -114,7 +107,6 @@ class PlanStep:
 
 @dataclass
 class ExecutionResult:
-
     stdout: str = ""
     stderr: str = ""
     exit_code: int = -1
@@ -123,7 +115,6 @@ class ExecutionResult:
 
 @dataclass
 class SkillCandidate:
-
     name: str = ""
     code: str = ""
     input_schema: dict[str, Any] = field(default_factory=dict)
@@ -146,7 +137,6 @@ class SkillCandidate:
 
 @dataclass
 class ErrorEntry:
-
     node: str
     message: str
     traceback: str | None = None
@@ -166,7 +156,6 @@ TaskMode = Literal["direct", "code", "computer_use", "hybrid"]
 
 
 class IsaacState(TypedDict, total=False):
-
     verified_success: bool | None
     messages: Annotated[list[BaseMessage], add_messages]
     world_model: Annotated[WorldModel, _replace]

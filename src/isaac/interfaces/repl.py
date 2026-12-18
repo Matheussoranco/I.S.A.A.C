@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import contextlib
@@ -22,8 +21,6 @@ _active_ui: TerminalUI | None = None
 
 def get_active_ui() -> TerminalUI | None:
     return _active_ui
-
-
 
 
 def _make_prompt_session() -> Any:

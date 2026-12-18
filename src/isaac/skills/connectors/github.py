@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -12,7 +11,6 @@ _API_BASE = "https://api.github.com"
 
 
 class GitHubConnector(BaseConnector):
-
     name = "github"
     description = (
         "List repos, read files, create/list issues, and search code on GitHub. "

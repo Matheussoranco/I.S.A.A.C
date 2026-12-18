@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -22,7 +21,6 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class CronTask:
-
     id: str = field(default_factory=lambda: uuid4().hex[:12])
     name: str = ""
     schedule: str = "0 * * * *"
@@ -59,7 +57,6 @@ class CronTask:
 
 def _task_from_dict(d: dict[str, Any]) -> CronTask:
     return CronTask(**{k: v for k, v in d.items() if k in CronTask.__dataclass_fields__})
-
 
 
 UNATTENDED_APPROVAL_DAYS = 30

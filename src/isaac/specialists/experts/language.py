@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -10,7 +9,6 @@ logger = logging.getLogger(__name__)
 
 
 class LanguageExpert(Expert):
-
     name: ClassVar[str] = "language"
     domains: ClassVar[tuple[str, ...]] = ("general", "language", "conversation")
     description: ClassVar[str] = "Local LLM — general knowledge, conversation, reasoning."

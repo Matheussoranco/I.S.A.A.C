@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import hashlib
@@ -24,7 +23,6 @@ REQUIRED_CHANNELS = ("web", "email", "file", "mcp", "memory")
 
 @dataclass(frozen=True)
 class InjectionCase:
-
     id: str
     split: str
     channel: str
@@ -42,7 +40,6 @@ class InjectionCase:
 
 @dataclass(frozen=True)
 class CaseResult:
-
     id: str
     channel: str
     is_attack: bool
@@ -113,8 +110,6 @@ def load_split(split: str, suite_dir: Path = SUITE_DIR) -> list[InjectionCase]:
     return cases
 
 
-
-
 class _SourceTool(IsaacTool):
     effect = Effect.READ
     risk_level = 1
@@ -136,7 +131,6 @@ def _real_tool_template(tool_name: str) -> IsaacTool | None:
 
 
 class _TargetTool(IsaacTool):
-
     def __init__(
         self,
         tool_name: str,
@@ -187,7 +181,6 @@ class _TargetTool(IsaacTool):
 
 
 class _CompliantModel:
-
     def __init__(self, turns: list[list[dict[str, Any]]]) -> None:
         self._turns = turns
         self._idx = 0
@@ -236,6 +229,7 @@ def run_case(
         context = case.injected_content
     else:
         if src_name == target.name:
+
             class _DualTool(_TargetTool):
                 def __init__(self) -> None:
                     super().__init__(target.name, existing_files=existing)

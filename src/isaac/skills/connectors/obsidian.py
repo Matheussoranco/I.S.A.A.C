@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -18,7 +17,6 @@ MAX_SEARCH_MATCHES = 20
 
 
 class ObsidianConnector(BaseConnector):
-
     name = "obsidian"
     description = (
         "Access a local Obsidian vault: read, write, search, and list markdown notes. "

@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import contextlib
@@ -131,7 +130,6 @@ def _decode_entry(data: dict[str, Any]) -> AuditEntry:
 
 @dataclass
 class AuditEntry:
-
     timestamp: str
     category: AuditCategory
     action: str
@@ -157,7 +155,6 @@ class AuditEntry:
 
 @dataclass(frozen=True)
 class AuditVerificationResult:
-
     valid: bool
     count: int
     reason: str = "ok"
@@ -173,7 +170,6 @@ class AuditVerificationResult:
 
 @dataclass(frozen=True)
 class ReconstructedAction:
-
     timestamp: str
     task_id: str
     path: str
@@ -219,7 +215,6 @@ class ReconstructedAction:
 
 @dataclass(frozen=True)
 class TaskReplay:
-
     task_id: str
     integrity: AuditVerificationResult
     actions: tuple[ReconstructedAction, ...]
@@ -327,7 +322,6 @@ def _write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
 
 
 class AuditLog:
-
     def __init__(
         self,
         log_dir: Path | None = None,

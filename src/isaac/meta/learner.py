@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -44,7 +43,6 @@ CREATE TABLE IF NOT EXISTS strategy_scores (
 
 
 class MetaLearner:
-
     def __init__(self, db_path: str | Path | None = None) -> None:
         self._lock = threading.RLock()
         if db_path is None:

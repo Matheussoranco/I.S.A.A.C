@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -11,7 +10,6 @@ logger = logging.getLogger(__name__)
 
 
 class ExpertRegistry:
-
     def __init__(self) -> None:
         self._experts: dict[str, Expert] = {}
         self._lock = threading.RLock()

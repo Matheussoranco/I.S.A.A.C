@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import concurrent.futures as _cf
@@ -18,7 +17,6 @@ Mode = Literal["single", "top_k", "cascade"]
 
 @dataclass
 class MoEResult:
-
     answer: str
     primary_expert: str
     confidence: float
@@ -29,7 +27,6 @@ class MoEResult:
 
 
 class MixtureOfExperts:
-
     def __init__(self, router: HybridRouter | None = None) -> None:
         self._router = router or HybridRouter()
         self._registry = get_registry()

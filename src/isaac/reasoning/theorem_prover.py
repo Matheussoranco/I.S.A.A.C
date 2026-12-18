@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import ast
@@ -24,7 +23,6 @@ def _z3_available() -> bool:
 
 
 class TheoremProver:
-
     def check_sat(
         self,
         constraints: list[str],

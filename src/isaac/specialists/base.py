@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -16,7 +15,6 @@ EventCallback = Callable[[str, dict[str, Any]], None]
 
 @dataclass
 class SpecialistResult:
-
     specialist: str
     task: str
     output: str
@@ -57,7 +55,6 @@ _OPERATING_RULES = (
 
 
 class Specialist:
-
     name: str = "specialist"
     title: str = "Generalist"
     domain: str = "general problem solving"

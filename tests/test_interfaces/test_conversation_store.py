@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from isaac.interfaces.conversation_store import ConversationStore

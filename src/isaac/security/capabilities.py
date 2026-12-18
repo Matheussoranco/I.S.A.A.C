@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -15,7 +14,6 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class CapabilityToken:
-
     token_id: str = ""
     """Unique (opaque) identifier."""
     tool_name: str = ""
@@ -53,7 +51,6 @@ class CapabilityToken:
 
 
 class TokenStore:
-
     def __init__(self, store_path: Path | None = None) -> None:
         if store_path is None:
             from isaac.config.settings import get_settings

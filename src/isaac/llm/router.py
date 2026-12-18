@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -15,7 +14,6 @@ logger = logging.getLogger(__name__)
 
 
 class TaskComplexity(StrEnum):
-
     SIMPLE = "simple"
     MODERATE = "moderate"
     COMPLEX = "complex"
@@ -23,7 +21,6 @@ class TaskComplexity(StrEnum):
 
 
 class LLMRouter:
-
     _HEALTH_TTL_SECONDS: float = 60.0
     """Re-check Ollama availability at most once every 60 s."""
 

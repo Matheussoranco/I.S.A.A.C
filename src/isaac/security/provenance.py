@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import hashlib
@@ -11,7 +10,6 @@ from isaac.security.approval import ActionRequest, Effect, Verifier
 
 
 class ProvenanceKind(StrEnum):
-
     USER = "user"
     WEB = "web"
     EMAIL = "email"
@@ -207,7 +205,6 @@ def tag_untrusted_content(
 
 @dataclass(frozen=True)
 class ProvenanceRecord:
-
     source: str
     kind: ProvenanceKind
     suspicion_score: float
@@ -216,7 +213,6 @@ class ProvenanceRecord:
 
 
 class ProvenanceTracker:
-
     def __init__(self, user_prompt: str = "", *, threshold: float = 0.65) -> None:
         self._threshold = float(threshold)
         self._user_urls: set[str] = _extract_urls(user_prompt)

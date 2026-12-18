@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import asyncio
@@ -22,7 +21,6 @@ def _default_agent_runner(text: str) -> str:
 
 
 class Gateway(ABC):
-
     GATEWAY_REGISTRY: ClassVar[dict[str, type[Gateway]]] = {}
 
     @classmethod

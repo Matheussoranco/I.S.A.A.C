@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -19,7 +18,6 @@ _COMPLETED = "completed"
 
 @dataclass
 class Goal:
-
     id: str
     text: str
     status: str = _ACTIVE

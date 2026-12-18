@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import asyncio
@@ -17,7 +16,6 @@ from isaac.llm.providers.ollama import build
 
 
 class EndlessOllama(ThreadingHTTPServer):
-
     daemon_threads = True
 
     def __init__(self) -> None:

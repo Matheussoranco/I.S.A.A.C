@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from isaac.security.redact import contains_secret, redact_secrets

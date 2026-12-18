@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -17,7 +16,6 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class KGNode:
-
     id: str
     label: str
     kind: str = "entity"
@@ -27,7 +25,6 @@ class KGNode:
 
 @dataclass
 class KGEdge:
-
     source: str
     target: str
     relation: str
@@ -36,7 +33,6 @@ class KGEdge:
 
 
 class WorldModelKG:
-
     def __init__(self, persist_dir: Path | None = None) -> None:
         self._graph = nx.MultiDiGraph()
         self._db_path: Path | None = None

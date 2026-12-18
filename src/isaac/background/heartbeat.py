@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import contextlib
@@ -369,8 +368,6 @@ def register_callback(
     )
     logger.info("Registered scheduler callback %r every %ds.", job_id, interval_seconds)
     return True
-
-
 
 
 def heartbeat_push_job(*, isaac_home: Path | None = None) -> None:

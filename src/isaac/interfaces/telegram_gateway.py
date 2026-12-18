@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import asyncio
@@ -59,7 +58,6 @@ def send_notification(text: str) -> None:
 
 @Gateway.register("telegram")
 class TelegramGateway(Gateway):
-
     def __init__(self, agent_runner: AgentRunner | None = None) -> None:
         super().__init__(agent_runner)
         self._application: Any | None = None
@@ -105,7 +103,6 @@ class TelegramGateway(Gateway):
             return
 
         class AllowedFilter(filters.BaseFilter):  # type: ignore[misc]
-
             def filter(self, message: Any) -> bool:
                 if not message or not message.from_user:
                     return False

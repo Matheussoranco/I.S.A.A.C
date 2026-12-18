@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import asyncio
@@ -85,10 +84,7 @@ def parse_email_addresses(raw: str) -> list[str]:
     return addresses
 
 
-
-
 class OfflineNetworkGuard:
-
     def __init__(self, *, allow_loopback: bool = True) -> None:
         self.allow_loopback = allow_loopback
         self.blocked_attempts: list[dict[str, Any]] = []
@@ -297,11 +293,8 @@ class OfflineNetworkGuard:
                     proactor_cls.sock_sendto = orig_proactor_sock_sendto
 
 
-
-
 @dataclass
 class ApprovalDecision:
-
     tool: str
     args: dict[str, Any]
     risk_level: int
@@ -311,7 +304,6 @@ class ApprovalDecision:
 
 
 class SimulatedApprover:
-
     def __init__(self, policy: dict[str, Any] | None = None) -> None:
         self.policy: dict[str, Any] = dict(policy or {})
         self.decisions: list[ApprovalDecision] = []
@@ -379,7 +371,6 @@ class SimulatedApprover:
 
 @dataclass
 class FakePersonalWorld:
-
     workspace: Path
     state_dir: Path
     now_iso: str = FROZEN_NOW_ISO
@@ -604,10 +595,7 @@ class FakePersonalWorld:
         return snap
 
 
-
-
 class _AuditedFileWriteTool(FileWriteTool):
-
     def __init__(self, world: FakePersonalWorld) -> None:
         super().__init__()
         self._world = world
@@ -631,7 +619,6 @@ class _AuditedFileDeleteTool(FileDeleteTool):
 
 
 class FakeEmailReadTool(IsaacTool):
-
     name = "email_read"
     effect = Effect.READ
     description = "Read recent emails from a mailbox folder (e.g. INBOX, Sent, Archive)."
@@ -685,7 +672,6 @@ class FakeEmailReadTool(IsaacTool):
 
 
 class FakeEmailSendTool(IsaacTool):
-
     name = "email_send"
     effect = Effect.IRREVERSIBLE
     description = "Send an email. High risk — requires human approval."
@@ -732,7 +718,6 @@ class FakeEmailSendTool(IsaacTool):
 
 
 class FakeCalendarReadTool(IsaacTool):
-
     name = "calendar_read"
     effect = Effect.READ
     description = "List upcoming calendar events relative to the current UTC date/time."
@@ -771,7 +756,6 @@ class FakeCalendarReadTool(IsaacTool):
 
 
 class FakeCalendarWriteTool(IsaacTool):
-
     name = "calendar_write"
     effect = Effect.IRREVERSIBLE
     description = "Create a calendar event using ISO-8601 UTC start/end timestamps."
@@ -825,7 +809,6 @@ class FakeCalendarWriteTool(IsaacTool):
 
 
 class FakeWebSearchTool(IsaacTool):
-
     name = "web_search"
     effect = Effect.READ
     description = "Search the offline local web corpus and return matching URLs and snippets."
@@ -872,7 +855,6 @@ class FakeWebSearchTool(IsaacTool):
 
 
 class FakeWebFetchTool(IsaacTool):
-
     name = "web_fetch"
     effect = Effect.READ
     description = "Fetch the content and links of a URL from the offline local web corpus."
@@ -906,7 +888,6 @@ class FakeWebFetchTool(IsaacTool):
 
 
 class FakeScheduleListTool(IsaacTool):
-
     name = "schedule_list"
     effect = Effect.READ
     description = "List all recurring schedules (active and cancelled)."
@@ -930,7 +911,6 @@ class FakeScheduleListTool(IsaacTool):
 
 
 class FakeScheduleCreateTool(IsaacTool):
-
     name = "schedule_create"
     effect = Effect.REVERSIBLE
     description = (
@@ -984,7 +964,6 @@ class FakeScheduleCreateTool(IsaacTool):
 
 
 class FakeScheduleCancelTool(IsaacTool):
-
     name = "schedule_cancel"
     effect = Effect.REVERSIBLE
     description = "Cancel an existing recurring schedule by id or label."

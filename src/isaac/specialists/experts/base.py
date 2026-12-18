@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import abc
@@ -13,7 +12,6 @@ class ExpertNotApplicable(RuntimeError):
 
 @dataclass
 class ExpertResponse:
-
     expert: str
     """Name of the expert that produced the answer."""
     answer: str
@@ -35,7 +33,6 @@ class ExpertResponse:
 
 @dataclass
 class ExpertSelection:
-
     primary: str
     """Top-ranked expert name."""
     candidates: list[tuple[str, float]] = field(default_factory=list)
@@ -45,7 +42,6 @@ class ExpertSelection:
 
 
 class Expert(abc.ABC):
-
     name: ClassVar[str] = "expert"
     """Stable, lowercase identifier (used in routing & metrics)."""
 
@@ -58,7 +54,6 @@ class Expert(abc.ABC):
     cost: ClassVar[float] = 1.0
     """Relative cost (latency) hint — local symbolic = 0.1, local LLM = 1.0,
     remote LLM = 5.0. Used by the router as a tiebreaker."""
-
 
     @abc.abstractmethod
     def can_handle(self, query: str, context: dict[str, Any] | None = None) -> float:

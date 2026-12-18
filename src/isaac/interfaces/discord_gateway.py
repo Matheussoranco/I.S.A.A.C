@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -12,7 +11,6 @@ logger = logging.getLogger(__name__)
 
 @Gateway.register("discord")
 class DiscordGateway(Gateway):
-
     def __init__(
         self,
         agent_runner: AgentRunner | None = None,

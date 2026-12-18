@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -17,7 +16,6 @@ Observation = dict[str, Any]
 
 @dataclass
 class CausalGraph:
-
     nodes: set[str] = field(default_factory=set)
     edges: set[tuple[str, str]] = field(default_factory=set)
     """Directed edges (parent, child)."""
@@ -249,7 +247,6 @@ def counterfactual(
 
 @dataclass
 class CausalReasoner:
-
     graph: CausalGraph = field(default_factory=CausalGraph)
     observations: list[Observation] = field(default_factory=list)
 

@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -34,7 +33,6 @@ _MATH_SYMBOL_RE = re.compile(
 
 
 class MathExpert(Expert):
-
     name: ClassVar[str] = "math"
     domains: ClassVar[tuple[str, ...]] = ("math", "algebra", "calculus", "symbolic")
     description: ClassVar[str] = "SymPy symbolic algebra, calculus, equation solving."

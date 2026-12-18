@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -18,8 +17,6 @@ if TYPE_CHECKING:
     )
 
 
-
-
 def _soul_preamble() -> str:
     try:
         from isaac.identity.soul import soul_system_prompt
@@ -31,7 +28,6 @@ def _soul_preamble() -> str:
 
 def _sys(role_content: str) -> SystemMessage:
     return SystemMessage(content=_soul_preamble() + role_content)
-
 
 
 _PERCEPTION_CONTENT = (
@@ -384,10 +380,7 @@ def computer_use_prompt(
     gui_state: GUIState,
     ui_cycle: int,
 ) -> list[BaseMessage]:
-    pending_summary = [
-        {"type": a.type, "description": a.description}
-        for a in pending_actions[:5]
-    ]
+    pending_summary = [{"type": a.type, "description": a.description} for a in pending_actions[:5]]
     text_block = (
         f"## Step goal\n{step_description}\n\n"
         f"## UI cycle\n{ui_cycle}\n\n"
@@ -494,8 +487,6 @@ def skill_abstraction_ui_prompt(
         },
     ]
     return [_sys(_SKILL_ABSTRACTION_UI_CONTENT), HumanMessage(content=content)]
-
-
 
 
 _ARC_SYNTHESIS_CONTENT = (

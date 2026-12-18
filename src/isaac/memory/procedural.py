@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -16,7 +15,6 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class SkillVersion:
-
     version: int
     code: str
     timestamp: str
@@ -34,7 +32,6 @@ class SkillVersion:
 
 @dataclass
 class SkillRecord:
-
     name: str
     current_version: int = 1
     versions: list[SkillVersion] = field(default_factory=list)
@@ -46,7 +43,6 @@ class SkillRecord:
 
 
 class ProceduralMemory:
-
     def __init__(self, skills_dir: Path | None = None) -> None:
         from isaac.config.settings import settings
 

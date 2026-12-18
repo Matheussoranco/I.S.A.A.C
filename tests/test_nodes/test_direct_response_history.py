@@ -1,4 +1,3 @@
-
 from langchain_core.messages import AIMessage, HumanMessage
 
 from isaac.nodes.direct_response import _build_direct_prompt

@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import ast
@@ -45,7 +44,6 @@ _ENVELOPE_KEY_RE = re.compile(
 
 
 class RepairOutcome:
-
     NATIVE = "native"
     REPAIRED = "repaired"
     REFLEXION = "reflexion"

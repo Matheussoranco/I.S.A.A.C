@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import functools
@@ -20,8 +19,6 @@ _state = threading.local()
 _cache_lock = threading.Lock()
 _cached_external: dict[str, str] | None = None
 _cached_external_home: Any = None
-
-
 
 
 @functools.cache

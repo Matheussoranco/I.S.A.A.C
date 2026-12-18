@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -11,7 +10,6 @@ logger = logging.getLogger(__name__)
 
 
 class WebSearchConnector(BaseConnector):
-
     name = "web_search"
     description = "Search the web and return titles, URLs, and snippets."
     requires_env: ClassVar[list[str]] = []

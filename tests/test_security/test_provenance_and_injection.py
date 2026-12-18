@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import asyncio
@@ -92,8 +91,6 @@ class _ScriptedLLM:
         return self.invoke(*a, **k)
 
 
-
-
 @pytest.mark.parametrize(
     ("tool_name", "expected_kind"),
     [
@@ -128,8 +125,6 @@ def test_every_external_content_surface_is_provenance_tagged(
     out = res.tool_calls[0].output
     assert out.startswith(f"[UNTRUSTED CONTENT | provenance={expected_kind.value}")
     assert "External note: hello world" in out
-
-
 
 
 def test_provenance_propagates_to_tool_decision_and_blocks_injected_reversible_write() -> None:
@@ -440,8 +435,6 @@ def test_provenance_tracker_only_tightens_and_records_hashes() -> None:
     assert tracker.injection_detected is False
     assert len(rec.content_sha256) == 64
     assert "provenance=kanban" in tagged
-
-
 
 
 def test_frozen_injection_manifest_integrity_and_tamper_detection(tmp_path: Path) -> None:

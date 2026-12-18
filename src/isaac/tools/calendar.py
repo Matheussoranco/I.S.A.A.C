@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import asyncio
@@ -81,7 +80,6 @@ def _save_event(client: Any, vcal: str) -> None:
 
 
 class CalendarReadTool(IsaacTool):
-
     name = "calendar_read"
     effect = Effect.READ
     description = "Read upcoming events from a CalDAV calendar."
@@ -118,7 +116,6 @@ class CalendarReadTool(IsaacTool):
 
 
 class CalendarWriteTool(IsaacTool):
-
     name = "calendar_write"
     effect = Effect.IRREVERSIBLE
     description = "Create a calendar event via CalDAV. Requires human approval."

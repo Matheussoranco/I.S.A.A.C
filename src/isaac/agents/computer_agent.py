@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import base64
@@ -21,7 +20,6 @@ StopCallback = Callable[[], bool]
 
 
 class ComputerAgentRunner:
-
     def __init__(
         self,
         *,

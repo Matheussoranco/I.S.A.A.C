@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import ipaddress
@@ -13,7 +12,6 @@ logger = logging.getLogger(__name__)
 
 
 class WebFetchConnector(BaseConnector):
-
     name = "web_fetch"
     description = "Fetch a URL and extract its readable text content (max 10k chars)."
     requires_env: ClassVar[list[str]] = []

@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -49,7 +48,6 @@ def patches_dir() -> Path:
 
 
 class Curator:
-
     def __init__(self, llm: Any = None, procedural: Any = None) -> None:
         self.llm = llm
         if procedural is not None:

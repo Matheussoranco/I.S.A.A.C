@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import base64
@@ -18,8 +17,6 @@ if TYPE_CHECKING:
     from isaac.sandbox.security import SecurityPolicy
 
 logger = logging.getLogger(__name__)
-
-
 
 
 def _build_xdotool_command(action: UIAction) -> list[str]:  # type: ignore[name-defined]
@@ -72,7 +69,6 @@ def _build_xdotool_command(action: UIAction) -> list[str]:  # type: ignore[name-
 
 
 class SandboxManager:
-
     def __init__(self, image: str, policy: SecurityPolicy) -> None:
         self._image = image
         self._policy = policy

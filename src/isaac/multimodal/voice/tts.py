@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import asyncio
@@ -67,7 +66,6 @@ def _convert_to_wav(source: Path, target: Path) -> Path:
 
 
 class TTSProvider(ABC):
-
     audio_format: ClassVar[str] = "mp3"
     supported_formats: ClassVar[frozenset[str]] = frozenset({"mp3"})
 
@@ -77,7 +75,6 @@ class TTSProvider(ABC):
 
 
 class EdgeTTSProvider(TTSProvider):
-
     async def synthesize(self, text: str, output_path: Path) -> Path:
         from isaac.security.egress import check_egress
 
@@ -99,7 +96,6 @@ class EdgeTTSProvider(TTSProvider):
 
 
 class OpenAIProvider(TTSProvider):
-
     supported_formats = frozenset({"mp3", "opus", "aac", "flac", "wav", "pcm"})
 
     async def synthesize(self, text: str, output_path: Path) -> Path:
@@ -137,7 +133,6 @@ class OpenAIProvider(TTSProvider):
 
 
 class ElevenLabsProvider(TTSProvider):
-
     supported_formats = frozenset({"mp3", "wav"})
 
     async def synthesize(self, text: str, output_path: Path) -> Path:
@@ -205,7 +200,6 @@ def _piper_voice_path(configured_voice: str, isaac_home: Path) -> Path:
 
 
 class PiperProvider(TTSProvider):
-
     audio_format = "wav"
     supported_formats = frozenset({"wav"})
 
@@ -235,7 +229,6 @@ class PiperProvider(TTSProvider):
 
 
 class TTSManager:
-
     PROVIDERS: dict[str, type[TTSProvider]] = {
         "edge": EdgeTTSProvider,
         "openai": OpenAIProvider,

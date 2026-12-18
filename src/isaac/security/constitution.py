@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -62,7 +61,6 @@ class ReviewDecision:
 
 @dataclass
 class SymbolicRule:
-
     pattern: re.Pattern[str]
     rule: str
     severity: str = "high"

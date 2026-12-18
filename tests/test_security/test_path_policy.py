@@ -1,4 +1,3 @@
-
 from pathlib import Path
 
 from isaac.security.path_policy import is_sensitive_path

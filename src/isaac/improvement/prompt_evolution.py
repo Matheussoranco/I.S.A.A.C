@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -32,7 +31,6 @@ class Variant:
 
 @dataclass
 class PromptBank:
-
     prompt_id: str
     variants: dict[str, Variant] = field(default_factory=dict)
 
@@ -43,7 +41,6 @@ class PromptBank:
 
 
 class PromptEvolution:
-
     DEFAULT_EPSILON = 0.15
     MIN_RUNS_BEFORE_EXPLOIT = 4
 

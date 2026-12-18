@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -13,7 +12,6 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class PlanDAG:
-
     steps: list[PlanStep] = field(default_factory=list)
 
     def __post_init__(self) -> None:

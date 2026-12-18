@@ -1,4 +1,3 @@
-
 import logging
 from pathlib import Path
 from typing import Protocol
@@ -12,12 +11,10 @@ logger = logging.getLogger(__name__)
 
 
 class STTProvider(Protocol):
-
     def transcribe(self, audio_path: Path) -> str: ...
 
 
 class LocalWhisperProvider:
-
     def __init__(
         self,
         model_size: str = "base",
@@ -40,7 +37,6 @@ class LocalWhisperProvider:
 
 
 class OpenAISTTProvider:
-
     def __init__(self, api_key: str, model: str = "whisper-1") -> None:
         if not api_key:
             raise ValueError("OPENAI_API_KEY is not configured.")
@@ -56,7 +52,6 @@ class OpenAISTTProvider:
 
 
 class STTManager:
-
     def __init__(
         self,
         local_model_size: str = "base",

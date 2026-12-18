@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import contextlib
@@ -43,7 +42,6 @@ _ROLE_TOOLS: dict[str, list[str]] = {
 
 
 class ClaudeSubAgent:
-
     def __init__(
         self, role: Role = "coder", model: str | None = None, tier: str = "strong"
     ) -> None:
@@ -172,7 +170,6 @@ def _message_text(message: Any) -> str:
 
 
 class ParallelSubAgentPool:
-
     def __init__(self, max_workers: int = 4) -> None:
         if max_workers < 1:
             raise ValueError("max_workers must be at least 1")

@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -20,7 +19,6 @@ _DEFAULT_PROFILE: dict[str, Any] = {
 
 
 class UserProfile:
-
     def __init__(self, profile_path: str | Path | None = None) -> None:
         if profile_path is None or not str(profile_path).strip():
             from isaac.config.settings import get_settings

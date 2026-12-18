@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from typing import Any
@@ -46,7 +45,6 @@ def _render_task(t: Any, board: Any) -> str:
 
 
 class KanbanShowTool(IsaacTool):
-
     name = "kanban_show"
     effect = Effect.READ
     description = (
@@ -88,7 +86,6 @@ class KanbanShowTool(IsaacTool):
 
 
 class KanbanCreateTool(IsaacTool):
-
     name = "kanban_create"
     effect = Effect.REVERSIBLE
     description = (
@@ -137,7 +134,6 @@ class KanbanCreateTool(IsaacTool):
 
 
 class KanbanCompleteTool(IsaacTool):
-
     name = "kanban_complete"
     effect = Effect.REVERSIBLE
     description = (
@@ -166,7 +162,6 @@ class KanbanCompleteTool(IsaacTool):
 
 
 class KanbanBlockTool(IsaacTool):
-
     name = "kanban_block"
     effect = Effect.REVERSIBLE
     description = (
@@ -198,7 +193,6 @@ class KanbanBlockTool(IsaacTool):
 
 
 class KanbanHeartbeatTool(IsaacTool):
-
     name = "kanban_heartbeat"
     effect = Effect.REVERSIBLE
     description = (
@@ -228,7 +222,6 @@ class KanbanHeartbeatTool(IsaacTool):
 
 
 class KanbanCommentTool(IsaacTool):
-
     name = "kanban_comment"
     effect = Effect.REVERSIBLE
     description = (
@@ -259,7 +252,6 @@ class KanbanCommentTool(IsaacTool):
 
 
 class KanbanLinkTool(IsaacTool):
-
     name = "kanban_link"
     effect = Effect.REVERSIBLE
     description = (

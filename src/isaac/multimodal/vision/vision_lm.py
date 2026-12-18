@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import base64
@@ -45,7 +44,6 @@ def _image_to_data_url(image: str | Path | bytes) -> str:
 
 
 class VisionLM:
-
     def __init__(self, model: BaseChatModel | None = None) -> None:
         self._model: BaseChatModel | None = model
 

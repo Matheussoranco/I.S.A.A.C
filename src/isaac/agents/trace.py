@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -45,7 +44,6 @@ def default_trace_db() -> Path:
 
 
 class TraceStore:
-
     def __init__(
         self,
         db_path: str | Path | None = None,

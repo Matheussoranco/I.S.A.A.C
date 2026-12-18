@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import pytest
@@ -136,7 +135,6 @@ class TestRendering:
 
 
 class TestPresetSwitchingClearsStaleTiers:
-
     @pytest.mark.parametrize("name", list(PRESETS))
     def test_every_preset_writes_both_tier_keys(self, name: str) -> None:
         env = apply_preset(name, {})

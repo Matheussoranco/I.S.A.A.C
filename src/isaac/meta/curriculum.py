@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import contextlib
@@ -45,7 +44,6 @@ class PracticeTask:
 
 
 class Curriculum:
-
     def __init__(self, db_path: str | Path | None = None) -> None:
         if db_path is None:
             from isaac.config.settings import get_settings

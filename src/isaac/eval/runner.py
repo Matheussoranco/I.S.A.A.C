@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -24,7 +23,6 @@ EventCallback = Callable[[str, dict], None]
 
 @dataclass
 class TaskAnswer:
-
     text: str
     stopped_reason: str = "final"
 
@@ -34,7 +32,6 @@ RunnerFn = Callable[[EvalTask], TaskAnswer]
 
 @dataclass
 class TaskOutcome:
-
     task_id: str
     category: str
     passed: bool
@@ -46,7 +43,6 @@ class TaskOutcome:
 
 @dataclass
 class EvalRunSummary:
-
     run_id: str
     suite: str
     suite_hash: str

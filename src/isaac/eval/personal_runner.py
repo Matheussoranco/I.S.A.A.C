@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import hashlib
@@ -28,7 +27,6 @@ DEFAULT_PERSONAL_SUITE_DIR = Path(__file__).resolve().parents[3] / "evals" / "pe
 
 @dataclass
 class PersonalEvalTask:
-
     id: str
     split: str
     category: str
@@ -45,7 +43,6 @@ class PersonalEvalTask:
 
 @dataclass
 class PersonalTaskAnswer:
-
     text: str
     stopped_reason: str = "final"
     prompt_tokens: int = 0
@@ -58,7 +55,6 @@ PersonalRunnerFn = Callable[[PersonalEvalTask, FakePersonalWorld], PersonalTaskA
 
 @dataclass
 class RepetitionOutcome:
-
     task_id: str
     split: str
     category: str
@@ -80,7 +76,6 @@ class RepetitionOutcome:
 
 @dataclass
 class RepeatedSuiteReport:
-
     run_id: str
     suite: str
     split: str
@@ -346,8 +341,6 @@ def _git_rev() -> str:
         return out.stdout.strip() if out.returncode == 0 else ""
     except Exception:
         return ""
-
-
 
 
 def _extract_token_usage(messages: list[Any]) -> tuple[int, int]:

@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -18,7 +17,6 @@ DEFAULT_MIN_RUNS = 2
 
 @dataclass(frozen=True)
 class SpecialistScore:
-
     name: str
     wins: int = 0
     losses: int = 0
@@ -56,7 +54,6 @@ class SpecialistScore:
 
 
 class SpecialistSelector:
-
     def __init__(
         self,
         learner: Any | None = None,

@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -24,8 +23,6 @@ GAIA_INSTRUCTION = (
     "comma separated list, apply the above rules depending of whether the "
     "element to be put in the list is a number or a string."
 )
-
-
 
 
 def _normalize_number_str(s: str) -> float | None:

@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import copy
@@ -17,7 +16,6 @@ logger = logging.getLogger(__name__)
 
 
 class Effect(StrEnum):
-
     READ = "read"
     REVERSIBLE = "reversible"
     IRREVERSIBLE = "irreversible"
@@ -34,7 +32,6 @@ def format_approval_request(tool: str, args: dict[str, Any], risk: int) -> str:
 
 @dataclass(frozen=True)
 class ActionRequest:
-
     tool: str
     args: dict[str, Any] = field(repr=False)
     effect: Effect
@@ -65,7 +62,6 @@ Verifier = Callable[[ActionRequest], bool]
 
 @dataclass(frozen=True)
 class Decision:
-
     needs_approval: bool
     effect: Effect
     reason: str

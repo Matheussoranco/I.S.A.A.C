@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -9,7 +8,6 @@ logger = logging.getLogger(__name__)
 
 
 class BaseConnector(ABC):
-
     name: str = ""
     description: str = ""
     requires_env: ClassVar[list[str]] = []

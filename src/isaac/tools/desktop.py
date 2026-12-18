@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import asyncio
@@ -37,7 +36,6 @@ class ScreenFrame:
 
 
 class DesktopBackend:
-
     def _pyautogui(self) -> Any:
         try:
             import pyautogui
@@ -295,7 +293,6 @@ class _DesktopVisualMixin:
 
 
 class ComputerViewTool(_DesktopVisualMixin, IsaacTool):
-
     name = "computer_view"
     effect = Effect.READ
     description = (
@@ -334,7 +331,6 @@ class ComputerViewTool(_DesktopVisualMixin, IsaacTool):
 
 
 class ComputerDescribeTool(_DesktopVisualMixin, IsaacTool):
-
     name = "computer_describe"
     effect = Effect.READ
     description = (
@@ -376,7 +372,6 @@ class ComputerDescribeTool(_DesktopVisualMixin, IsaacTool):
 
 
 class ComputerControlTool(_DesktopVisualMixin, IsaacTool):
-
     name = "computer_control"
     effect = Effect.IRREVERSIBLE
     description = (

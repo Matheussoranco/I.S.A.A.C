@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -42,7 +41,6 @@ _CODE_LANG_HINTS = (
 
 
 class CodeExpert(Expert):
-
     name: ClassVar[str] = "code"
     domains: ClassVar[tuple[str, ...]] = ("code", "programming", "engineering")
     description: ClassVar[str] = "Code synthesis with skill-library retrieval and LLM fallback."

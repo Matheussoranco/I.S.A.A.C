@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -13,7 +12,6 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class ToolResult:
-
     success: bool = False
     output: str = ""
     error: str = ""
@@ -21,7 +19,6 @@ class ToolResult:
 
 
 class IsaacTool(ABC):
-
     name: str = ""
     description: str = ""
     risk_level: int = 1
@@ -75,7 +72,6 @@ class IsaacTool(ABC):
 
 
 class ToolRegistry:
-
     def __init__(self) -> None:
         self._tools: dict[str, IsaacTool] = {}
 

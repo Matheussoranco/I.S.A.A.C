@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -72,7 +71,6 @@ COMMIT;
 
 @dataclass
 class Task:
-
     id: str = field(default_factory=lambda: uuid4().hex[:12])
     title: str = ""
     description: str = ""
@@ -109,7 +107,6 @@ class KanbanError(Exception):
 
 
 class KanbanBoard:
-
     def __init__(self, db_path: Path | str | None = None) -> None:
         self.db_path = Path(db_path) if db_path else _default_db_path()
         self._local = threading.local()

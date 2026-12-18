@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import errno
@@ -81,7 +80,6 @@ def _has_sensitive_descendant(root: Path) -> Path | None:
 
 
 class FsListTool(IsaacTool):
-
     name = "fs_list"
     effect = Effect.READ
     description = (
@@ -148,7 +146,6 @@ class FsListTool(IsaacTool):
 
 
 class FsInfoTool(IsaacTool):
-
     name = "fs_info"
     effect = Effect.READ
     description = (
@@ -197,7 +194,6 @@ class FsInfoTool(IsaacTool):
 
 
 class FsReadTool(IsaacTool):
-
     name = "fs_read"
     effect = Effect.READ
     description = (
@@ -242,7 +238,6 @@ class FsReadTool(IsaacTool):
 
 
 class FsWriteTool(IsaacTool):
-
     name = "fs_write"
     effect = Effect.REVERSIBLE
     description = (
@@ -302,7 +297,6 @@ class FsWriteTool(IsaacTool):
 
 
 class FsMkdirTool(IsaacTool):
-
     name = "fs_mkdir"
     effect = Effect.REVERSIBLE
     description = (
@@ -336,7 +330,6 @@ class FsMkdirTool(IsaacTool):
 
 
 class FsMoveTool(IsaacTool):
-
     name = "fs_move"
     effect = Effect.REVERSIBLE
     description = (
@@ -450,7 +443,6 @@ class FsMoveTool(IsaacTool):
 
 
 class FsCopyTool(IsaacTool):
-
     name = "fs_copy"
     effect = Effect.REVERSIBLE
     description = (

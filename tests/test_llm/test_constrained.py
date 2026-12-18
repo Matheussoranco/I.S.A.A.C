@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -210,7 +209,6 @@ class _FakeClient:
 
 
 class TestChannelDetection:
-
     @pytest.mark.parametrize(
         "base_url",
         [

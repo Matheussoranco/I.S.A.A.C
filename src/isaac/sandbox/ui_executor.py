@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import base64
@@ -14,7 +13,6 @@ logger = logging.getLogger(__name__)
 
 
 class UIExecutor:
-
     def __init__(
         self,
         image: str | None = None,

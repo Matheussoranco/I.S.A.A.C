@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import os
@@ -77,7 +76,6 @@ def parse_id_list(value: object) -> list[str]:
 
 
 class LLMSettings(BaseSettings):
-
     model_config = SettingsConfigDict(
         env_prefix="ISAAC_",
         env_file=str(_ENV_FILE),
@@ -104,7 +102,6 @@ class LLMSettings(BaseSettings):
 
 
 class SandboxSettings(BaseSettings):
-
     model_config = SettingsConfigDict(
         env_prefix="ISAAC_SANDBOX_",
         env_file=str(_ENV_FILE),
@@ -122,7 +119,6 @@ class SandboxSettings(BaseSettings):
 
 
 class UISandboxSettings(BaseSettings):
-
     model_config = SettingsConfigDict(
         env_prefix="ISAAC_UI_SANDBOX_",
         env_file=str(_ENV_FILE),
@@ -147,7 +143,6 @@ class UISandboxSettings(BaseSettings):
 
 
 class GraphSettings(BaseSettings):
-
     model_config = SettingsConfigDict(
         env_prefix="ISAAC_",
         env_file=str(_ENV_FILE),
@@ -167,7 +162,6 @@ class HeartbeatSettings(BaseModel):
 
 
 class Settings(BaseSettings):
-
     model_config = SettingsConfigDict(
         env_prefix="ISAAC_",
         env_file=str(_ENV_FILE),
@@ -549,7 +543,6 @@ def __getattr__(name: str):
     if name == "settings":
         return get_settings()
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-
 
 
 LEGACY_ENV_FALLBACK: dict[str, list[str]] = {

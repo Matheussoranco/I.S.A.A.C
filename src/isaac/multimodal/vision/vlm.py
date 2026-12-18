@@ -11,7 +11,6 @@ logger = logging.getLogger(__name__)
 
 
 class VisionManager:
-
     def __init__(self) -> None:
         self.local_provider = settings.vision_model or "llava:7b"
         self.cloud_provider = settings.vision_cloud_provider or "gpt-4o"

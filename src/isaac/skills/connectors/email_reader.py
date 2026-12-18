@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import email
@@ -24,7 +23,6 @@ def _decode_payload(payload: object) -> str:
 
 
 class EmailConnector(BaseConnector):
-
     name = "email"
     description = (
         "Read-only IMAP email access.  List, read, and search messages. "

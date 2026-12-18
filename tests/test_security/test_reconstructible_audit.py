@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -300,8 +299,6 @@ def test_s4_fail_closed_blocks_externally_effective_actions_when_audit_unavailab
     assert acted == []
 
 
-
-
 class _ReadTool(IsaacTool):
     name = "demo_read"
     description = "read"
@@ -593,8 +590,6 @@ def test_s4_computer_agent_and_computer_use_node_reconstructible(
     assert ui_replay.actions[0].approval_actor == "denied:human"
     assert ui_replay.actions[0].arguments["action"]["x"] == 50
     assert ui_replay.actions[0].is_reconstructible is True
-
-
 
 
 def test_cli_audit_verify_tasks_and_human_readable_replay(isolated_audit: Path) -> None:

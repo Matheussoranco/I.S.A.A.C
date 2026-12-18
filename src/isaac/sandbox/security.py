@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -188,7 +187,6 @@ def write_seccomp_profile(target_dir: Path | None = None) -> Path:
 
 @dataclass(frozen=True)
 class SecurityPolicy:
-
     network_mode: str = "none"
 
     memory_limit: str = "256m"

@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -19,7 +18,6 @@ def test_agent_tool_is_exposed() -> None:
 
 
 class TestHandlersActuallyCall:
-
     def test_skill_search_runs(self) -> None:
         out = mcp_tools.call_tool("isaac_skill_search", {"query": "anything"})
         json.dumps(out)

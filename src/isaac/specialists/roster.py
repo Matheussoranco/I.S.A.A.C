@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -11,7 +10,6 @@ logger = logging.getLogger(__name__)
 
 @register_specialist
 class CoderSpecialist(Specialist):
-
     name = "coder"
     title = "Software Engineer"
     domain = "writing, running, and debugging software"
@@ -35,7 +33,6 @@ class CoderSpecialist(Specialist):
 
 @register_specialist
 class FileOrganizerSpecialist(Specialist):
-
     name = "file_organizer"
     title = "File Organizer"
     domain = "sorting, de-cluttering, and structuring files and folders"
@@ -59,7 +56,6 @@ class FileOrganizerSpecialist(Specialist):
 
 @register_specialist
 class ResearcherSpecialist(Specialist):
-
     name = "researcher"
     title = "Research Analyst"
     domain = "gathering evidence and synthesising findings"
@@ -82,7 +78,6 @@ class ResearcherSpecialist(Specialist):
 
 @register_specialist
 class DesignerSpecialist(Specialist):
-
     name = "designer"
     title = "Designer"
     domain = "visual and UX design — layouts, mockups, palettes, copy"
@@ -106,7 +101,6 @@ class DesignerSpecialist(Specialist):
 
 @register_specialist
 class OperatorSpecialist(Specialist):
-
     name = "operator"
     title = "System Operator"
     domain = "operating the PC — running commands, managing processes and the environment"
@@ -130,7 +124,6 @@ class OperatorSpecialist(Specialist):
 
 @register_specialist
 class AnalystSpecialist(Specialist):
-
     name = "analyst"
     title = "Data & Logic Analyst"
     domain = "data analysis and rigorous reasoning"
@@ -154,7 +147,6 @@ class AnalystSpecialist(Specialist):
 
 @register_specialist
 class CriticSpecialist(Specialist):
-
     name = "critic"
     title = "Reviewer & Critic"
     domain = "reviewing work for bugs, risks, and improvements"
@@ -177,7 +169,6 @@ class CriticSpecialist(Specialist):
 
 @register_specialist
 class PlannerSpecialist(Specialist):
-
     name = "planner"
     title = "Planner"
     domain = "decomposing goals into ordered, dependency-aware steps"
@@ -201,7 +192,6 @@ class PlannerSpecialist(Specialist):
 
 @register_specialist
 class GeneralistSpecialist(Specialist):
-
     name = "generalist"
     title = "Generalist"
     domain = "any task"

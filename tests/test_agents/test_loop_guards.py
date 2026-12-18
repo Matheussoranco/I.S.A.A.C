@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from typing import Any
@@ -12,7 +11,6 @@ from tests.test_agents.test_agent_loop import FakeLLM, _tool_call
 
 
 class StaticTool(IsaacTool):
-
     name = "static"
     effect = Effect.READ
     description = "Returns a constant string."

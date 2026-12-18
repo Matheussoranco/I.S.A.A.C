@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -22,7 +21,6 @@ __all__ = [
 
 @dataclass(frozen=True)
 class ToolCallCase:
-
     id: str
     prompt: str
     expect_tool: str
@@ -120,7 +118,6 @@ def stub_tool_schemas() -> list[dict[str, Any]]:
 
 @dataclass
 class CaseResult:
-
     case_id: str
     expect_tool: str
     outcome: str
@@ -141,7 +138,6 @@ class CaseResult:
 
 @dataclass
 class ToolCallReport:
-
     model: str
     mode: str
     cases: list[CaseResult] = field(default_factory=list)

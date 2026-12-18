@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import asyncio
@@ -182,7 +181,6 @@ def test_graph_computer_use_node_passes_the_whole_action_to_the_human() -> None:
     action = UIAction(type="type", text="wire 900 to 12345")
     assert _approve_ui_action(state, action) is False  # type: ignore[arg-type]
     assert seen[0]["action"]["text"] == "wire 900 to 12345"
-
 
 
 _READ_CONNECTOR_ACTIONS = {

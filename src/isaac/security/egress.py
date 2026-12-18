@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import asyncio
@@ -120,7 +119,6 @@ def _match_allowlist_entry(host: str, pattern: str) -> bool:
 
 @dataclass(frozen=True)
 class EgressPolicy:
-
     offline_mode: bool = False
     default_deny: bool = False
     allowlist: tuple[str, ...] = ()
@@ -193,7 +191,6 @@ class EgressPolicy:
 
 @dataclass(frozen=True)
 class NetworkLedgerEntry:
-
     timestamp: str
     surface: str
     host: str
@@ -223,7 +220,6 @@ class NetworkLedgerEntry:
 
 
 class NetworkLedger:
-
     def __init__(self, path: Path | str | None = None) -> None:
         if path is None:
             path = default_ledger_path()
@@ -456,7 +452,6 @@ def check_egress(
 
 
 class EgressGuard:
-
     def __init__(
         self,
         policy: EgressPolicy,
@@ -771,7 +766,6 @@ class EgressGuard:
 
 
 class EgressProxyServer:
-
     def __init__(
         self,
         policy: EgressPolicy,

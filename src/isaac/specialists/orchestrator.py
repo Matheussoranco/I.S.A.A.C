@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -33,11 +32,8 @@ class _InvalidPlan(ValueError):
     pass
 
 
-
-
 @dataclass
 class SubTask:
-
     id: str
     description: str
     specialist: str
@@ -54,7 +50,6 @@ class SubTask:
 
 @dataclass
 class SubTaskResult:
-
     subtask: SubTask
     result: SpecialistResult
 
@@ -67,7 +62,6 @@ class SubTaskResult:
 
 @dataclass
 class OrchestrationResult:
-
     goal: str
     plan: list[SubTask]
     results: list[SubTaskResult]
@@ -101,10 +95,7 @@ class OrchestrationResult:
         }
 
 
-
-
 class Orchestrator:
-
     def __init__(
         self,
         *,
@@ -668,8 +659,6 @@ class Orchestrator:
                 )
         except Exception:  # pragma: no cover - learning is best-effort
             logger.debug("Per-specialist record failed", exc_info=True)
-
-
 
 
 def orchestrate(goal: str, *, context: str = "", **kwargs: Any) -> OrchestrationResult:

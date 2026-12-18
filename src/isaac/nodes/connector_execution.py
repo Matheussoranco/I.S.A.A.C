@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -17,7 +16,6 @@ _READ_CAPABLE_CONNECTORS = frozenset(
 
 
 class _ConnectorPolicyAdapter(IsaacTool):
-
     parameters: dict[str, Any] = {"type": "object", "properties": {}}
     risk_level = 2
     requires_approval = False

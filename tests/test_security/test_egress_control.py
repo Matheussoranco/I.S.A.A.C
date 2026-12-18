@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import asyncio
@@ -218,8 +217,6 @@ def test_normalize_host_rejects_invalid_bytes_and_drops_dot_localhost() -> None:
     assert policy.is_host_allowed("evil.localhost") == (False, "offline_mode")
 
 
-
-
 def test_s1_real_tcp_udp_and_asyncio_zero_unauthorized_bytes(tmp_path: Path) -> None:
     ledger = NetworkLedger(tmp_path / "ledger.jsonl")
 
@@ -276,8 +273,6 @@ def test_s1_real_tcp_udp_and_asyncio_zero_unauthorized_bytes(tmp_path: Path) -> 
             and e["byte_accounting"] == "measured"
             for e in allowed_entries
         )
-
-
 
 
 def test_s1_real_subprocess_blocked_by_proxy_and_sitecustomize(tmp_path: Path) -> None:
@@ -595,8 +590,6 @@ def test_runtime_entry_point_blocks_unwired_smtp_client_in_offline_mode(
     assert runtime_egress_guard_active() is False
 
 
-
-
 @pytest.mark.asyncio
 async def test_browser_surface_enforces_offline_and_allowlist(
     isolated_egress: Path, monkeypatch: pytest.MonkeyPatch
@@ -710,8 +703,6 @@ def test_web_fetch_and_web_search_blocked_in_offline_mode(
     ledger = NetworkLedger(isolated_egress)
     assert len(ledger.read_entries(surface="web_fetch", decision="block")) == 1
     assert len(ledger.read_entries(surface="web_search", decision="block")) == 1
-
-
 
 
 def test_cli_network_status_and_ledger_commands(

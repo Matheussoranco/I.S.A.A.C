@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -211,8 +210,6 @@ def _speak_openai(
             )
             response.write_to_file(str(out_path))
         return out_path
-
-
 
 
 def record_microphone(

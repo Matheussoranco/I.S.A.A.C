@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import builtins
@@ -11,7 +10,6 @@ from typing import Any
 
 
 class ConversationStore:
-
     def __init__(self, path: Path) -> None:
         self.path = path
         self.path.parent.mkdir(parents=True, exist_ok=True)

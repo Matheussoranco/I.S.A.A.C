@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import asyncio
@@ -23,7 +22,6 @@ _connected: dict[str, list[IsaacTool]] = {}
 
 
 class MCPTool(IsaacTool):
-
     risk_level = 4
     effect = Effect.IRREVERSIBLE
 

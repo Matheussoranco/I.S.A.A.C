@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import time
@@ -76,7 +75,6 @@ TOOL_ICONS: dict[str, str] = {
 
 
 class TerminalUI:
-
     def __init__(self) -> None:
         self.console = Console(theme=ISAAC_THEME, highlight=False)
         self._start_time: float = 0.0

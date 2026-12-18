@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import asyncio
@@ -50,7 +49,6 @@ def search_web(query: str, max_results: int) -> list[dict[str, str]]:
 
 
 class WebSearchTool(IsaacTool):
-
     name = "web_search"
     effect = Effect.READ
     description = "Search the web. The query is sent to DuckDuckGo and other public search engines."
@@ -97,7 +95,6 @@ class WebSearchTool(IsaacTool):
             for i, r in enumerate(results, 1)
         ]
         return ToolResult(success=True, output="\n".join(lines))
-
 
     def _searx_search(self, query: str, max_results: int) -> ToolResult:
         searx_url = get_settings().searx_url

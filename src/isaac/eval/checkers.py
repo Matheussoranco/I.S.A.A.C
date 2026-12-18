@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import contextlib
@@ -20,7 +19,6 @@ _MAX_SANDBOX_FILE_BYTES = 128_000
 
 @dataclass
 class CheckOutcome:
-
     type: str
     passed: bool
     detail: str = ""

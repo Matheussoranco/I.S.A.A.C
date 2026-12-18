@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -11,7 +10,6 @@ logger = logging.getLogger(__name__)
 
 
 class KGExpert(Expert):
-
     name: ClassVar[str] = "kg"
     domains: ClassVar[tuple[str, ...]] = ("kg", "knowledge_graph", "facts")
     description: ClassVar[str] = "Queries the WorldModelKG for known entities and relations."

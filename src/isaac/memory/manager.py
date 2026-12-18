@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -22,7 +21,6 @@ class _TurnCompletion(Protocol):
 
 @dataclass
 class RecallResult:
-
     episodic_context: str = ""
     """Recent experience summaries from episodic memory."""
     semantic_facts: list[dict[str, Any]] = field(default_factory=list)
@@ -34,7 +32,6 @@ class RecallResult:
 
 
 class MemoryManager:
-
     def __init__(
         self,
         isaac_home: Path | None = None,

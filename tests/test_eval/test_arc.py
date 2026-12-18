@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -107,8 +106,6 @@ def test_arc_suite_scores_with_runner_and_archived_symbolic_runner_raises(tmp_pa
     assert summary.total == 1
     assert summary.passed == 1
     assert summary.outcomes[0].checks[0].type == "arc"
-
-
 
 
 def test_golden_suite_hash_unchanged() -> None:

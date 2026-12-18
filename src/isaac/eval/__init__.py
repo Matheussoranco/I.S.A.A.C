@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from isaac.eval.checkers import CheckOutcome, run_check, score_answer

@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -56,7 +55,6 @@ def subprocess_spawner(task: Task, *, workspace: Path, profile: str) -> Any:
 
 
 class KanbanDispatcher:
-
     def __init__(
         self,
         board: KanbanBoard | None = None,

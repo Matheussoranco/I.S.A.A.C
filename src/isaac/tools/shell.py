@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -71,7 +70,6 @@ def build_child_env(pass_secrets: bool = False) -> dict[str, str]:
 
 
 class ShellTool(IsaacTool):
-
     name = "shell"
     effect = Effect.READ
     description = (

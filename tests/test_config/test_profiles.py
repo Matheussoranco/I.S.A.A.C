@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import sys
@@ -86,8 +85,6 @@ def test_load_overrides_roundtrip():
         "llm": {"model_name": "m"},
         "heartbeat_interval_minutes": 1,
     }
-
-
 
 
 def test_default_value_when_nothing_set(monkeypatch):

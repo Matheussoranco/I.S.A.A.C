@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import hashlib
@@ -23,7 +22,6 @@ def _fact_id(subject: str, predicate: str, object: str) -> str:
 
 @dataclass
 class Fact:
-
     subject: str
     predicate: str
     object: str
@@ -45,7 +43,6 @@ class Fact:
 
 
 class SemanticMemory:
-
     def __init__(self, db_path: Path | None = None) -> None:
         if db_path is None:
             from isaac.config.settings import get_settings

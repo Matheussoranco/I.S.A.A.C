@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -157,8 +156,6 @@ def test_runner_copies_binary_attachments(tmp_path) -> None:
     summary = run_suite([task], runner, workspace=ws, model="m", provider="p")
     assert summary.passed == 1
     assert seen["bytes"].startswith(b"\x50\x4b")
-
-
 
 
 def test_golden_suite_hash_is_unchanged_by_file_paths_field() -> None:

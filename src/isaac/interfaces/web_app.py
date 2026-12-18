@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import asyncio
@@ -63,7 +62,6 @@ class _ApprovalWaiter:
 
 @dataclass
 class UISession:
-
     event_loop: asyncio.AbstractEventLoop
     store: ConversationStore
     conversation_id: str

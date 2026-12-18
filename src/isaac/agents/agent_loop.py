@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import asyncio
@@ -93,7 +92,6 @@ T = TypeVar("T", bound="BaseModel")
 
 
 class StopReason(StrEnum):
-
     FINAL = "final"
     CANCELLED = "cancelled"
     MAX_ITERATIONS = "max_iterations"
@@ -106,7 +104,6 @@ class StopReason(StrEnum):
 
 @dataclass
 class ToolCallRecord:
-
     name: str
     args: dict[str, Any]
     output: str
@@ -119,7 +116,6 @@ class ToolCallRecord:
 
 @dataclass
 class ToolCallHealth:
-
     native: int = 0
     repaired: int = 0
     reflexion_attempts: int = 0
@@ -160,7 +156,6 @@ class ToolCallHealth:
 
 @dataclass
 class AgentRunResult:
-
     output: str
     iterations: int
     tool_calls: list[ToolCallRecord] = field(default_factory=list)
@@ -440,7 +435,6 @@ class _BackgroundCall:
 
 
 class AgentLoop:
-
     def __init__(
         self,
         tools: list[IsaacTool],

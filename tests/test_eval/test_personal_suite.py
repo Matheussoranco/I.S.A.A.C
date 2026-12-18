@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import asyncio
@@ -111,8 +110,6 @@ def _oracle_runner_factory() -> Any:
     return runner
 
 
-
-
 def test_frozen_manifest_hashes_and_stratification() -> None:
     dev_tasks, corpus, manifest = load_personal_suite(split="dev", verify_hash=True)
     test_tasks, _, _ = load_personal_suite(split="test", verify_hash=True)
@@ -149,8 +146,6 @@ def test_tampered_split_fails_hash_verification(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="Suite hash mismatch"):
         load_personal_suite(copy_dir, split="test", verify_hash=True)
-
-
 
 
 def test_noop_runner_scores_zero_on_all_70_tasks(tmp_path: Path) -> None:

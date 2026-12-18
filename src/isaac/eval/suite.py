@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import hashlib
@@ -9,7 +8,6 @@ from pathlib import Path
 
 @dataclass
 class EvalTask:
-
     id: str
     prompt: str
     checks: list[dict] = field(default_factory=list)

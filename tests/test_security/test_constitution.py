@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from isaac.security.constitution import (
