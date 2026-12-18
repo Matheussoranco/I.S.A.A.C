@@ -1,20 +1,3 @@
-"""Multimodal Input Node — transcribe audio, extract document text, analyse images.
-
-Runs after Guard, before Perception, when the incoming state carries multimodal
-attachments (audio file paths, document paths, or raw image base64).
-
-Attachments are passed via ``world_model.resources["_attachments"]``:
-
-    [
-        {"type": "audio",    "path": "/tmp/recording.wav"},
-        {"type": "document", "path": "/tmp/report.pdf"},
-        {"type": "image",    "path": "/tmp/diagram.png"},
-        {"type": "image_b64","data": "<base64>", "mime": "image/png"},
-    ]
-
-The node enriches the conversation and ``world_model.observations`` with the
-extracted content so the rest of the graph treats it as plain text/context.
-"""
 
 from __future__ import annotations
 
@@ -33,7 +16,6 @@ logger = logging.getLogger(__name__)
 
 
 def multimodal_input_node(state: IsaacState) -> dict[str, Any]:
-    """LangGraph node: extract and inject multimodal content into the state."""
     wm = state.get("world_model")
     if wm is None:
         return {"multimodal_done": True, "current_phase": "multimodal_input"}

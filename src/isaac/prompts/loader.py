@@ -1,7 +1,6 @@
 class PromptLoader:
     @staticmethod
     def get(name: str, **kwargs) -> str:
-        # Fallback to simple strings if file missing, but design for file-based
         prompts = {
             "system_default": "You are I.S.A.A.C., a local-first autonomous agent...",
             "researcher": "You are in Researcher mode. Focus on evidence and citations...",

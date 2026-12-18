@@ -1,39 +1,3 @@
-"""Measure how reliably a model emits well-formed tool calls.
-
-The claim behind 1.4.0 is that ISAAC is usable on small local models.  The
-failure that most often makes it *un*usable is not bad reasoning — it is a
-model that decides on the right tool and then emits the call as prose, which
-the provider reports as "no tool calls" and the agent loop used to accept as a
-final answer.  This module measures that failure directly.
-
-Each case in :data:`SUITE` is a prompt whose only sensible next action is one
-named tool call.  A case is scored by *how the call arrived*, not by whether
-the task was solved:
-
-``native``
-    The provider returned a structured tool call for the expected tool.  The
-    only outcome that needed no recovery.
-``repaired``
-    No native call, but :func:`~isaac.agents.tool_repair.salvage_tool_calls`
-    recovered the intended call from the text.
-``reflexion``
-    Unparseable, but recovered after one corrective retry.
-``unrecovered``
-    Intended a call; nothing could recover it.
-``wrong_tool``
-    A well-formed call to the wrong tool — a reasoning error, not a formatting
-    one, and reported separately so it does not flatter the formatting number.
-``no_attempt``
-    Answered from parametric knowledge instead of calling anything.
-
-The headline metric is **malformed rate**: malformed attempts over all
-attempts, where an attempt is any case in which the model tried to call a tool.
-It is computed the same way before and after the fix, because the fix changes
-what ISAAC *recovers*, not what the model *emits*.  Reporting only the post-fix
-success rate would hide that distinction.
-
-Run it with ``isaac eval-toolcalls --model nemotron-3-nano:4b``.
-"""
 
 from __future__ import annotations
 
@@ -58,15 +22,12 @@ __all__ = [
 
 @dataclass(frozen=True)
 class ToolCallCase:
-    """One prompt that should provoke exactly one known tool call."""
 
     id: str
     prompt: str
     expect_tool: str
 
 
-# Stub tools: realistic schemas, no side effects. Names and parameters mirror
-# the real ISAAC tools so the model sees the shapes it would see in production.
 STUB_TOOLS: list[dict[str, Any]] = [
     {
         "name": "web_search",
@@ -123,8 +84,6 @@ STUB_TOOLS: list[dict[str, Any]] = [
     },
 ]
 
-#: 20 cases, 4 per tool. Small enough to run on a laptop GPU in minutes,
-#: large enough that one flaky case moves the rate by 5 points, not 25.
 SUITE: list[ToolCallCase] = [
     ToolCallCase("ws1", "Who won the 2026 Formula 1 constructors' championship?", "web_search"),
     ToolCallCase("ws2", "Find the current population of Belo Horizonte.", "web_search"),
@@ -156,40 +115,32 @@ SYSTEM_PROMPT = (
 
 
 def stub_tool_schemas() -> list[dict[str, Any]]:
-    """Return the stub tools in OpenAI function-schema form."""
     return [{"type": "function", "function": dict(tool)} for tool in STUB_TOOLS]
 
 
 @dataclass
 class CaseResult:
-    """Outcome of a single case."""
 
     case_id: str
     expect_tool: str
-    outcome: str  # native | repaired | reflexion | unrecovered | wrong_tool | no_attempt | error
+    outcome: str
     got_tool: str = ""
     latency_s: float = 0.0
     raw_text: str = ""
     error: str = ""
-    #: The text held a recoverable call, whether or not this mode recovered it.
-    #: Lets a ``native``-mode baseline report what repair *would* have caught
-    #: without crediting itself for recovery it did not perform.
     salvageable: bool = False
 
     @property
     def attempted(self) -> bool:
-        """Did the model try to call a tool at all?"""
         return self.outcome in {"native", "repaired", "reflexion", "unrecovered", "wrong_tool"}
 
     @property
     def malformed(self) -> bool:
-        """Did the attempt arrive outside the provider's native channel?"""
         return self.outcome in {"repaired", "reflexion", "unrecovered"}
 
 
 @dataclass
 class ToolCallReport:
-    """Aggregate result of a suite run."""
 
     model: str
     mode: str
@@ -210,12 +161,10 @@ class ToolCallReport:
 
     @property
     def malformed_rate(self) -> float:
-        """Headline metric: malformed attempts / all attempts."""
         return self.malformed / self.attempts if self.attempts else 0.0
 
     @property
     def usable(self) -> int:
-        """Cases that yielded a correct, executable call after recovery."""
         return self._count("native") + self._count("repaired") + self._count("reflexion")
 
     @property
@@ -224,18 +173,11 @@ class ToolCallReport:
 
     @property
     def unrecovered_rate(self) -> float:
-        """Share of all cases still broken after recovery — the user-visible failure."""
         total = len(self.cases)
         return self._count("unrecovered") / total if total else 0.0
 
     @property
     def baseline_usable(self) -> int:
-        """Cases 1.3.x would have executed: native calls only.
-
-        Derived from the *same* model turns as :attr:`usable`, so the
-        before/after delta is attributable to the recovery policy alone with no
-        sampling variance between two separate runs.
-        """
         return self._count("native")
 
     @property
@@ -288,9 +230,6 @@ class ToolCallReport:
             f"  no attempt           {s['no_attempt']}",
             f"  errors               {s['error']}",
             "-" * 64,
-            # With no accepted attempt there is nothing to be malformed about.
-            # Printing "0.0%" there reads as a perfect score for a model that
-            # never got to answer, so say so instead.
             f"  MALFORMED RATE       {s['malformed_rate']:.1%}  "
             f"({s['malformed']}/{s['attempts']} attempts)"
             if s["attempts"]
@@ -298,10 +237,6 @@ class ToolCallReport:
         ]
 
         if self.mode == "constrained":
-            # There is no 1.3.x baseline to compare against here: the envelope
-            # replaces the native channel rather than recovering from it, and
-            # 1.3.x had no envelope mode at all. Printing a "BEFORE" figure
-            # would compare this run against itself.
             lines += [
                 f"  well-formed calls    {s['usable_rate']:.1%}  "
                 f"({s['usable']}/{s['cases']} cases, grammar-enforced)",
@@ -398,7 +333,6 @@ def run_suite(
     progress: bool = False,
     llm: Any | None = None,
 ) -> ToolCallReport:
-    """Run the tool-call suite against *model*."""
     from langchain_core.messages import HumanMessage, SystemMessage
 
     suite = list(cases if cases is not None else SUITE)
@@ -436,7 +370,6 @@ def run_suite(
 
         outcome, got, text, salvageable = _classify(ai, case, known, mode)
 
-        # Reflexion: one corrective retry for output nothing could parse.
         if outcome == "unrecovered" and mode == "repair" and reflexion:
             from isaac.agents.tool_repair import reflexion_prompt
 

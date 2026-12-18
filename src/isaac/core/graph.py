@@ -1,24 +1,3 @@
-"""LangGraph StateGraph builder — wires nodes and conditional edges.
-
-Call :func:`build_graph` to get a compiled graph, or :func:`build_and_run`
-to execute a full interactive session.
-
-Full topology
--------------
-::
-
-    START → Guard → {MultimodalInput | Perception | END}
-    MultimodalInput → Perception → {DirectResponse | Clarification}
-    Clarification → {END | Explorer} → Planner
-    DirectResponse → MetaLearner → {Planner | END}
-    Planner → {ParallelSynthesis | ConnectorExecution → Synthesis}
-    ParallelSynthesis → Reflection
-    Synthesis → {ComputerUse | Sandbox} → Reflection
-    Reflection → {SkillAbstraction → MetaLearner, Planner, END}
-
-Tool-call approvals are enforced by :class:`AgentLoop`; graph-hosted
-computer-use actions require an explicit ``ui_approval_callback`` in state.
-"""
 
 from __future__ import annotations
 
@@ -88,16 +67,8 @@ _CLARIFICATION = "clarification"
 
 
 def build_graph(*, checkpointer: Any | None = None) -> Any:
-    """Construct and compile the I.S.A.A.C. cognitive graph.
-
-    ``AgentLoop`` is the canonical primary execution engine for personal-agent
-    tasks; pass a LangGraph ``checkpointer`` (e.g. ``MemorySaver`` or a SQLite
-    saver) when persistent graph state across turns is required.
-    """
     graph = StateGraph(IsaacState)
 
-    # Wrap each node with the telemetry decorator so per-node duration /
-    # success metrics flow into the self-improvement engine.
     from isaac.core.telemetry import track_node
 
     graph.add_node(_GUARD, track_node(_GUARD)(guard_node))
@@ -127,11 +98,8 @@ def build_graph(*, checkpointer: Any | None = None) -> Any:
         },
     )
 
-    # MultimodalInput → Perception (always, after enriching messages)
     graph.add_edge(_MULTIMODAL_INPUT, _PERCEPTION)
 
-    # Conditional edge: simple queries go to DirectResponse (fast-path),
-    # everything else passes through Clarification (active-learning gate).
     graph.add_conditional_edges(
         _PERCEPTION,
         after_perception,
@@ -141,7 +109,6 @@ def build_graph(*, checkpointer: Any | None = None) -> Any:
         },
     )
 
-    # Clarification → END (when a question was asked) or Explorer (otherwise)
     graph.add_conditional_edges(
         _CLARIFICATION,
         after_clarification,
@@ -153,8 +120,6 @@ def build_graph(*, checkpointer: Any | None = None) -> Any:
 
     graph.add_edge(_DIRECT_RESPONSE, _META_LEARNER)
 
-    # Full pipeline continues: sequential work first gathers connector context;
-    # parallel sub-agents execute their own active frontier and go to reflection.
     graph.add_edge(_EXPLORER, _PLANNER)
     graph.add_conditional_edges(
         _PLANNER,
@@ -168,7 +133,6 @@ def build_graph(*, checkpointer: Any | None = None) -> Any:
     graph.add_edge(_PARALLEL_SYNTHESIS, _REFLECTION)
     graph.add_edge(_CONNECTOR_EXEC, _SYNTHESIS)
 
-    # Synthesis → ComputerUse OR Sandbox (based on active step mode)
     graph.add_conditional_edges(
         _SYNTHESIS,
         after_synthesis,
@@ -191,7 +155,6 @@ def build_graph(*, checkpointer: Any | None = None) -> Any:
         },
     )
 
-    # SkillAbstraction → MetaLearner (always — record outcome then route)
     graph.add_edge(_SKILL_ABSTRACTION, _META_LEARNER)
 
     graph.add_conditional_edges(
@@ -228,20 +191,17 @@ def _approve_ui_action(name: str, args: dict[str, Any], risk: int) -> bool:
 
 
 def _sanitize_user_input(user_input: str) -> str:
-    """Sanitize user input before entering the graph (fail-closed on error)."""
     from isaac.security.sanitizer import sanitize_input
 
     return sanitize_input(user_input)
 
 
 def build_and_run() -> int:
-    """Entry-point for ``python -m isaac``."""
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s  %(name)-30s  %(levelname)-7s  %(message)s",
     )
 
-    # Force UTF-8 on Windows so Unicode characters work in the terminal
     if sys.platform == "win32":
         import io
 
@@ -305,7 +265,6 @@ def build_and_run() -> int:
             if user_input.lower() in {"exit", "quit"}:
                 break
 
-            # Sanitize user input before it enters the cognitive graph (fail-closed)
             try:
                 user_input = _sanitize_user_input(user_input)
             except Exception as exc:
@@ -320,7 +279,6 @@ def build_and_run() -> int:
             if not user_input.strip():
                 continue
 
-            # Keep prior turns available to the graph and its direct-response path.
             state["messages"] = _prepare_turn_messages(state.get("messages", []), user_input)
             submitted_messages = list(state["messages"])
 
@@ -354,7 +312,6 @@ def build_and_run() -> int:
                 )
 
                 msgs = result.get("messages", [])
-                # DirectResponse already streams to stdout — skip reprinting
                 if not is_direct:
                     for msg in msgs:
                         if isinstance(msg, AIMessage):
@@ -389,7 +346,6 @@ def build_and_run() -> int:
     except KeyboardInterrupt:
         print("\nShutting down.")
     finally:
-        # Tear down the UI container if one was started
         shutdown_ui_executor()
         with contextlib.suppress(Exception):
             stop_scheduler()

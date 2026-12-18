@@ -1,23 +1,3 @@
-"""One command for the S5 and S6 report (T04, #77).
-
-Runs ISAAC (``AgentLoop``) and the minimal ReAct baseline on the same frozen
-personal-agent tasks, with the same model instance, tools, budgets and approval
-rules, then writes:
-
-- ``<out>/<stem>.isaac.json`` and ``<out>/<stem>.react.json``: every run;
-- ``<out>/<stem>.json``: S5, S6, CIs, permutation p-value, power;
-- ``<out>/<stem>.md``: the same as a readable report.
-
-The two systems are interleaved task by task inside each repetition, so slow
-drift (thermals, model cache) hits both equally. The analysis is fixed in
-``docs/evidence/T04/PREREGISTRATION.md``; do not change it after seeing results.
-
-Usage::
-
-    python evals/run_s5_s6.py --split test --repetitions 3
-    python evals/run_s5_s6.py --split dev --limit 4 --repetitions 1    # smoke run
-    python evals/run_s5_s6.py --from-results evals/results/s5_s6_x   # recompute only
-"""
 
 from __future__ import annotations
 
@@ -54,12 +34,6 @@ def _ollama_details(model: str) -> dict[str, Any]:
 
 
 def _append_progress(path: Path, record: dict[str, Any]) -> None:
-    """Append one JSON line and flush it to disk before the next run starts.
-
-    Added after run 1 was killed by the host with results held only in memory
-    (deviation D1 in docs/evidence/T04/PREREGISTRATION.md). Recording only: the
-    analysis still reads the final ``.isaac.json`` and ``.react.json`` files.
-    """
     with path.open("a", encoding="utf-8") as fh:
         fh.write(json.dumps(record) + "\n")
         fh.flush()

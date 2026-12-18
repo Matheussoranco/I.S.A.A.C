@@ -1,9 +1,3 @@
-"""Tests for the host-reach tools: path confinement and constitution gating.
-
-These cover the *safety boundary* — that fs_* tools refuse paths outside the
-allow-listed roots, and that the shell tool's constitutional gate hard-blocks
-catastrophic commands.
-"""
 
 from __future__ import annotations
 

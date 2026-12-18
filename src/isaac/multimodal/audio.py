@@ -1,17 +1,3 @@
-"""Multimodal Audio — local-first Speech-to-Text and Text-to-Speech.
-
-STT: faster-whisper (local, default); OpenAI Whisper API only when explicitly selected.
-TTS: pyttsx3 (local, offline) → kokoro (local neural); OpenAI TTS only when engine="openai".
-
-Both paths are lazy-imported so the module loads even without optional deps.
-
-Usage
------
-    from isaac.multimodal.audio import transcribe, speak
-
-    text = transcribe("recording.wav")          # STT
-    speak("Hello, I am I.S.A.A.C.")            # TTS
-"""
 
 from __future__ import annotations
 
@@ -34,12 +20,6 @@ def transcribe(
     language: str | None = None,
     provider: Literal["local", "openai"] = "local",
 ) -> str:
-    """Transcribe audio to text.
-
-    Runs local ``faster-whisper`` by default and never falls back silently to
-    a cloud provider. Pass ``provider="openai"`` to opt into the OpenAI
-    Whisper API explicitly.
-    """
     path = Path(audio_path)
     if not path.exists():
         raise FileNotFoundError(f"Audio file not found: {path}")
@@ -109,7 +89,6 @@ def speak(
     voice: str = "default",
     speed: float = 1.0,
 ) -> Path | None:
-    """Convert text to speech."""
     if engine == "auto":
         for _engine in ("pyttsx3", "kokoro"):
             try:
@@ -234,14 +213,12 @@ def _speak_openai(
         return out_path
 
 
-# Microphone capture (local only)
 
 
 def record_microphone(
     duration_seconds: float = 5.0,
     sample_rate: int = 16000,
 ) -> Path:
-    """Record from the default microphone and return a .wav file path."""
     try:
         import sounddevice as sd  # type: ignore[import-untyped]
         import soundfile as sf  # type: ignore[import-untyped]

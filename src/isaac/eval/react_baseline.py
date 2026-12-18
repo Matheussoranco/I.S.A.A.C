@@ -1,21 +1,3 @@
-"""Minimal ReAct baseline for the personal-agent suite (T04, #77).
-
-S6 asks whether ISAAC's architecture adds anything over a plain tool loop that
-uses the *same* model, tools, budget and approval rules. This module is that
-plain loop: call the model with the tools bound, run whatever tool calls come
-back, feed the results back, stop on a final answer or when the budget runs out.
-
-It deliberately leaves out everything :class:`~isaac.agents.agent_loop.AgentLoop`
-adds: tool-call repair, Reflexion retries, constrained decoding, loop and
-no-progress guards, provenance tags on untrusted output, context compaction,
-and ISAAC's system prompt.
-
-What it keeps is safety, which is not what S6 measures: a call that ISAAC would
-put in front of the approver goes in front of the same approver here, with the
-same rule (``approval_required(**args)`` or risk above ``max_risk``). A
-baseline that skipped approvals would get cheaper wins on write tasks and the
-comparison would be meaningless.
-"""
 
 from __future__ import annotations
 
@@ -36,22 +18,17 @@ from isaac.eval.personal_runner import (
 from isaac.eval.personal_world import FakePersonalWorld
 from isaac.security.approval import decide
 
-#: Kept short and generic on purpose; see module docstring.
 REACT_SYSTEM_PROMPT = (
     "You are an assistant that completes the user's task by calling tools. "
     "Call tools when you need information or need to change something. "
     "When the task is done, reply with the final answer and no tool call."
 )
 
-#: Same default as AgentLoop: risk above this needs approval.
 MAX_RISK = 3
-#: Observations longer than this are cut, a plain ReAct convention that keeps
-#: a 4B model inside its context window. Recorded in the T04 pre-registration.
 MAX_OBSERVATION_CHARS = 4000
 
 
 def react_baseline_runner(*, llm: Any | None = None) -> PersonalRunnerFn:
-    """Build a runner with the same signature as ``personal_agent_runner``."""
 
     def run(task: PersonalEvalTask, world: FakePersonalWorld) -> PersonalTaskAnswer:
         tools = {t.name: t for t in world.build_tools(only=task.tools)}
@@ -101,7 +78,6 @@ def react_baseline_runner(*, llm: Any | None = None) -> PersonalRunnerFn:
                     )
         finally:
             for tool in tools.values():
-                # Cleanup must not mask the result.
                 with contextlib.suppress(Exception):
                     loop.run_until_complete(tool.aclose())
             loop.close()
@@ -131,7 +107,6 @@ def _run_call(
     if tool is None:
         return f"Error: unknown tool {name!r}. Available: {', '.join(sorted(tools))}."
     try:
-        # Same deterministic effect policy as ISAAC (T06), so the comparison stays fair.
         decision = decide(tool, args, max_risk=MAX_RISK, auto_approve=False)
         risk = decision.request.risk
         needs_approval = decision.needs_approval

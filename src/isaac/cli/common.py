@@ -1,4 +1,3 @@
-"""Shared CLI logging and isolated command execution helpers."""
 
 from __future__ import annotations
 
@@ -6,7 +5,6 @@ import logging
 
 
 def setup_logging(verbose: bool = False) -> None:
-    """Configure standard CLI logging."""
     level = logging.DEBUG if verbose else logging.INFO
     logging.basicConfig(
         level=level,
@@ -15,11 +13,6 @@ def setup_logging(verbose: bool = False) -> None:
 
 
 def run_command(command: str, *, timeout: float = 60.0) -> str:
-    """Run a CLI command in an isolated subprocess and return its output.
-
-    Avoids ``typer.testing.CliRunner`` which mutates process-global
-    ``sys.stdout``/``sys.stderr`` and is not thread-safe in FastAPI workers.
-    """
     import os
     import shlex
     import subprocess

@@ -1,4 +1,3 @@
-"""Facts can be saved and found when the embedding model cannot be downloaded."""
 
 from __future__ import annotations
 

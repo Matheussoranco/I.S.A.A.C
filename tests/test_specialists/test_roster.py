@@ -1,8 +1,3 @@
-"""Offline tests for the built-in specialist roster.
-
-These tests never call ``.run()``, never touch an LLM, and never hit the
-network — they only inspect class attributes and the composed system prompt.
-"""
 
 from __future__ import annotations
 
@@ -73,7 +68,7 @@ def test_tool_names_are_real_tools(cls: type[Specialist]) -> None:
     valid = _registered_tool_names()
     names = cls().tool_names
     if names is None:
-        return  # None = all tools; nothing to validate
+        return
     for tool_name in names:
         assert tool_name in valid, f"{cls.__name__} references unknown tool {tool_name!r}"
 

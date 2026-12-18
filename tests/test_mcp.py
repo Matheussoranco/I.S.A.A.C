@@ -1,4 +1,3 @@
-"""MCP tool surface — schema/handler invariants and agent-tool dispatch."""
 
 from __future__ import annotations
 
@@ -20,17 +19,6 @@ def test_agent_tool_is_exposed() -> None:
 
 
 class TestHandlersActuallyCall:
-    """Invoke the local-only handlers for real.
-
-    Regression: five of the nine tools called an API that does not exist —
-    ``SemanticMemory.search``/``query_triples``, ``WebSearchConnector.search``,
-    ``SkillLibrary(str(...))`` whose ``__init__`` calls ``Path.mkdir``,
-    ``MemoryManager.recall(top_k=...)`` (the kwarg is ``k``), and
-    ``sandbox.executor.SandboxExecutor`` (the class is ``CodeExecutor``).
-    Every call raised AttributeError / TypeError / ImportError.  Asserting only
-    that a schema has a handler could not catch that — the handler has to be
-    *run*, and its output has to survive ``json.dumps`` to cross JSON-RPC.
-    """
 
     def test_skill_search_runs(self) -> None:
         out = mcp_tools.call_tool("isaac_skill_search", {"query": "anything"})
@@ -43,8 +31,6 @@ class TestHandlersActuallyCall:
         assert "combined_context" in out["results"]
 
     def test_code_execute_imports_and_degrades_cleanly(self) -> None:
-        # Without a Docker engine this must still return the error envelope
-        # rather than raising ImportError on the executor class name.
         out = mcp_tools.call_tool("isaac_code_execute", {"code": "print(1)"})
         json.dumps(out)
         assert set(out) == {"exit_code", "stdout", "stderr", "duration_ms"}

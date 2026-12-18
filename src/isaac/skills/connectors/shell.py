@@ -1,4 +1,3 @@
-"""Read-only host command connector; no interpreters or external processes."""
 
 from __future__ import annotations
 

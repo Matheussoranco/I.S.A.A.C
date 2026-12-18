@@ -1,8 +1,3 @@
-"""Tests for profile-aware configuration (Phase 1.2, Hermes-mirror).
-
-Hermetic: every test points ``ISAAC_HOME`` at a tmp dir so the real
-``~/.isaac`` is never touched.
-"""
 
 from __future__ import annotations
 
@@ -19,8 +14,6 @@ from isaac.config.settings import clear_settings_cache, get_settings
 def _isolated_home(tmp_path, monkeypatch):
     monkeypatch.setenv("ISAAC_HOME", str(tmp_path / ".isaac"))
     monkeypatch.delenv("ISAAC_PROFILE", raising=False)
-    # Neutralise the repo's real .env (baked into model_config at import):
-    # point every settings class at a nonexistent env file.
     from isaac.config import settings as st
 
     dead = str(tmp_path / "no-such.env")
@@ -95,7 +88,6 @@ def test_load_overrides_roundtrip():
     }
 
 
-# ── merge precedence: profile > env > default ─────────────────────────
 
 
 def test_default_value_when_nothing_set(monkeypatch):
@@ -121,7 +113,7 @@ def test_profile_deep_merge_keeps_sibling_fields():
     profiles.save_profile_overrides("default", {"llm": {"temperature": 0.9}})
     s = get_settings()
     assert s.llm.temperature == 0.9
-    assert s.llm.llm_provider == "ollama"  # untouched by the override
+    assert s.llm.llm_provider == "ollama"
 
 
 def test_inactive_profile_overrides_ignored(monkeypatch):
@@ -141,7 +133,7 @@ def test_invalid_override_warns_not_raises():
     clear_settings_cache()
     with pytest.warns(UserWarning, match="profile config.yaml"):
         s = get_settings()
-    assert s.llm.temperature == 0.2  # fell back to env/default
+    assert s.llm.temperature == 0.2
 
 
 def test_clear_settings_cache():
@@ -207,7 +199,7 @@ def test_cli_profiles_marks_active(runner):
     assert r.exit_code == 0, r.output
     assert "* default" in r.output
     assert "  work" in r.output
-    assert "ISAAC_PROFILE" in r.output  # sticky-hint
+    assert "ISAAC_PROFILE" in r.output
 
 
 def test_cli_profile_flag(runner, monkeypatch):
@@ -391,7 +383,6 @@ def test_cloud_stt_and_availability_use_the_same_profile_credential(
     if exported_key:
         monkeypatch.setenv("OPENAI_API_KEY", exported_key)
 
-    # Disable only the local backend and replace the remote SDK at its boundary.
     monkeypatch.setattr("isaac.multimodal.voice.stt.WhisperModel", None)
 
     class FakeOpenAI:
@@ -412,9 +403,7 @@ def test_cloud_stt_and_availability_use_the_same_profile_credential(
     audio.write_bytes(b"test audio")
     assert get_credential("openai") == expected
     assert credential_available("openai") is bool(expected)
-    # Default STTManager never attaches cloud providers silently (#127).
     assert STTManager().providers == []
-    # Explicit cloud opt-in resolves the active profile's OpenAI credential.
     stt = STTManager(cloud_priority=["openai"])
     if expected:
         assert stt.transcribe(audio) == "heard"
@@ -528,7 +517,6 @@ def test_profile_storage_fails_closed_on_invalid_dotenv(store, tmp_path, monkeyp
         "user_profile": UserProfile,
     }[store]
     with pytest.raises(ProfileConfigError, match="Invalid environment settings"):
-        # Close any unexpectedly opened SQLite store, including when testing the old behavior.
         opened = open_store()
         if isinstance(opened, (KanbanBoard, LongTermMemory)):
             opened.close()

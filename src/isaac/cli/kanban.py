@@ -1,4 +1,3 @@
-"""``isaac kanban``: the task board that the agent's kanban tools use."""
 
 from __future__ import annotations
 
@@ -35,14 +34,12 @@ def _line(task: Task) -> str:
 
 @kanban_app.command("init")
 def init_board() -> None:
-    """Create the board. Other commands also do this when needed."""
     with _open_board() as board:
         typer.echo(f"Board ready at {board.db_path}")
 
 
 @kanban_app.command("list")
 def list_tasks(json_output: bool = typer.Option(False, "--json", help="Output as JSON.")) -> None:
-    """Show every task by column."""
     with _open_board() as board:
         if json_output:
             typer.echo(board.board_json())
@@ -68,7 +65,6 @@ def add_task(
         list[str] | None, typer.Option(help="ID of a task that must finish first.")
     ] = None,
 ) -> None:
-    """Create a task."""
     with _open_board() as board:
         task = board.create_task(
             title, description, priority=priority, assignee=assignee, depends_on=after
@@ -80,7 +76,6 @@ def add_task(
 def show_task(
     task_id: str, json_output: bool = typer.Option(False, "--json", help="Output as JSON.")
 ) -> None:
-    """Show one task with its comments."""
     with _open_board() as board:
         task = board.get_task(task_id)
         if task is None:
@@ -106,14 +101,12 @@ def show_task(
 def move_task(
     task_id: str, column: str = typer.Argument(help=f"One of: {', '.join(COLUMNS)}.")
 ) -> None:
-    """Move a task to another column."""
     with _open_board() as board:
         typer.echo(f"{task_id} is now {board.move_task(task_id, column).status}")
 
 
 @kanban_app.command("assign")
 def assign_task(task_id: str, assignee: str) -> None:
-    """Assign a task to a profile."""
     with _open_board() as board:
         board.assign_task(task_id, assignee)
         typer.echo(f"Assigned {task_id} to {assignee}")
@@ -121,7 +114,6 @@ def assign_task(task_id: str, assignee: str) -> None:
 
 @kanban_app.command("complete")
 def complete_task(task_id: str) -> None:
-    """Finish a task. Tasks that were waiting for it become ready."""
     with _open_board() as board:
         board.complete_task(task_id)
         typer.echo(f"Completed {task_id}")
@@ -129,7 +121,6 @@ def complete_task(task_id: str) -> None:
 
 @kanban_app.command("block")
 def block_task(task_id: str, reason: str = typer.Argument("")) -> None:
-    """Mark a task as blocked."""
     with _open_board() as board:
         board.block_task(task_id, reason)
         typer.echo(f"Blocked {task_id}")
@@ -137,7 +128,6 @@ def block_task(task_id: str, reason: str = typer.Argument("")) -> None:
 
 @kanban_app.command("link")
 def link_tasks(task_id: str, depends_on: str) -> None:
-    """Make a task wait for another one."""
     with _open_board() as board:
         board.link_tasks(task_id, depends_on)
         typer.echo(f"{task_id} now waits for {depends_on}")
@@ -145,7 +135,6 @@ def link_tasks(task_id: str, depends_on: str) -> None:
 
 @kanban_app.command("comment")
 def comment_task(task_id: str, body: str) -> None:
-    """Add a comment to a task."""
     with _open_board() as board:
         board.add_comment(task_id, body, author="user")
         typer.echo(f"Commented on {task_id}")

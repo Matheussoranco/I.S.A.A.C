@@ -1,4 +1,3 @@
-"""Interpret a bounded symbolic expression language without executing Python."""
 
 from __future__ import annotations
 
@@ -13,7 +12,6 @@ MAX_VARIABLES = 1024
 
 
 def parse_constraint(text: str) -> ast.expr:
-    """Parse an expression, or one name assignment interpreted as an equation."""
     if not isinstance(text, str) or not text.strip() or len(text) > 4096:
         raise ValueError("A constraint must be a nonempty string of at most 4096 characters")
     tree = ast.parse(text, mode="exec")
@@ -47,7 +45,6 @@ def validate_name(name: str) -> None:
 
 
 def evaluate_constraint(tree: ast.expr, variables: dict[str, Any], z3: Any) -> Any:
-    """Only explicit literals, symbols, arithmetic and Boolean constructors exist."""
     binary = {
         ast.Add: operator.add,
         ast.Sub: operator.sub,

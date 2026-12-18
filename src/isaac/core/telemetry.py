@@ -1,19 +1,3 @@
-"""Telemetry decorator — wraps any cognitive node so per-run metrics are
-captured and forwarded to the performance tracker.
-
-Usage::
-
-    @track_node("perception")
-    def perception_node(state): ...
-
-The decorator captures:
-* duration in milliseconds
-* observed outcome (True / False / unknown), separate from task correctness
-* iteration & session id (read from state)
-* error message (truncated to 500 chars)
-
-It is fail-safe — telemetry errors are swallowed so they never crash the graph.
-"""
 
 from __future__ import annotations
 
@@ -30,7 +14,6 @@ R = TypeVar("R")
 
 
 def observed_success(value: Any) -> bool | None:
-    """Extract an explicit execution outcome; normal return alone is unknown."""
     if isinstance(value, Mapping):
         if value.get("errors") or value.get("error"):
             return False
@@ -54,7 +37,6 @@ def observed_success(value: Any) -> bool | None:
 
 
 def track_node(node_name: str) -> Callable[[Callable[P, R]], Callable[P, R]]:
-    """Wrap a node function with timing + success tracking."""
 
     def decorator(func: Callable[P, R]) -> Callable[P, R]:
         @functools.wraps(func)
@@ -86,7 +68,7 @@ def track_node(node_name: str) -> Callable[[Callable[P, R]], Callable[P, R]]:
                         session_id=session_id,
                         error=err,
                     )
-                except Exception:  # never let telemetry break the graph
+                except Exception:
                     pass
 
         return wrapper
@@ -95,7 +77,6 @@ def track_node(node_name: str) -> Callable[[Callable[P, R]], Callable[P, R]]:
 
 
 def track_skill(skill_name: str) -> Callable[[Callable[P, R]], Callable[P, R]]:
-    """Wrap a skill callable with success / duration tracking."""
 
     def decorator(func: Callable[P, R]) -> Callable[P, R]:
         @functools.wraps(func)

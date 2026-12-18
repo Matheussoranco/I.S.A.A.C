@@ -1,18 +1,3 @@
-"""Self-Improvement Meta-Learner — tracks task outcomes and drives adaptive strategy selection.
-
-Stores every task execution in SQLite with:
-  - task description (embedding-friendly)
-  - strategy used (analogy/beam/object/llm/refinement/direct)
-  - success/failure + error type
-  - duration and token cost
-  - iteration count
-
-Provides:
-  - get_best_strategy(task_description) → ranked strategy list
-  - get_stats(task_type) → aggregated metrics
-  - record(…) → write outcome after each graph run
-  - analyse_failures() → cluster common error patterns
-"""
 
 from __future__ import annotations
 
@@ -59,7 +44,6 @@ CREATE TABLE IF NOT EXISTS strategy_scores (
 
 
 class MetaLearner:
-    """SQLite-backed task outcome tracker with adaptive strategy ranking."""
 
     def __init__(self, db_path: str | Path | None = None) -> None:
         self._lock = threading.RLock()
@@ -89,7 +73,6 @@ class MetaLearner:
         output_tokens: int = 0,
         session_id: str = "",
     ) -> None:
-        """Persist a single task outcome."""
         with self._lock, self._conn:
             ts = datetime.now(UTC).isoformat()
             self._conn.execute(
@@ -144,7 +127,6 @@ class MetaLearner:
             )
 
     def get_best_strategy(self, task_type: str = "general") -> list[dict[str, Any]]:
-        """Return strategies ranked by success rate (win-rate then speed)."""
         rows = self._conn.execute(
             """SELECT strategy, wins, losses,
                       CAST(wins AS REAL)/(wins+losses+1) AS win_rate,
@@ -157,7 +139,6 @@ class MetaLearner:
         return [dict(r) for r in rows]
 
     def get_stats(self, task_type: str | None = None) -> dict[str, Any]:
-        """Return aggregated performance statistics."""
         where = "WHERE task_type=?" if task_type else ""
         params: tuple = (task_type,) if task_type else ()
 
@@ -196,7 +177,6 @@ class MetaLearner:
         }
 
     def analyse_failures(self, limit: int = 100) -> dict[str, Any]:
-        """Cluster recent failures by error type and return patterns."""
         rows = self._conn.execute(
             "SELECT error_type, error_msg, strategy, task_type FROM task_outcomes "
             "WHERE success=0 ORDER BY ts DESC LIMIT ?",
@@ -236,12 +216,6 @@ _learner: MetaLearner | None = None
 
 
 def _configured_db_path() -> Path | None:
-    """Return ``ISAAC_META_LEARNER_DB_PATH`` when set, else ``None``.
-
-    The setting existed since 0.4.0 but was never consulted — every process
-    opened the hardcoded default.  Honouring it is what lets the ablation
-    harness give each arm its own isolated history.
-    """
     try:
         from isaac.config.settings import get_settings
 
@@ -252,7 +226,6 @@ def _configured_db_path() -> Path | None:
 
 
 def get_learner() -> MetaLearner:
-    """Return the process-wide :class:`MetaLearner` (created on first use)."""
     global _learner
     if _learner is None:
         _learner = MetaLearner(_configured_db_path())
@@ -260,7 +233,6 @@ def get_learner() -> MetaLearner:
 
 
 def reset_learner() -> None:
-    """Close and drop the cached learner so the next call re-reads settings."""
     global _learner
     if _learner is not None:
         try:

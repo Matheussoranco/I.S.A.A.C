@@ -1,23 +1,3 @@
-"""ARC-AGI benchmark adapter — load ARC-AGI-1 tasks as :class:`EvalTask` suites.
-
-ARC-AGI (Chollet, 2019 — https://github.com/fchollet/ARC-AGI) is a public,
-ungated benchmark of abstraction-and-reasoning puzzles: infer a grid
-transformation from a few training pairs, apply it to test inputs. It is one
-of the public benchmarks named by the ROADMAP-1.0 §1 evidence gate, and the
-cheapest-signal-first choice from WS1 (the solver already ships in
-:mod:`isaac.arc`).
-
-Usage::
-
-    isaac eval <dir-with-task-jsons> --format arc
-    isaac eval --format arc --download          # fetch the public dataset first
-
-Scoring: a task passes only when **every** test output grid matches the
-ground truth exactly (all-cells, all-pairs). This is *stricter* than the
-official leaderboard protocol, which allows two attempts per test input
-(pass@2); the solver produces a single attempt, so a score here is a
-conservative lower bound on the official metric.
-"""
 
 from __future__ import annotations
 
@@ -37,13 +17,6 @@ ARC_SPLITS = ("training", "evaluation")
 
 
 def score_arc_answer(answer_text: str, ground_truth_json: str) -> tuple[bool, str]:
-    """Exact-match every predicted test grid against the ground truth.
-
-    ``answer_text`` is the runner's JSON list of predicted grids (``null`` for
-    unanswered pairs); ``ground_truth_json`` is the JSON list of expected
-    grids. Returns ``(passed, detail)`` and never raises — a malformed answer
-    scores as failed, matching the harness's one-bad-task-never-aborts rule.
-    """
     expected = json.loads(ground_truth_json)
     try:
         predicted = json.loads(answer_text)
@@ -60,9 +33,6 @@ def load_arc_tasks(
     *,
     time_budget_s: float = 30.0,
 ) -> list[EvalTask]:
-    """Load every ``*.json`` ARC task in a split directory (official format:
-    one file per task, ``{"train": [...], "test": [...]}``, id = file stem).
-    """
     split = Path(split_dir)
     task_files = sorted(split.glob("*.json"))
     if not task_files:
@@ -101,7 +71,6 @@ def load_arc_tasks(
 
 
 def arc_runner(split_dir: str | Path, llm: object | None = None):
-    """Deprecated symbolic ARC runner (archived at git tag ``archive/pre-p2-arc``)."""
     raise RuntimeError(
         "The bundled ARC symbolic solver (isaac.arc) was archived at git tag "
         "'archive/pre-p2-arc'. Use default_runner() with an LLM or checkout that tag."
@@ -109,9 +78,6 @@ def arc_runner(split_dir: str | Path, llm: object | None = None):
 
 
 def download_arc(dest: str | Path | None = None) -> Path:
-    """Download the public ARC-AGI-1 dataset (training + evaluation splits)
-    from the official GitHub repository. No auth, no gating.
-    """
     if dest is None:
         from isaac.config.settings import get_settings
 
@@ -129,7 +95,6 @@ def download_arc(dest: str | Path | None = None) -> Path:
     with zipfile.ZipFile(io.BytesIO(payload)) as zf:
         for member in zf.namelist():
             parts = Path(member).parts
-            # <repo>-master/data/<split>/<task>.json
             if (
                 len(parts) == 4
                 and parts[1] == "data"

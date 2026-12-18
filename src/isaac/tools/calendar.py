@@ -1,7 +1,3 @@
-"""Calendar Tool — CalDAV / Google Calendar integration.
-
-Write operations carry risk_level 4 and require approval.
-"""
 
 from __future__ import annotations
 
@@ -85,7 +81,6 @@ def _save_event(client: Any, vcal: str) -> None:
 
 
 class CalendarReadTool(IsaacTool):
-    """Read upcoming calendar events via CalDAV."""
 
     name = "calendar_read"
     effect = Effect.READ
@@ -101,7 +96,6 @@ class CalendarReadTool(IsaacTool):
     }
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        """Fetch upcoming events."""
         client = _caldav_client()
         if client is None:
             return ToolResult(
@@ -124,7 +118,6 @@ class CalendarReadTool(IsaacTool):
 
 
 class CalendarWriteTool(IsaacTool):
-    """Create a calendar event.  Risk 4 — requires approval."""
 
     name = "calendar_write"
     effect = Effect.IRREVERSIBLE
@@ -144,7 +137,6 @@ class CalendarWriteTool(IsaacTool):
     }
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        """Create an event."""
         client = _caldav_client()
         if client is None:
             return ToolResult(success=False, error="CalDAV not configured.")

@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# I.S.A.A.C. Installer — curl | bash
-# Auto-provisions Docker, Ollama, and the default model, then installs isaac-agent.
 
 set -euo pipefail
 
@@ -40,7 +38,6 @@ ensure_docker() {
     info "Installing Docker..."
     case "$OS" in
         linux)
-            # Try apt (Debian/Ubuntu), then dnf (Fedora), then pacman (Arch)
             if command -v apt >/dev/null 2>&1; then
                 sudo apt update && sudo apt install -y docker.io
             elif command -v dnf >/dev/null 2>&1; then

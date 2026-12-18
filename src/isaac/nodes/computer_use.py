@@ -1,17 +1,3 @@
-"""ComputerUse Node — screenshot → vision LLM → UIAction execution loop.
-
-This node drives the virtual-desktop automation cycle:
-
-1. Acquire a screenshot from the UI sandbox container.
-2. Ask the vision LLM whether the active ``PlanStep`` is complete.
-3. If not complete, execute the suggested ``UIAction`` via ``UIExecutor``.
-4. Record the ``UIActionResult`` (before/after screenshots).
-5. Repeat until the LLM declares success OR ``max_ui_cycles`` is reached.
-
-The container lifecycle is managed externally via the ``_UI_EXECUTOR``
-module-level singleton (started lazily, kept alive across cycles, torn down
-by the ``build_and_run`` REPL on exit).
-"""
 
 from __future__ import annotations
 
@@ -37,7 +23,6 @@ _ui_executor: Any = None
 
 
 def get_ui_executor() -> Any:
-    """Return the module-level ``UIExecutor``, starting it if needed."""
     global _ui_executor
     if _ui_executor is None:
         from isaac.sandbox.ui_executor import UIExecutor
@@ -49,7 +34,6 @@ def get_ui_executor() -> Any:
 
 
 def shutdown_ui_executor() -> None:
-    """Public hook — call from REPL teardown to stop the UI container."""
     global _ui_executor
     if _ui_executor is not None:
         _ui_executor.stop()
@@ -141,12 +125,6 @@ def _dict_to_ui_action(d: dict[str, Any]) -> UIAction:
 
 
 def _approve_ui_action(state: IsaacState, action: UIAction) -> bool:
-    """Ask the graph host to approve a side-effecting UI action.
-
-    The graph has no implicit human-in-the-loop edge for this node.  Requiring
-    an explicit callback therefore fails closed for every caller that has not
-    deliberately installed an approval channel.
-    """
     if action.type in {"screenshot", "wait"}:
         return True
     callback = state.get("ui_approval_callback")
@@ -163,7 +141,6 @@ def _approve_ui_action(state: IsaacState, action: UIAction) -> bool:
 
 
 def computer_use_node(state: IsaacState) -> dict[str, Any]:
-    """LangGraph node: ComputerUse."""
     from datetime import datetime
 
     from isaac.config.settings import settings

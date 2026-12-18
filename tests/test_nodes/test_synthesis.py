@@ -1,4 +1,3 @@
-"""Tests for the Synthesis node."""
 
 from __future__ import annotations
 

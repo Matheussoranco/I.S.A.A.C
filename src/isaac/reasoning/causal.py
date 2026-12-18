@@ -1,27 +1,3 @@
-"""Causal reasoning — induce causal graphs from observations and answer
-counterfactual / interventional queries.
-
-Approach
---------
-
-1. **Variable discovery** — accept either pre-extracted (variable, value)
-   tuples or raw episodic event strings (we extract token-level features).
-2. **Structure learning** — a lightweight PC-style constraint-based
-   procedure: edges between variables whose χ²/MI exceeds a threshold,
-   pruned by conditional independence over candidate parents.
-3. **Mechanisms** — each child variable gets a tabular conditional
-   distribution P(child | parents) estimated from observations.
-4. **Inference** — supports observational ``P(Y | X=x)``, interventional
-   ``P(Y | do(X=x))`` (cuts incoming edges to X), and counterfactual queries
-   via twin-network simulation.
-
-Dependencies are kept minimal: pure-Python + numpy. networkx is used if
-available for nicer graph queries.
-
-This is not a full do-calculus engine, but it's a real causal layer that
-makes I.S.A.A.C. capable of reasoning about *why* and *what-if* — a
-distinguishing feature of top-tier neuro-symbolic systems.
-"""
 
 from __future__ import annotations
 
@@ -41,7 +17,6 @@ Observation = dict[str, Any]
 
 @dataclass
 class CausalGraph:
-    """Directed acyclic graph over named variables with tabular CPTs."""
 
     nodes: set[str] = field(default_factory=set)
     edges: set[tuple[str, str]] = field(default_factory=set)
@@ -134,7 +109,6 @@ def learn_structure(
     max_cond_set: int = 2,
     variable_order: Sequence[str] | None = None,
 ) -> CausalGraph:
-    """Discover causal structure from observations."""
     variables = sorted({k for obs in observations for k in obs})
     if variable_order:
         variables = [v for v in variable_order if v in variables] + [
@@ -143,7 +117,6 @@ def learn_structure(
 
     graph = CausalGraph(nodes=set(variables))
 
-    # Phase 1+2: undirected skeleton
     skeleton: set[frozenset[str]] = set()
     for i, x in enumerate(variables):
         for y in variables[i + 1 :]:
@@ -151,12 +124,10 @@ def learn_structure(
             if mi > mi_threshold:
                 skeleton.add(frozenset({x, y}))
 
-    # Phase 3: prune via conditional independence
     pruned = set()
     for edge in list(skeleton):
         x, y = tuple(edge)
         candidates = [v for v in variables if v not in edge]
-        # Try empty, size-1, size-2 separating sets
         for size in range(0, max_cond_set + 1):
             from itertools import combinations
 
@@ -170,13 +141,11 @@ def learn_structure(
                 break
     skeleton -= pruned
 
-    # Phase 4: orient by variable_order
     rank = {v: i for i, v in enumerate(variables)}
     for edge in skeleton:
         x, y = sorted(edge, key=lambda v: rank[v])
         graph.edges.add((x, y))
 
-    # Phase 5: CPTs
     _fit_cpts(graph, observations)
     return graph
 
@@ -210,14 +179,12 @@ def predict(
     evidence: Observation | None = None,
     interventions: Observation | None = None,
 ) -> dict[Any, float]:
-    """Estimate ``P(target | evidence, do(interventions))``."""
     evidence = evidence or {}
     interventions = interventions or {}
 
     if target in interventions:
         return {interventions[target]: 1.0}
 
-    # When intervening, we copy the graph and sever incoming edges to do(X).
     g = _intervene(graph, interventions)
 
     parents = g.parent_order.get(target, [])
@@ -231,7 +198,6 @@ def predict(
         key = tuple(parent_assignment[p] for p in parents)
         return _normalise(cpt.get(key, Counter()))
 
-    # Otherwise: marginalise unobserved parents using their predicted distrs
     posterior: dict[Any, float] = defaultdict(float)
     parent_dists = {
         p: predict(g, p, evidence=evidence, interventions=interventions)
@@ -277,16 +243,12 @@ def counterfactual(
     intervention: Observation,
     target: str,
 ) -> dict[Any, float]:
-    """Twin-network counterfactual: "given factual world ``factual`` was
-    observed, what would ``target`` have been if we had set ``intervention``?"
-    """
     held_evidence = {k: v for k, v in factual.items() if k not in intervention}
     return predict(graph, target, evidence=held_evidence, interventions=intervention)
 
 
 @dataclass
 class CausalReasoner:
-    """High-level façade combining structure learning and inference."""
 
     graph: CausalGraph = field(default_factory=CausalGraph)
     observations: list[Observation] = field(default_factory=list)
@@ -307,7 +269,6 @@ class CausalReasoner:
         return counterfactual(self.graph, factual, intervention, target)
 
     def from_episodic(self, limit: int = 200) -> CausalReasoner:
-        """Pull recent episodic memories and treat each as one observation."""
         try:
             from isaac.memory.episodic import get_episodic_memory
 
@@ -325,7 +286,6 @@ class CausalReasoner:
     def _episode_to_obs(episode: Any) -> Observation | None:
         if isinstance(episode, dict):
             return {k: v for k, v in episode.items() if isinstance(v, (str, int, float, bool))}
-        # Fallback: try dataclass-like attrs
         try:
             return {
                 k: v for k, v in episode.__dict__.items() if isinstance(v, (str, int, float, bool))

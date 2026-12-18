@@ -1,11 +1,3 @@
-"""Persistent run traces — every agent run leaves an inspectable record.
-
-The ``AgentLoop`` already streams events (``iteration``, ``tool_call``,
-``tool_result``, ``final``, ...) through its ``on_event`` hook; the
-:class:`TraceStore` persists that stream to SQLite so a run can be inspected
-after the fact (``isaac trace`` / ``isaac trace <run_id>``) — the
-observability requirement of ROADMAP-1.0 ("per-run traces persisted").
-"""
 
 from __future__ import annotations
 
@@ -53,7 +45,6 @@ def default_trace_db() -> Path:
 
 
 class TraceStore:
-    """SQLite-backed store of agent runs and their event streams."""
 
     def __init__(
         self,

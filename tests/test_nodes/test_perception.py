@@ -1,4 +1,3 @@
-"""Tests for the Perception node."""
 
 from __future__ import annotations
 
@@ -50,11 +49,10 @@ class TestPerceptionNode:
 
         assert result["current_phase"] == "perception"
         wm: WorldModel = result["world_model"]
-        assert len(wm.observations) > 0  # raw response captured
+        assert len(wm.observations) > 0
 
     def test_multimodal_input_extracts_task_mode(self) -> None:
         state = make_initial_state()
-        # Simulate a multimodal message: text part + base64 screenshot part
         state["messages"] = [
             HumanMessage(
                 content=[
@@ -103,7 +101,6 @@ class TestPerceptionNode:
             result = perception_node(state)
 
         wm: WorldModel = result["world_model"]
-        # gui_state should have been populated with the screenshot
         if wm.gui_state is not None:
             assert wm.gui_state.screenshot_b64 == "aGVsbG8="
 

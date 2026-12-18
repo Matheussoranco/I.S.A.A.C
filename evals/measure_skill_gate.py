@@ -1,17 +1,3 @@
-"""Measure the skill promotion gate on real LLM-generalised skills.
-
-The unit tests prove the gate rejects hand-built broken candidates.  That is
-not the same as knowing how often it fires on *actual* model output, which is
-the number worth reporting.  This script reproduces exactly what
-``skill_abstraction_node`` does — take concrete task code, ask the model to
-generalise it into a reusable function — and pushes each result through
-:class:`~isaac.memory.skill_library.SkillLibrary`'s gate, then prints the
-promote/reject counts and the reasons.
-
-Usage::
-
-    python evals/measure_skill_gate.py --out evals/results/skill_gate.json
-"""
 
 from __future__ import annotations
 
@@ -25,9 +11,6 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "src"))
 
-#: Concrete, task-shaped snippets of the kind Reflection hands to the
-#: abstraction node.  Deliberately varied: some are trivially generalisable,
-#: some carry task-local state that a careless generalisation will strand.
 SNIPPETS: list[tuple[str, str]] = [
     (
         "count_words",
@@ -103,8 +86,6 @@ def main() -> int:
     llm = get_llm("strong")
     records: list[dict] = []
 
-    # ignore_cleanup_errors: ChromaDB keeps handles open on Windows and the
-    # teardown otherwise raises after the measurement has already succeeded.
     with tempfile.TemporaryDirectory(prefix="isaac-gate-", ignore_cleanup_errors=True) as tmp:
         lib = SkillLibrary(Path(tmp))
         for name, concrete in SNIPPETS:

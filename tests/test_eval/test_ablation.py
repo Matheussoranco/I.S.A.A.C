@@ -1,12 +1,3 @@
-"""Tests for the self-improvement ablation harness (1.5.0, roadmap WS6).
-
-A measurement harness that can quietly flatter its own intervention is worse
-than none, so these tests target the properties that keep the result honest:
-arms stay isolated, "flat" is reachable, a real effect is still detected, and
-the statistics do not manufacture significance out of three trials.
-
-Fully offline — the runner is injected.
-"""
 
 from __future__ import annotations
 
@@ -82,8 +73,6 @@ class TestVerdict:
         assert rep.verdict == "flat"
 
     def test_a_one_task_wobble_is_flat_not_positive(self) -> None:
-        """The suite cannot resolve a single task flipping once — saying so is
-        the whole reason the verdict is computed rather than eyeballed."""
         ids = ["t1", "t2", "t3", "t4"]
         on = [[True, True, True, False], [True, True, False, False], [True, True, False, False]]
         off = [[True, True, False, False]] * 3
@@ -112,7 +101,6 @@ class TestVerdict:
         assert rep.verdict == "negative"
 
     def test_high_variance_masks_a_small_gap(self) -> None:
-        """Noisy arms must not be reported as an effect."""
         ids = [f"t{i}" for i in range(1, 9)]
         on = [[True] * 8, [False] * 8, [True] * 4 + [False] * 4]
         off = [[False] * 8, [True] * 8, [True] * 3 + [False] * 5]
@@ -124,8 +112,6 @@ class TestVerdict:
 
 class TestStatistics:
     def test_task_pairing_beats_trial_pairing_for_power(self) -> None:
-        """The bug this test locks down: at 3 trials the trial-level test can
-        never reach p<0.05, so it must not be the primary statistic."""
         ids = [f"t{i}" for i in range(1, 13)]
         on = [[True] * 12] * 3
         off = [[False] * 12] * 3
@@ -173,7 +159,6 @@ class TestRunAblation:
         assert rep.n_trials("on") == 2
         assert rep.n_trials("off") == 2
         assert rep.mean("on") == 1.0
-        # 3 tasks x (1 warmup + 2 arms x 2 trials)
         assert len(runner.calls) == 15
 
     def test_each_arm_gets_the_right_flag(self, tmp_path: Path) -> None:
@@ -312,8 +297,6 @@ class TestSimulation:
         assert res.gap_closed > 0.5
 
     def test_zero_attention_is_indistinguishable_from_the_baseline(self) -> None:
-        """If the planner ignores the ranking, the mechanism cannot help — the
-        simulation must show that rather than crediting it anyway."""
         res = simulate_selection(rounds=80, repeats=12, attention=0.0, seed=3)
 
         assert abs(res.delta) < 0.1

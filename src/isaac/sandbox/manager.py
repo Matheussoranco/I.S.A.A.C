@@ -1,14 +1,3 @@
-"""Docker container lifecycle manager.
-
-Handles image verification, container creation, and tear-down.  All
-operations go through the Docker SDK — never through ``subprocess``.
-
-Computer-Use additions
-----------------------
-* ``exec_command``       — run an arbitrary command in a *running* container
-* ``take_screenshot``   — capture the virtual display via ``scrot``
-* ``execute_ui_action`` — map a ``UIAction`` to ``xdotool`` commands and run
-"""
 
 from __future__ import annotations
 
@@ -31,7 +20,6 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-# xdotool command builder (pure function — no I/O)
 
 
 def _build_xdotool_command(action: UIAction) -> list[str]:  # type: ignore[name-defined]
@@ -60,8 +48,6 @@ def _build_xdotool_command(action: UIAction) -> list[str]:  # type: ignore[name-
         return ["xdotool", "key", action.key or "Return"]
     if t == "scroll":
         btn = "4" if action.scroll_direction in ("up", "left") else "5"
-        # Use xdotool's built-in --repeat flag; avoids embedding shell
-        # metacharacters (";") as argv tokens which Docker exec ignores.
         return ["xdotool", "click", "--repeat", str(max(1, action.scroll_amount)), btn]
     if t == "drag":
         return [
@@ -82,12 +68,10 @@ def _build_xdotool_command(action: UIAction) -> list[str]:  # type: ignore[name-
     if t == "wait":
         ms = min(max(action.duration_ms or 500, 1), 5_000)
         return ["sleep", str(ms / 1000)]
-    # screenshot or unknown — no-op placeholder (scrot called separately)
     return ["true"]
 
 
 class SandboxManager:
-    """Create, track, and destroy ephemeral Docker containers."""
 
     def __init__(self, image: str, policy: SecurityPolicy) -> None:
         self._image = image
@@ -114,7 +98,6 @@ class SandboxManager:
         volumes: dict[str, dict[str, str]] | None = None,
         environment: dict[str, str] | None = None,
     ) -> Container:
-        """Create (but do not start) an ephemeral container."""
         kwargs = self._policy.to_container_kwargs()
         container: Container = self._client.containers.create(
             image=self._image,
@@ -129,12 +112,10 @@ class SandboxManager:
         return container
 
     def start(self, container: Container) -> None:
-        """Start a previously created container."""
         container.start()
         logger.debug("Container %s started.", container.short_id)
 
     def wait(self, container: Container, timeout: int | None = None) -> int:
-        """Block until the container exits.  Returns the exit code."""
         t = timeout or self._policy.timeout_seconds
         try:
             result = container.wait(timeout=t)
@@ -146,13 +127,11 @@ class SandboxManager:
         return exit_code
 
     def logs(self, container: Container) -> tuple[str, str]:
-        """Return ``(stdout, stderr)`` from the container."""
         stdout = container.logs(stdout=True, stderr=False).decode(errors="replace")
         stderr = container.logs(stdout=False, stderr=True).decode(errors="replace")
         return stdout, stderr
 
     def destroy(self, container: Container) -> None:
-        """Force-remove the container and reclaim resources."""
         try:
             container.remove(force=True)
             logger.debug("Container %s destroyed.", container.short_id)
@@ -160,7 +139,6 @@ class SandboxManager:
             logger.error("Failed to destroy container %s: %s", container.short_id, exc)
 
     def close(self) -> None:
-        """Close the underlying Docker client."""
         self._client.close()
 
     def exec_command(
@@ -171,7 +149,6 @@ class SandboxManager:
         environment: dict[str, str] | None = None,
         workdir: str = "/workspace",
     ) -> tuple[int, str, str]:
-        """Execute *cmd* inside a *running* container."""
         env = environment or {}
         result = container.exec_run(
             cmd,
@@ -198,7 +175,6 @@ class SandboxManager:
         container: Container,
         display: str = ":99",
     ) -> bytes:
-        """Capture the virtual display as PNG bytes via ``scrot``."""
         sc_path = "/tmp/isaac_screen.png"
         exit_code, _, stderr = self.exec_command(
             container,
@@ -226,7 +202,6 @@ class SandboxManager:
         action: UIAction,  # type: ignore[name-defined]
         display: str = ":99",
     ) -> UIActionResult:  # type: ignore[name-defined]
-        """Map *action* to xdotool commands, execute, capture before/after screenshots."""
         from isaac.core.state import UIActionResult
 
         t0 = time.perf_counter()

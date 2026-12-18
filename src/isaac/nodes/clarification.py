@@ -1,25 +1,3 @@
-"""Clarification node — active-learning when the agent is genuinely unsure.
-
-Sits between Perception and Planning. Looks at the perception output
-(hypothesis confidence, ambiguity flags, MoE expert scores) and either:
-
-* lets the graph proceed (default), or
-* emits a *single* concise clarifying question to the user and short-circuits
-  the loop, waiting for the next user message.
-
-Why this matters: a top-tier agent must know when to *ask* rather than *guess*.
-Asking once at the start prevents long, mistaken trajectories — a common
-failure mode of fully-autonomous agents.
-
-The node uses three signals:
-
-1. ``perception_confidence`` (0..1) — set by Perception.
-2. ``ambiguity_score`` (0..1) — heuristic: short query, multiple referents,
-   missing object/file, vague verbs.
-3. ``MoE routing margin`` — if the top-2 experts tie, ambiguity is high.
-
-If any signal is past its threshold the node switches to clarification mode.
-"""
 
 from __future__ import annotations
 
@@ -90,7 +68,6 @@ def _moe_margin(state: Mapping[str, Any]) -> float:
 
 
 def needs_clarification(state: Mapping[str, Any], threshold: float = 0.55) -> bool:
-    """Return True iff at least one signal indicates clarification is warranted."""
     last_user = ""
     for m in reversed(state.get("messages", [])):
         if isinstance(m, HumanMessage):
@@ -134,17 +111,6 @@ def _formulate_question(state: Mapping[str, Any]) -> str:
 
 
 def clarification_node(state: IsaacState) -> dict[str, Any]:
-    """LangGraph node entry point.
-
-    Returns *delta* updates only (LangGraph merges into state):
-
-    * If clarification is **not** needed — sets ``needs_clarification=False``
-      and lets the conditional edge route on to ``explorer``.
-    * If clarification **is** needed — appends an ``AIMessage`` with the
-      question, sets ``needs_clarification=True``, and the conditional edge
-      routes straight to ``__end__``. The user's next reply re-enters the
-      graph at ``Guard``, so the loop naturally resumes.
-    """
     if not needs_clarification(state):
         return {
             "needs_clarification": False,

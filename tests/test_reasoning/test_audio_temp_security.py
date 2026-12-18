@@ -84,7 +84,6 @@ def test_auto_fallback_does_not_leave_failed_temp(tmp_path, monkeypatch):
 
 
 def test_speak_auto_never_falls_back_to_openai(tmp_path, monkeypatch):
-    """speak(engine='auto') must never reach OpenAI even when OPENAI_API_KEY is stored (#127)."""
     monkeypatch.setattr(audio.tempfile, "tempdir", str(tmp_path))
 
     def unavailable(*args):
@@ -142,7 +141,6 @@ def test_transcribe_requires_an_available_backend(tmp_path, monkeypatch):
     [ImportError("faster-whisper is not installed"), TypeError("unexpected keyword argument")],
 )
 def test_transcribe_local_failure_raises_without_calling_openai(tmp_path, monkeypatch, exc):
-    """Local transcribe() failures must raise and never call OpenAI even with a key (#127)."""
     from isaac.multimodal import audio as audio_module
 
     openai_called = False

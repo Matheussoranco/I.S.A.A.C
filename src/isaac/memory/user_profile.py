@@ -1,8 +1,3 @@
-"""User Profile — persistent JSON-based user preferences and metadata.
-
-Tracks the user's name, preferences, interaction count, and inferred
-interests.  Updated automatically after each session by the Reflection node.
-"""
 
 from __future__ import annotations
 
@@ -25,7 +20,6 @@ _DEFAULT_PROFILE: dict[str, Any] = {
 
 
 class UserProfile:
-    """JSON-file-backed user profile."""
 
     def __init__(self, profile_path: str | Path | None = None) -> None:
         if profile_path is None or not str(profile_path).strip():
@@ -52,7 +46,6 @@ class UserProfile:
         return dict(_DEFAULT_PROFILE)
 
     def save(self) -> None:
-        """Persist current profile to disk."""
         self._path.write_text(
             json.dumps(self._data, indent=2, ensure_ascii=False),
             encoding="utf-8",
@@ -87,19 +80,16 @@ class UserProfile:
         return self._data.get("tags", [])
 
     def set_preference(self, key: str, value: Any) -> None:
-        """Set a user preference."""
         if "preferences" not in self._data:
             self._data["preferences"] = {}
         self._data["preferences"][key] = value
 
     def add_tag(self, tag: str) -> None:
-        """Add an inferred interest tag (deduplicated)."""
         tags = self._data.setdefault("tags", [])
         if tag not in tags:
             tags.append(tag)
 
     def record_interaction(self) -> None:
-        """Increment interaction count and update timestamps."""
         now = datetime.now(tz=UTC).isoformat()
         self._data["interaction_count"] = self._data.get("interaction_count", 0) + 1
         if not self._data.get("first_seen"):
@@ -111,7 +101,6 @@ class UserProfile:
         inferred_tags: list[str] | None = None,
         preferences: dict[str, Any] | None = None,
     ) -> None:
-        """Batch update at session end — called by the Reflection node."""
         self.record_interaction()
         if inferred_tags:
             for tag in inferred_tags:
@@ -122,7 +111,6 @@ class UserProfile:
         self.save()
 
     def to_context_string(self) -> str:
-        """Format for injection into LLM prompts."""
         parts: list[str] = []
         if self.name:
             parts.append(f"User name: {self.name}")
@@ -135,7 +123,6 @@ class UserProfile:
         return "\n".join(parts) if parts else ""
 
     def to_dict(self) -> dict[str, Any]:
-        """Return a copy of the raw profile data."""
         return dict(self._data)
 
 
@@ -143,7 +130,6 @@ _instance: UserProfile | None = None
 
 
 def get_user_profile() -> UserProfile:
-    """Return the singleton UserProfile instance."""
     global _instance
     if _instance is None:
         _instance = UserProfile()
@@ -151,6 +137,5 @@ def get_user_profile() -> UserProfile:
 
 
 def reset_user_profile() -> None:
-    """Reset the singleton (used in tests)."""
     global _instance
     _instance = None

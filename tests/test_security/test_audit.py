@@ -1,4 +1,3 @@
-"""Tests for the Audit Log — hash-chained, append-only log."""
 
 from __future__ import annotations
 
@@ -31,7 +30,7 @@ class TestAuditEntry:
         h1 = e1.compute_hash()
         h2 = e1.compute_hash()
         assert h1 == h2
-        assert len(h1) == 64  # SHA-256 hex
+        assert len(h1) == 64
 
     def test_hash_changes_with_data(self) -> None:
         e1 = AuditEntry(

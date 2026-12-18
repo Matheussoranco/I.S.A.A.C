@@ -1,4 +1,3 @@
-"""Tests for secrets redaction."""
 
 from __future__ import annotations
 
@@ -30,7 +29,7 @@ def test_credential_assignments_are_redacted_but_keys_kept() -> None:
     out = redact_secrets("config: password=hunter2secret api_key: abc123def456")
     assert "hunter2secret" not in out
     assert "abc123def456" not in out
-    assert "password=" in out  # the variable name survives, the value does not
+    assert "password=" in out
 
 
 def test_json_credentials_and_prefixed_keys_are_redacted() -> None:

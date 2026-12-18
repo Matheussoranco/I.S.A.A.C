@@ -1,4 +1,3 @@
-"""Responses computer harness tests with no network or real input."""
 
 from __future__ import annotations
 

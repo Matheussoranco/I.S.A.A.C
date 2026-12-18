@@ -1,8 +1,3 @@
-"""llama.cpp HTTP server provider.
-
-Targets the OpenAI-compatible endpoint exposed by ``llama.cpp``'s
-``server`` binary (``./server -m model.gguf --port 8080``).
-"""
 
 from __future__ import annotations
 
@@ -22,7 +17,6 @@ def build(
     vision: bool = False,
     **extra: Any,
 ) -> BaseChatModel:
-    """Build an OpenAI-compatible client pointed at a llama.cpp server."""
     from langchain_openai import ChatOpenAI
 
     base = base_url.rstrip("/")

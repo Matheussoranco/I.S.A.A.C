@@ -1,8 +1,3 @@
-"""AgentLoop integration: recovering malformed tool calls mid-run.
-
-These cover the regression that motivated WS3 — a model emitting a tool call as
-text used to end the run, with the raw JSON handed back as the final answer.
-"""
 
 from __future__ import annotations
 
@@ -86,8 +81,6 @@ class TestRepairInLoop:
         llm = ScriptedLLM([AIMessage(content=blob)])
         result = AgentLoop([tool], llm=llm, auto_approve=True, repair_tool_calls=False).run("q")
 
-        # This is the 1.3.x failure the release fixes: no tool ran and the raw
-        # blob came back as the answer.
         assert tool.calls == []
         assert result.output == blob
 
@@ -164,7 +157,6 @@ class TestReflexion:
         assert tool.calls == [{"query": "fixed"}]
         assert result.health.reflexion_attempts == 1
         assert result.health.reflexion_recovered == 1
-        # The retry must not also be counted as a clean native turn.
         assert result.health.native == 0
 
     def test_retry_message_names_the_available_tools(self) -> None:
@@ -201,9 +193,6 @@ class TestReflexion:
 
 class TestObservationChannel:
     def test_repaired_call_results_go_back_as_plain_messages(self) -> None:
-        # A ToolMessage whose tool_call_id matches no call on the assistant
-        # turn is rejected by strict OpenAI-compatible servers, so a salvaged
-        # call must report its result as an ordinary observation instead.
         tool = SearchTool()
         llm = ScriptedLLM(
             [
@@ -259,8 +248,6 @@ class TestConstrainedMode:
 
     def test_constraint_is_bound_instead_of_native_tools(self) -> None:
         tool = SearchTool()
-        # base_url makes this look like Ollama to the channel detector, which
-        # is what selects the JSON-Schema `format` constraint.
         llm = ScriptedOllama([AIMessage(content='{"tool": "none", "final_answer": "hi"}')])
         AgentLoop([tool], llm=llm, auto_approve=True, constrained_decoding=True).run("q")
 
@@ -268,8 +255,6 @@ class TestConstrainedMode:
         assert "oneOf" in llm.bound_kwargs["format"]
 
     def test_unconstrainable_provider_degrades_to_prompt_only(self, caplog) -> None:
-        # No constraint channel: the envelope is still requested and parsed,
-        # but the caller is warned that it is not enforced.
         tool = SearchTool()
         llm = ScriptedLLM(
             [
@@ -306,18 +291,11 @@ class TestHealthMetrics:
         assert health.recovered_rate == 0.0
 
     def test_reflexion_credit_does_not_rob_an_earlier_repaired_turn(self) -> None:
-        # Regression: the recovery credit used to be taken from whichever
-        # cumulative counter was non-zero, so an *earlier* repaired turn paid
-        # for a *later* reflexion recovery. That moved a malformed turn into
-        # the native bucket and understated the headline malformed_rate.
         tool = SearchTool()
         llm = ScriptedLLM(
             [
-                # turn 1: salvaged from text -> repaired
                 AIMessage(content='{"name": "web_search", "arguments": {"query": "a"}}'),
-                # turn 2: unparseable attempt -> Reflexion retry
                 AIMessage(content='I will call the web_search tool with {"query": '),
-                # turn 3: the correction lands as a native call
                 AIMessage(
                     content="",
                     tool_calls=[

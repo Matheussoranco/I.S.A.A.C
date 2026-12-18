@@ -1,8 +1,3 @@
-"""Planner Node — decomposes the task into a Graph-of-Thought plan.
-
-Reads the current ``world_model``, ``hypothesis``, past ``errors``, and
-the Skill Library to produce an ordered list of ``PlanStep`` objects.
-"""
 
 from __future__ import annotations
 
@@ -17,7 +12,6 @@ logger = logging.getLogger(__name__)
 
 
 def planner_node(state: IsaacState) -> dict[str, Any]:
-    """LangGraph node: Planner."""
     from isaac.config.settings import settings
     from isaac.llm.provider import get_llm
     from isaac.memory.episodic import get_episodic_memory
@@ -32,7 +26,6 @@ def planner_node(state: IsaacState) -> dict[str, Any]:
     errors = state.get("errors", [])
     iteration: int = state.get("iteration", 0) + 1
 
-    # Sync WorldModel into the knowledge graph so Planner/Reflection can query it
     try:
         from isaac.memory.manager import get_memory_manager
 
@@ -40,8 +33,6 @@ def planner_node(state: IsaacState) -> dict[str, Any]:
     except Exception:
         logger.debug("Planner: KG sync failed — continuing.", exc_info=True)
 
-    # Preserve steps already marked 'done' from previous rounds — the
-    # LLM only needs to (re-)plan the remaining work.
     existing_plan: list[PlanStep] = state.get("plan", [])
     completed_steps: list[PlanStep] = [s for s in existing_plan if s.status == "done"]
     completed_descriptions = [s.description for s in completed_steps]
@@ -108,7 +99,6 @@ def planner_node(state: IsaacState) -> dict[str, Any]:
             raise ValueError("planner returned no usable steps")
     except (json.JSONDecodeError, KeyError, IndexError, TypeError, ValueError) as exc:
         logger.error("Planner: failed to parse LLM plan: %s", exc)
-        # Fallback: single generic step
         task_mode = state.get("task_mode", "code")
         fallback_mode: Literal["code", "ui"] = "ui" if task_mode == "computer_use" else "code"
         steps = [
@@ -120,12 +110,8 @@ def planner_node(state: IsaacState) -> dict[str, Any]:
             )
         ]
 
-    # Merge completed (preserved) steps with newly generated pending steps.
-    # completed_steps keep their 'done' status; new steps start as 'pending'.
     all_steps = completed_steps + steps
 
-    # Activate the complete ready frontier only when parallel execution is
-    # enabled.  The sequential path must consume one active step at a time.
     from isaac.nodes.got_planner import PlanDAG
 
     dag = PlanDAG(steps=all_steps)

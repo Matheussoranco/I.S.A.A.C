@@ -1,13 +1,3 @@
-"""Behavioural promotion gate — synthesize args, sandbox exec, schema match.
-
-This gate validates that a skill's code behaves correctly by:
-1. Synthesizing test arguments for the skill's main function
-2. Executing the skill in a sandboxed environment
-3. Matching the output against an expected JSON schema
-
-A skill is only promoted to "stable" if it passes the behavioural gate
-in addition to the track-record-based curation criteria.
-"""
 
 from __future__ import annotations
 
@@ -34,13 +24,6 @@ class PromotionGateResult:
 
 
 def extract_main_function(code: str) -> tuple[str, list[str]] | None:
-    """Extract the main function name and its parameters from skill code.
-
-    Looks for a function that looks like the skill entry point:
-    - Has a docstring mentioning "skill" or "entry"
-    - Or is the only top-level function
-    - Or is named "run", "execute", "main", "skill"
-    """
     try:
         tree = ast.parse(code)
     except SyntaxError:
@@ -75,7 +58,6 @@ def extract_main_function(code: str) -> tuple[str, list[str]] | None:
 
 
 def synthesize_test_args(param_names: list[str], code: str) -> list[dict]:
-    """Synthesize test arguments for a function based on parameter names and type hints."""
     type_hints = {}
     try:
         tree = ast.parse(code)
@@ -89,7 +71,6 @@ def synthesize_test_args(param_names: list[str], code: str) -> list[dict]:
 
     test_cases = []
 
-    # Generate 3 test cases with different value patterns
     for i in range(3):
         args: dict[str, Any] = {}
         for param in param_names:
@@ -118,7 +99,6 @@ def synthesize_test_args(param_names: list[str], code: str) -> list[dict]:
 
 
 def build_test_harness(skill_code: str, func_name: str, test_args: dict) -> str:
-    """Build a test harness that calls the skill function with test args."""
     args_json = json.dumps(test_args)
 
     harness = f"""
@@ -145,7 +125,6 @@ if __name__ == "__main__":
 
 
 def validate_output_schema(output: str, expected_schema: dict | None = None) -> tuple[bool, str]:
-    """Validate output against expected schema."""
     if not output.strip():
         return False, "Empty output"
 
@@ -155,7 +134,6 @@ def validate_output_schema(output: str, expected_schema: dict | None = None) -> 
         return False, f"Invalid JSON output: {e}"
 
     if expected_schema is None:
-        # Basic validation: output should be a JSON value (not necessarily object)
         return True, "Valid JSON output"
 
     def check_type(value: Any, schema: dict, path: str = "") -> tuple[bool, str]:
@@ -218,7 +196,6 @@ def run_promotion_gate(
     max_test_cases: int = 3,
     timeout_seconds: float = 30.0,
 ) -> PromotionGateResult:
-    """Run the behavioural promotion gate on a skill."""
     extracted = extract_main_function(skill_code)
     if not extracted:
         return PromotionGateResult(
@@ -298,7 +275,6 @@ def run_promotion_gate_for_tracked_skill(
     skill_name: str,
     expected_schema: dict | None = None,
 ) -> PromotionGateResult:
-    """Run promotion gate for a skill loaded from procedural memory."""
     from isaac.memory.manager import get_memory_manager
 
     mm = get_memory_manager()

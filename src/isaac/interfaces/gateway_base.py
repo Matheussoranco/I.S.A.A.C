@@ -1,16 +1,3 @@
-"""Generic Gateway base — pluggable bidirectional operator interfaces.
-
-A Gateway is any chat-style front-end (Telegram, Discord, …) that receives
-messages on channels, routes them through an agent, and replies.
-
-Gateways are registered by name via ``@Gateway.register("name")`` so the
-dispatcher (``gateway_dispatcher``) can instantiate them from the
-``ISAAC_GATEWAYS`` environment variable without hard-coding imports.
-
-The agent is injected as a plain callable ``agent_runner(text) -> str`` so
-gateways are testable without a real LLM.  When none is provided, a default
-runner lazily delegates to the ISAAC agent loop.
-"""
 
 from __future__ import annotations
 
@@ -29,19 +16,17 @@ _AUDIO_SUFFIXES = frozenset({".wav", ".mp3", ".ogg", ".m4a", ".flac", ".aac"})
 
 
 def _default_agent_runner(text: str) -> str:
-    from isaac.agents.agent_loop import build_default_agent  # lazy: heavy import
+    from isaac.agents.agent_loop import build_default_agent
 
     return build_default_agent().run(text).output
 
 
 class Gateway(ABC):
-    """Abstract base class for bidirectional chat gateways."""
 
     GATEWAY_REGISTRY: ClassVar[dict[str, type[Gateway]]] = {}
 
     @classmethod
     def register(cls, name: str) -> Callable[[type[Gateway]], type[Gateway]]:
-        """Class decorator: register a Gateway subclass under ``name``."""
 
         def decorator(subclass: type[Gateway]) -> type[Gateway]:
             cls.GATEWAY_REGISTRY[name] = subclass
@@ -56,24 +41,23 @@ class Gateway(ABC):
     @property
     @abstractmethod
     def name(self) -> str:
-        """Human/CLI name of this gateway (matches its registry key)."""
+        pass
 
     @property
     def running(self) -> bool:
-        """True while the gateway's event loop is active."""
         return self._running
 
     @abstractmethod
     async def start(self) -> None:
-        """Start the gateway's event loop (blocks until stopped)."""
+        pass
 
     @abstractmethod
     async def stop(self) -> None:
-        """Gracefully stop the gateway."""
+        pass
 
     @abstractmethod
     async def send_message(self, channel_id: str, text: str) -> None:
-        """Send ``text`` to ``channel_id``."""
+        pass
 
     def _route_to_agent(
         self,

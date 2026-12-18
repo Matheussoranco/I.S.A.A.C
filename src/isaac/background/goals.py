@@ -1,13 +1,3 @@
-"""Persistent Goals — long-lived objectives stored in SQLite.
-
-Each goal has free-form text, an optional due date, a status
-(``active`` / ``paused`` / ``completed``) and monotonically-increasing
-progress notes.  Goals are injected into the agent context on wake by
-:mod:`isaac.agents.agent_loop` (see ``due_goals_context``).
-
-Storage: ``<isaac_home>/goals.db`` (SQLite).
-CLI: ``isaac goal set|list|show|complete|pause`` (see ``isaac.cli``).
-"""
 
 from __future__ import annotations
 
@@ -29,17 +19,16 @@ _COMPLETED = "completed"
 
 @dataclass
 class Goal:
-    """A single persistent goal."""
 
     id: str
     text: str
     status: str = _ACTIVE
-    due: str = ""  # ISO datetime or ""
+    due: str = ""
     notes: str = ""
     created_at: str = ""
     updated_at: str = ""
     completed_at: str = ""
-    progress: int = 0  # count of progress marks
+    progress: int = 0
 
 
 def _isaac_home() -> Path:
@@ -118,7 +107,6 @@ def add_goal(
     notes: str = "",
     isaac_home: Path | None = None,
 ) -> Goal:
-    """Create a new active goal and persist it."""
     now = _now()
     goal = Goal(
         id=uuid4().hex[:12],
@@ -160,12 +148,10 @@ def _get_goal(goal_id: str, isaac_home: Path | None = None) -> Goal | None:
 
 
 def get_goal(goal_id: str, *, isaac_home: Path | None = None) -> Goal | None:
-    """Fetch a goal by full id (supports unique-prefix shorthand)."""
     return _get_goal(goal_id, isaac_home)
 
 
 def list_goals(*, status: str | None = None, isaac_home: Path | None = None) -> list[Goal]:
-    """List goals, optionally filtered by status."""
     with closing(_connect(isaac_home)) as con:
         if status:
             rows = con.execute(
@@ -203,22 +189,18 @@ def _set_status(
 
 
 def complete_goal(goal_id: str, *, isaac_home: Path | None = None) -> bool:
-    """Mark a goal completed. Returns True if found."""
     return _set_status(goal_id, _COMPLETED, isaac_home=isaac_home, completed=True)
 
 
 def pause_goal(goal_id: str, *, isaac_home: Path | None = None) -> bool:
-    """Pause a goal (temporarily exclude it from the agent context)."""
     return _set_status(goal_id, _PAUSED, isaac_home=isaac_home)
 
 
 def resume_goal(goal_id: str, *, isaac_home: Path | None = None) -> bool:
-    """Resume a paused goal."""
     return _set_status(goal_id, _ACTIVE, isaac_home=isaac_home)
 
 
 def mark_goal_progress(goal_id: str, note: str = "", *, isaac_home: Path | None = None) -> bool:
-    """Increment the progress counter (and optionally append a note) atomically."""
     now = _now()
     stamped = f"[{now}] {note}" if note else ""
     with closing(_connect(isaac_home)) as con, con:
@@ -246,7 +228,6 @@ def mark_goal_progress(goal_id: str, note: str = "", *, isaac_home: Path | None 
 
 
 def due_goals(*, isaac_home: Path | None = None) -> list[Goal]:
-    """Return active goals whose due date has passed (or which have none)."""
     now = datetime.now(UTC)
     due: list[Goal] = []
     for goal in list_goals(status=_ACTIVE, isaac_home=isaac_home):
@@ -266,7 +247,6 @@ def due_goals(*, isaac_home: Path | None = None) -> list[Goal]:
 
 
 def due_goals_context(*, isaac_home: Path | None = None) -> str:
-    """Render due active goals as a context block for agent injection."""
     goals = due_goals(isaac_home=isaac_home)
     if not goals:
         return ""

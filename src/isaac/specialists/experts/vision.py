@@ -1,9 +1,3 @@
-"""VisionExpert — grid / image perception.
-
-Reports connected-component object counts, basic symmetries, and dominant
-colour distributions over 2D integer grids without depending on the archived
-ARC solver package.
-"""
 
 from __future__ import annotations
 

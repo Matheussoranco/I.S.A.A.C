@@ -1,19 +1,3 @@
-"""Skill curation — promote / deprecate skills based on track record.
-
-Rules
------
-* **Promote** a skill (mark as ``stable``) once it has ≥ ``promote_runs``
-  invocations *and* success rate ≥ ``promote_threshold``.
-
-* **Deprecate** a skill (mark ``deprecated``) once it has ≥ ``deprecate_runs``
-  invocations *and* success rate < ``deprecate_threshold``.  Deprecated
-  skills are excluded from retrieval but kept on disk for inspection.
-
-* **Quarantine** any skill that has thrown the same exception ≥ ``flap_runs``
-  times in a row.  Quarantined skills require a human to re-enable.
-
-The curator only **annotates** skill metadata — it never deletes code.
-"""
 
 from __future__ import annotations
 
@@ -27,7 +11,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class CurationDecision:
     skill_name: str
-    action: str  # 'promote' | 'deprecate' | 'quarantine' | 'noop'
+    action: str
     reason: str
     runs: int
     success_rate: float
@@ -62,7 +46,6 @@ class SkillCurator:
         return CurationDecision(skill_name, "noop", "below thresholds", runs, success_rate)
 
     def curate_all(self) -> list[CurationDecision]:
-        """Run curation across every skill in the procedural memory."""
         from isaac.improvement.performance import get_tracker
         from isaac.memory.manager import get_memory_manager
 
@@ -77,7 +60,6 @@ class SkillCurator:
                 decisions.append(decision)
                 continue
             try:
-                # Tag the skill in procedural memory if it supports metadata
                 proc = mm.procedural
                 if hasattr(proc, "set_status"):
                     proc.set_status(s.skill_name, decision.action, reason=decision.reason)

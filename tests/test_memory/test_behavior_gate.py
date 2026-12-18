@@ -1,11 +1,3 @@
-"""T05 (#78): a Skill becomes stable only on behavioral evidence independent of its code.
-
-A doctest, ``_selftest()`` or example call written by the same model in the same
-source proves only that the code agrees with itself. These tests pin the rule
-that promotion needs **behavior tests** whose expected values come from outside
-the generated code: the observed output of the run that succeeded, or a User or
-curated case.
-"""
 
 from __future__ import annotations
 
@@ -22,7 +14,6 @@ from isaac.memory.skill_verification import SkillVerifier
 
 VERIFY_TIMEOUT = 15
 
-# Wrong on purpose: rounds half-way values down, and its own doctest agrees.
 WRONG_ROUND_WITH_MATCHING_DOCTEST = '''
 def round_half_up(x: float) -> int:
     """Round to the nearest integer, halves away from zero.
@@ -165,7 +156,7 @@ class TestIndependence:
         ok = host_verifier.verify(_candidate("rename", code, behavior_tests=[case]))
         assert ok.verified, ok.reason
 
-        broken = code.replace("f[: -len(old)] + new", "f + new")  # a.txt -> a.txt.md
+        broken = code.replace("f[: -len(old)] + new", "f + new")
         bad = host_verifier.verify(_candidate("rename", broken, behavior_tests=[case]))
         assert not bad.verified
 

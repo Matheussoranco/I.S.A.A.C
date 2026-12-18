@@ -1,14 +1,3 @@
-"""Environment-driven application settings.
-
-All values are loaded from environment variables (prefix ``ISAAC_``) or a
-``.env`` file at the project root.  See ``.env.example`` for the full list.
-
-Defaults are **local-first**: a fresh install with no API keys whatsoever
-talks to a local Ollama daemon running :data:`DEFAULT_LOCAL_MODEL`.  The
-cloud providers (``openai``, ``anthropic``) remain fully supported — they
-are opt-in via ``ISAAC_LLM_PROVIDER`` plus the matching API key, never a
-silent fallback.
-"""
 
 from __future__ import annotations
 
@@ -21,7 +10,6 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 from pydantic_settings import BaseSettings, DotEnvSettingsSource, SettingsConfigDict
 
-# Single source of truth for the default local model tag (``ollama pull nemotron-3-nano:4b``).
 from isaac.llm.providers.ollama import DEFAULT_BASE_URL as DEFAULT_OLLAMA_BASE_URL
 from isaac.llm.providers.ollama import DEFAULT_MODEL as DEFAULT_LOCAL_MODEL
 
@@ -43,23 +31,19 @@ _SECRET_SETTINGS = frozenset(
 
 
 class ProfileConfigError(ValueError):
-    """A profile configuration error that is safe to display."""
+    pass
 
 
 def is_secret_setting(name: str) -> bool:
-    """Return whether a setting belongs outside profile YAML."""
     return name in _SECRET_SETTINGS
 
 
-# Resolve .env relative to this file so it is found regardless of CWD.
-# Layout: src/isaac/config/settings.py → src/isaac/config → src/isaac → src → project_root
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 _ENV_FILE = _PROJECT_ROOT / ".env"
 _loading_profile: ContextVar[str | None] = ContextVar("loading_profile", default=None)
 
 
 def default_isaac_home() -> Path:
-    """Root data directory, honouring ``ISAAC_HOME`` (and its legacy alias)."""
     from isaac.config.profiles import isaac_root
 
     return isaac_root()
@@ -85,7 +69,6 @@ def _load_settings_model[Model: BaseSettings](model: type[Model]) -> Model:
 
 
 def parse_id_list(value: object) -> list[str]:
-    """Normalise a comma-separated string or iterable of IDs into strings."""
     if isinstance(value, str):
         return [v.strip() for v in value.split(",") if v.strip()]
     if isinstance(value, (list, tuple, set, frozenset)):
@@ -94,15 +77,6 @@ def parse_id_list(value: object) -> list[str]:
 
 
 class LLMSettings(BaseSettings):
-    """LLM provider configuration.
-
-    Defaults to the local Ollama daemon running :data:`DEFAULT_LOCAL_MODEL`,
-    so I.S.A.A.C. is fully functional with no API keys at all.
-
-    Supports tiered models: a *fast* model for lightweight tasks (perception,
-    planning) and a *strong* model for heavy lifting (synthesis, reflection).
-    When tier-specific fields are blank, they fall back to the default model.
-    """
 
     model_config = SettingsConfigDict(
         env_prefix="ISAAC_",
@@ -117,9 +91,8 @@ class LLMSettings(BaseSettings):
     opt-in and require the matching ``OPENAI_API_KEY`` / ``ANTHROPIC_API_KEY``."""
     model_name: str = DEFAULT_LOCAL_MODEL
     temperature: float = Field(default=0.2, ge=0.0, le=2.0)
-    base_url: str = ""  # Custom API base URL (e.g. http://localhost:11434/v1 for Ollama)
+    base_url: str = ""
 
-    # Tier overrides — leave blank to inherit from the defaults above.
     fast_model: str = ""
     """Lightweight model for Perception & Planner (e.g. nemotron-3-nano:4b, gpt-5-mini)."""
     fast_temperature: float = Field(default=-1.0, ge=-1.0, le=2.0)
@@ -131,7 +104,6 @@ class LLMSettings(BaseSettings):
 
 
 class SandboxSettings(BaseSettings):
-    """Docker sandbox constraints for code-execution containers."""
 
     model_config = SettingsConfigDict(
         env_prefix="ISAAC_SANDBOX_",
@@ -150,7 +122,6 @@ class SandboxSettings(BaseSettings):
 
 
 class UISandboxSettings(BaseSettings):
-    """Docker sandbox constraints for virtual-desktop Computer-Use containers."""
 
     model_config = SettingsConfigDict(
         env_prefix="ISAAC_UI_SANDBOX_",
@@ -164,7 +135,6 @@ class UISandboxSettings(BaseSettings):
     memory_limit: str = "1g"
     cpu_limit: float = Field(default=1.5, ge=0.1, le=8.0)
     pids_limit: int = Field(default=256, ge=8, le=1024)
-    #: 'none' blocks all network; 'bridge' allows outbound (needed for browser tasks)
     network: str = "none"
     allow_browser_network: bool = False
     vnc_enabled: bool = False
@@ -177,7 +147,6 @@ class UISandboxSettings(BaseSettings):
 
 
 class GraphSettings(BaseSettings):
-    """Cognitive-loop tuning knobs."""
 
     model_config = SettingsConfigDict(
         env_prefix="ISAAC_",
@@ -198,18 +167,6 @@ class HeartbeatSettings(BaseModel):
 
 
 class Settings(BaseSettings):
-    """Top-level settings aggregator.
-
-    Canonical env names use the ``ISAAC_`` prefix (e.g.
-    ``ISAAC_EMAIL_IMAP_HOST``, ``ISAAC_OBSIDIAN_VAULT_PATH``,
-    ``ISAAC_GITHUB_TOKEN``, ``ISAAC_SHELL_UNRESTRICTED``,
-    ``ISAAC_SANDBOX_TIMEOUT_SECONDS``).
-
-    Legacy non-prefixed names (``EMAIL_IMAP_HOST``, ``OBSIDIAN_VAULT_PATH``,
-    ``GITHUB_TOKEN``, …) remain accepted as a deprecated fallback via a
-    secondary env source — a ``DeprecationWarning`` is emitted when one is
-    used.  See :data:`LEGACY_ENV_FALLBACK` and :func:`warn_on_legacy_env`.
-    """
 
     model_config = SettingsConfigDict(
         env_prefix="ISAAC_",
@@ -227,7 +184,6 @@ class Settings(BaseSettings):
         dotenv_settings,
         file_secret_settings,
     ):
-        """Add a legacy non-prefixed env source as lowest-priority fallback."""
         from pydantic_settings.sources import EnvSettingsSource
 
         legacy_env = EnvSettingsSource(settings_cls, env_prefix="")
@@ -253,8 +209,6 @@ class Settings(BaseSettings):
     skills_dir: Path = Field(default_factory=lambda: default_isaac_home() / "skills")
     """Persistent skill library directory (absolute, anchored to isaac_home)."""
 
-    # API keys (read from env without prefix).  Optional: only consulted when
-    # a cloud provider is explicitly selected or configured as a fallback.
     openai_api_key: str = ""
     anthropic_api_key: str = ""
     gemini_api_key: str = ""
@@ -285,7 +239,6 @@ class Settings(BaseSettings):
     Empty by default: I.S.A.A.C. never falls back to a billable cloud API
     unless you name one here."""
 
-    # Frontier fallback cost controls
     frontier_fallback_opt_in: bool = False
     """When True, enables automatic fallback to the configured frontier provider
     when local models are unavailable or fail. Requires explicit opt-in to
@@ -311,7 +264,6 @@ class Settings(BaseSettings):
     llamacpp_base_url: str = "http://localhost:8080"
     llamacpp_model: str = "local-model"
 
-    # Generic OpenAI-compatible endpoint (LM Studio, vLLM, LiteLLM, ...)
     openai_compat_base_url: str = ""
     openai_compat_api_key: str = ""
     openai_compat_model: str = ""
@@ -333,7 +285,7 @@ class Settings(BaseSettings):
     voice_device: Literal["auto", "cpu", "cuda"] = "auto"
     voice_stt_model: str = "base"
     """faster-whisper model size (tiny / base / small / medium / large-v3)."""
-    voice_stt_language: str = ""  # auto-detect
+    voice_stt_language: str = ""
     voice_stt_compute_type: str = "int8"
     voice_tts_voice: str = "en_US-lessac-medium"
     """Piper voice file name (looked up under PIPER_VOICE_DIR or ~/.isaac/voices)."""
@@ -480,9 +432,6 @@ class Settings(BaseSettings):
     """Max concurrent sub-agents in ParallelSubAgentPool."""
 
 
-# Lazy module-level singleton — use get_settings(); ``settings`` stays as a
-# backwards-compatible alias resolved via PEP 562 __getattr__ so importing
-# this module never constructs Settings (nor emits warnings) as a side effect.
 _settings: tuple[str, Settings] | None = None
 
 
@@ -496,7 +445,6 @@ def _deep_merge(base: Any, override: Any) -> Any:
 
 
 def validate_profile_overrides(overrides: dict[str, Any]) -> None:
-    """Validate YAML settings without loading environment values or credentials."""
     _validate_fields(Settings, overrides)
 
 
@@ -539,7 +487,6 @@ def _apply_profile_overrides(settings: Settings, profile: str) -> Settings:
 
 
 def load_profile_settings(profile: str) -> Settings:
-    """Load one profile without changing the active process or its environment."""
     from isaac.config.profiles import DEFAULT_PROFILE, profile_dir, validate_profile_name
 
     profile = validate_profile_name(profile)
@@ -570,13 +517,11 @@ def load_profile_settings(profile: str) -> Settings:
 
 
 def clear_settings_cache() -> None:
-    """Drop the cached Settings singleton (tests / profile switches)."""
     global _settings
     _settings = None
 
 
 def get_settings() -> Settings:
-    """Return the cached settings for the active profile."""
     from isaac.config.profiles import get_active_profile
 
     global _settings
@@ -601,20 +546,12 @@ def get_settings() -> Settings:
 
 
 def __getattr__(name: str):
-    # Compat shim: ``from isaac.config.settings import settings`` keeps working
-    # but resolves lazily through get_settings() instead of at import time.
     if name == "settings":
         return get_settings()
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
-# ── Canonical / legacy env-name handling ─────────────────────────────────
-#
-# Canonical names carry the ``ISAAC_`` prefix and are what ``.env.example``
-# documents.  Legacy non-prefixed names are accepted only as a deprecated
-# fallback (see ``Settings.settings_customise_sources``).
 
-#: canonical ``ISAAC_`` name -> deprecated legacy name(s)
 LEGACY_ENV_FALLBACK: dict[str, list[str]] = {
     "ISAAC_EMAIL_IMAP_HOST": ["EMAIL_IMAP_HOST"],
     "ISAAC_EMAIL_USER": ["EMAIL_USER"],
@@ -643,7 +580,6 @@ _warned_legacy: set[str] = set()
 
 
 def warn_on_legacy_env() -> None:
-    """Emit a one-time ``DeprecationWarning`` per legacy env var in use."""
     import logging as _logging
 
     _log = _logging.getLogger(__name__)
@@ -663,11 +599,6 @@ def warn_on_legacy_env() -> None:
 
 
 def resolve_env(canonical: str, default: str = "") -> str:
-    """Return ``canonical`` env value, falling back to legacy name(s).
-
-    Emits a ``DeprecationWarning`` when the legacy name is used.
-    Never logs or prints the value itself (secrets-safe).
-    """
     val = os.environ.get(canonical, "")
     if val:
         return val
@@ -680,16 +611,13 @@ def resolve_env(canonical: str, default: str = "") -> str:
 
 
 def env_is_set(canonical: str) -> bool:
-    """Check whether a canonical env var (or its legacy fallback) is set."""
     if os.environ.get(canonical):
         return True
     return any(os.environ.get(leg) for leg in LEGACY_ENV_FALLBACK.get(canonical, []))
 
 
 def known_env_keys() -> set[str]:
-    """Return every recognised env key (canonical + legacy + nested)."""
     keys = {"ISAAC_HOME", "ISAAC_PROFILE", "ISAAC_KANBAN_DB"}
-    # Top-level Settings: canonical ISAAC_<FIELD> + legacy bare UPPER.
     for name in Settings.model_fields:
         if name in ("llm", "sandbox", "ui_sandbox", "graph"):
             continue
@@ -703,9 +631,7 @@ def known_env_keys() -> set[str]:
     ):
         for name in cls.model_fields:
             keys.add(f"{prefix}{name.upper()}")
-    # Non-prefixed secrets documented as canonical in .env.example.
     keys.update({"OPENAI_API_KEY", "ANTHROPIC_API_KEY"})
-    # Legacy connector names (deprecated but accepted).
     for legacies in LEGACY_ENV_FALLBACK.values():
         keys.update(legacies)
         keys.update(LEGACY_ENV_FALLBACK.keys())
@@ -713,21 +639,10 @@ def known_env_keys() -> set[str]:
 
 
 def find_unknown_env_vars(env: dict[str, str] | None = None) -> list[str]:
-    """Return sorted ``ISAAC_*`` keys in *env* not recognised by Settings.
-
-    Only ``ISAAC_*`` (plus the documented ``OPENAI_API_KEY`` /
-    ``ANTHROPIC_API_KEY``) are checked — unrelated host variables are ignored.
-    Used by ``isaac doctor --strict`` and the ``.env.example`` CI test.
-    """
     import re as _re
 
     source = dict(os.environ) if env is None else dict(env)
     known = known_env_keys()
-    # Correct nested keys use double prefixes occasionally (e.g.
-    # ISAAC_SANDBOX_TIMEOUT_SECONDS); those are already in known_env_keys.
-    # Anything starting with ISAAC_ that is not known is a probable typo —
-    # e.g. ISAAC_TIMEOUT or ISAAC_SANDBOX_TIMEOUT instead of
-    # ISAAC_SANDBOX_TIMEOUT_SECONDS.
     unknown = sorted(
         k
         for k in source
@@ -738,7 +653,6 @@ def find_unknown_env_vars(env: dict[str, str] | None = None) -> list[str]:
 
 
 def parse_dotenv_example(path: Path | str | None = None) -> dict[str, str]:
-    """Parse ``.env.example`` into ``{KEY: value}`` without importing secrets."""
     p = Path(path) if path else _PROJECT_ROOT / ".env.example"
     out: dict[str, str] = {}
     for line in p.read_text(encoding="utf-8").splitlines():
@@ -757,5 +671,4 @@ def parse_dotenv_example(path: Path | str | None = None) -> dict[str, str]:
 
 
 def validate_dotenv_example(path: Path | str | None = None) -> list[str]:
-    """Return unknown keys found in ``.env.example`` (empty = valid)."""
     return [k for k in parse_dotenv_example(path) if k not in known_env_keys()]

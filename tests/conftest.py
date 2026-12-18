@@ -1,12 +1,3 @@
-"""Shared test fixtures for I.S.A.A.C.
-
-Provides mock LLM responses, mock Docker containers, and pre-built state
-objects so individual test modules stay focused.
-
-The suite runs **fully offline**: :func:`stub_ollama` replaces the Ollama daemon,
-and :func:`block_internet` makes every lookup of an internet host fail. It also never
-touches the user's data: ``ISAAC_HOME`` is a temporary directory.
-"""
 
 from __future__ import annotations
 
@@ -20,7 +11,6 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-# Set before importing isaac, which reads it at import time.
 _home = tempfile.TemporaryDirectory(prefix="isaac-tests-", ignore_cleanup_errors=True)
 os.environ["ISAAC_HOME"] = _home.name
 for _name in ("ISAAC_PROFILE", "ISAAC_ISAAC_HOME", "ISAAC_KANBAN_DB"):
@@ -37,7 +27,6 @@ from isaac.core.state import (  # noqa: E402
 from isaac.llm.providers.ollama import DEFAULT_MODEL  # noqa: E402
 from isaac.security.capabilities import TokenStore  # noqa: E402
 
-# Offline guarantees
 
 
 @pytest.fixture(autouse=True)
@@ -193,7 +182,6 @@ def mock_docker():
 
 @pytest.fixture(autouse=True)
 def isolate_runtime_data(tmp_path_factory, monkeypatch):
-    """Tests never write into the user's databases or download embedding models."""
     from isaac.config.settings import get_settings
     from isaac.improvement import performance
     from isaac.memory import skill_library

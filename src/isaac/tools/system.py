@@ -1,10 +1,3 @@
-"""System Info Tool — read-only situational awareness about the host PC.
-
-Gives a specialist the facts it needs to plan PC tasks: OS and version, CPU
-core count and load, memory, and disk usage per drive.  Read-only and risk
-level 1 — it never changes anything.  Uses ``psutil`` when available and
-degrades gracefully to the standard library otherwise.
-"""
 
 from __future__ import annotations
 
@@ -18,7 +11,6 @@ from isaac.tools.base import IsaacTool, ToolResult
 
 
 class SystemInfoTool(IsaacTool):
-    """Report read-only information about the host machine."""
 
     name = "system_info"
     effect = Effect.READ
@@ -34,7 +26,6 @@ class SystemInfoTool(IsaacTool):
         lines: list[str] = []
         meta: dict[str, Any] = {}
 
-        # ── OS / platform ────────────────────────────────────────────────
         uname = platform.uname()
         meta["os"] = uname.system
         meta["os_release"] = uname.release

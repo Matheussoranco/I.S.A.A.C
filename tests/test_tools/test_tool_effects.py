@@ -1,8 +1,3 @@
-"""T06 (#79): every tool declares its effect, and mixed tools classify per call.
-
-Also covers #123 (browser click/type ran without approval) and the #79 comment (``file_write``
-asked for approval whenever ``overwrite`` was set, even for a new file).
-"""
 
 from __future__ import annotations
 

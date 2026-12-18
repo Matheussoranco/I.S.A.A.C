@@ -1,4 +1,3 @@
-"""Tests for the causal reasoner."""
 
 from __future__ import annotations
 
@@ -37,7 +36,6 @@ def test_predict_marginals() -> None:
     graph = learn_structure(data, variable_order=["A", "B", "C"])
     posterior = predict(graph, "C", evidence={"A": 1})
     assert sum(posterior.values()) == pytest.approx(1.0)
-    # Prob(C=1 | A=1) should be > prob(C=0 | A=1) given the chain
     assert posterior.get(1, 0) > posterior.get(0, 0)
 
 
@@ -50,7 +48,6 @@ def test_counterfactual_with_intervention() -> None:
         intervention={"B": 1},
         target="C",
     )
-    # Intervening on B=1 should raise P(C=1) compared to factual
     assert cf.get(1, 0) > 0.5
 
 

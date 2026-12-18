@@ -1,21 +1,3 @@
-"""GAIA benchmark adapter — load GAIA tasks as :class:`EvalTask` suites.
-
-GAIA (Mialon et al., 2023 — https://huggingface.co/datasets/gaia-benchmark/GAIA)
-is a public benchmark of real-world assistant questions requiring reasoning,
-web browsing, and file handling. Scoring follows the **official leaderboard
-quasi-exact-match rules** so a number produced here is directly comparable to
-published systems (the ROADMAP-1.0 §4 "SOTA" gate requires exactly that).
-
-Usage::
-
-    isaac eval <dir-with-metadata.jsonl> --format gaia --level 1
-
-The dataset is *gated*: accept the terms at the dataset page, authenticate
-with ``hf auth login`` (or ``HF_TOKEN``), then ``download_gaia()`` /
-``isaac eval --format gaia --download`` fetches the validation split.
-Answers for the test split are hidden; the validation split is what local
-scoring uses.
-"""
 
 from __future__ import annotations
 
@@ -31,8 +13,6 @@ logger = logging.getLogger(__name__)
 
 GAIA_REPO = "gaia-benchmark/GAIA"
 
-# The official GAIA system-prompt answer contract — verbatim semantics so the
-# official scorer applies.
 GAIA_INSTRUCTION = (
     "Finish your answer with the following template: FINAL ANSWER: [YOUR FINAL "
     "ANSWER]. YOUR FINAL ANSWER should be a number OR as few words as possible "
@@ -46,7 +26,6 @@ GAIA_INSTRUCTION = (
 )
 
 
-# Official scoring (mirrors the GAIA leaderboard scorer)
 
 
 def _normalize_number_str(s: str) -> float | None:
@@ -58,9 +37,6 @@ def _normalize_number_str(s: str) -> float | None:
 
 
 def _is_float(s: str) -> bool:
-    # No comma stripping here — the official scorer's is_float() routes
-    # comma-formatted ground truths ("3,000") to the *list* branch, and
-    # stripping would silently accept answers the leaderboard rejects.
     try:
         float(s)
         return True
@@ -80,8 +56,6 @@ def _normalize_str(s: str, remove_punct: bool = True) -> str:
 
 
 def extract_final_answer(text: str) -> str:
-    """Pull the answer after the *last* ``FINAL ANSWER:`` marker (the GAIA
-    answer contract); fall back to the whole text when the marker is absent."""
     matches = re.findall(r"FINAL ANSWER\s*:\s*(.*?)(?:\n|$)", text, re.IGNORECASE | re.DOTALL)
     if matches:
         return matches[-1].strip().strip("[]").strip()
@@ -89,15 +63,6 @@ def extract_final_answer(text: str) -> str:
 
 
 def question_scorer(model_answer: str, ground_truth: str) -> bool:
-    """Official GAIA quasi-exact match.
-
-    - numeric ground truth -> compare as floats (units/commas stripped from
-      the model answer; comma-formatted ground truths take the list branch,
-      as in the official scorer)
-    - list ground truth (contains ``,``/``;``) -> element-wise with the same
-      rules (numbers as numbers, strings normalized keeping punctuation)
-    - otherwise -> normalized string equality
-    """
     if _is_float(ground_truth):
         normalized = _normalize_number_str(model_answer)
         return normalized is not None and normalized == float(ground_truth)
@@ -136,7 +101,7 @@ def _read_metadata(split_dir: Path) -> list[dict]:
     parquet = split_dir / "metadata.parquet"
     if parquet.is_file():
         try:
-            import pyarrow.parquet as pq  # optional dep, guarded import
+            import pyarrow.parquet as pq
         except ImportError as exc:
             raise ImportError(
                 "The GAIA split ships parquet metadata; install "
@@ -159,9 +124,6 @@ def load_gaia_tasks(
     max_iterations: int = 20,
     timeout_seconds: float = 300.0,
 ) -> list[EvalTask]:
-    """Load GAIA tasks from a split directory containing ``metadata.jsonl``
-    (legacy) or ``metadata.parquet`` (current upstream layout).
-    """
     split_dir = Path(metadata_dir)
     tasks: list[EvalTask] = []
     for obj in _read_metadata(split_dir):
@@ -169,7 +131,7 @@ def load_gaia_tasks(
         if level is not None and task_level != level:
             continue
         answer = str(obj.get("Final answer", "")).strip()
-        if not answer or answer == "?":  # test split hides answers — not scoreable
+        if not answer or answer == "?":
             continue
 
         prompt = str(obj["Question"]).strip()
@@ -206,8 +168,7 @@ def load_gaia_tasks(
 
 
 def download_gaia(dest: str | Path | None = None, token: str | None = None) -> Path:
-    """Download the GAIA 2023 validation split via huggingface_hub."""
-    from huggingface_hub import snapshot_download  # optional dep, guarded import
+    from huggingface_hub import snapshot_download
 
     if dest is None:
         from isaac.config.settings import get_settings

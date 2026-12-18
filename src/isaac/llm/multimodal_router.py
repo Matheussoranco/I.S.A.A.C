@@ -1,24 +1,3 @@
-"""Modality-aware LLM router.
-
-Extends the complexity-tier routing of :pymod:`isaac.llm.router` with a
-*modality* dimension.  Each (modality, complexity) pair maps to a
-specific model + provider, with graceful fallback chains.
-
-Modalities
-----------
-* ``text``    — standard chat
-* ``vision``  — text + image input (VLM)
-* ``audio``   — text + audio input (rare; usually STT happens first)
-
-Complexity tiers
-----------------
-* ``fast``     — cheap, low-latency model (perception, classification)
-* ``default``  — main reasoning model (synthesis, planning)
-* ``strong``   — large model for hard tasks (reflection, debugging)
-
-Health checks for local providers are cached (``_HEALTH_TTL_SECONDS``).
-A ``RouteError`` is raised when no backend is reachable.
-"""
 
 from __future__ import annotations
 
@@ -54,12 +33,11 @@ class Complexity(StrEnum):
 
 
 class RouteError(RuntimeError):
-    """Raised when no provider can satisfy a routing request."""
+    pass
 
 
 @dataclass(frozen=True)
 class Route:
-    """Concrete (provider, model) pair for a single routing decision."""
 
     provider: str
     model: str
@@ -88,7 +66,6 @@ RouteSpec = Route | list[Route]
 
 
 class MultimodalRouter:
-    """Route requests across (modality × complexity) and local/cloud providers."""
 
     _HEALTH_TTL_SECONDS = 60.0
 
@@ -112,7 +89,7 @@ class MultimodalRouter:
 
     def _is_healthy(self, route: Route) -> bool:
         if not is_local(route.provider):
-            return True  # cloud — assumed reachable, errors surface on call
+            return True
 
         key = f"{route.provider}|{route.base_url}"
         cached = self._health.get(key)
@@ -143,7 +120,6 @@ class MultimodalRouter:
 
             return health_check(route.base_url or "http://localhost:8080")
         if route.provider == "openai_compat":
-            # No standard health endpoint — try a HEAD on the base URL
             import httpx
 
             try:
@@ -159,7 +135,6 @@ class MultimodalRouter:
         modality: Modality | str = Modality.TEXT,
         complexity: Complexity | str = Complexity.DEFAULT,
     ) -> BaseChatModel:
-        """Return a built model for the requested (modality, complexity)."""
         modality = Modality(modality)
         complexity = Complexity(complexity)
 
@@ -189,8 +164,6 @@ class MultimodalRouter:
             f"Tried providers={[route.provider for route in candidates]}."
         )
         if primary.provider == "ollama":
-            # The default backend: say exactly which command fixes it rather
-            # than leaving the user to guess (and never reroute to a paid API).
             from isaac.llm.providers.ollama import (
                 DEFAULT_BASE_URL,
                 daemon_unreachable_message,
@@ -203,7 +176,6 @@ class MultimodalRouter:
         raise RouteError(detail)
 
     def known_providers(self) -> list[str]:
-        """Return all registered provider names."""
         return sorted(PROVIDERS)
 
     def local_providers(self) -> list[str]:
@@ -214,7 +186,6 @@ _router: MultimodalRouter | None = None
 
 
 def get_multimodal_router() -> MultimodalRouter:
-    """Return a process-wide router built from :data:`isaac.config.settings`."""
     global _router
     if _router is not None:
         return _router
@@ -364,6 +335,5 @@ def _build_cloud_vision_route(settings: Any) -> Route | None:
 
 
 def reset_multimodal_router() -> None:
-    """Reset the singleton (used in tests)."""
     global _router
     _router = None

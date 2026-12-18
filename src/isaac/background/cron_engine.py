@@ -1,17 +1,3 @@
-"""Cron Engine — schedule and execute recurring background tasks.
-
-Tasks are defined by simple dataclasses stored in a JSON manifest at
-``~/.isaac/cron_tasks.json``.  The engine runs in a daemon thread and
-uses ``croniter`` to evaluate cron expressions.
-
-Features
---------
-* Add / remove / list / pause tasks via the public API.
-* Each task is a free-form *command description* that gets routed through
-  the I.S.A.A.C. cognitive graph (or a simpler connector call).
-* PID-file based singleton guard (``~/.isaac/cron.pid``).
-* Execution log at ``~/.isaac/cron_execution.log``.
-"""
 
 from __future__ import annotations
 
@@ -36,12 +22,11 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class CronTask:
-    """A single cron-scheduled task."""
 
     id: str = field(default_factory=lambda: uuid4().hex[:12])
     name: str = ""
-    schedule: str = "0 * * * *"  # cron expression (every hour default)
-    command: str = ""  # free-form description or connector call
+    schedule: str = "0 * * * *"
+    command: str = ""
     enabled: bool = True
     approved: bool = False
     """Explicit authorization for unattended connector/host execution.
@@ -51,14 +36,11 @@ class CronTask:
     approval_digest: str = ""
     approval_expires_at: str = ""
     approval_runs_left: int = 0
-    last_run: str = ""  # ISO datetime
-    last_status: str = ""  # "ok" | "error" | ""
+    last_run: str = ""
+    last_status: str = ""
     created_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
-    # Phase 4.2.1: colloquial schedule preserved alongside cron expression
     schedule_nl: str = ""
-    # Phase 4.2.2: skill attached to this job
     skill: str = ""
-    # Phase 4.2.3 / 4.2.4: model / provider override for agent runs
     model: str = ""
     provider: str = ""
     """Optional pre-run hook; when ``no_agent`` is set the job runs *only*
@@ -72,26 +54,19 @@ class CronTask:
     Results are forwarded to ``isaac.interfaces.delivery.deliver`` when
     the module is available; otherwise they are logged."""
     deliver_to: list[str] = field(default_factory=list)
-    timeout_seconds: int = 180  # roadmap 4.2: hard interrupt after 3 min
+    timeout_seconds: int = 180
 
 
 def _task_from_dict(d: dict[str, Any]) -> CronTask:
     return CronTask(**{k: v for k, v in d.items() if k in CronTask.__dataclass_fields__})
 
 
-# Unattended approval (ADR 0004, T06 #79)
 
-#: Defaults for ``--approve-unattended``: the approval lapses after this many
-#: days or runs, whichever comes first.
 UNATTENDED_APPROVAL_DAYS = 30
 UNATTENDED_APPROVAL_RUNS = 100
 
 
 def task_scope_digest(task: CronTask) -> str:
-    """SHA-256 of everything that decides what an unattended run does.
-
-    Editing any of these fields (in the manifest or otherwise) voids the approval.
-    """
     import hashlib
 
     scope = {
@@ -114,7 +89,6 @@ def grant_unattended_approval(
     days: int = UNATTENDED_APPROVAL_DAYS,
     runs: int = UNATTENDED_APPROVAL_RUNS,
 ) -> CronTask:
-    """Approve *task*'s current stored step for at most *days* and *runs* (in place)."""
     if int(days) < 1 or int(runs) < 1:
         raise ValueError("unattended approval needs days >= 1 and runs >= 1")
     from datetime import timedelta
@@ -127,7 +101,6 @@ def grant_unattended_approval(
 
 
 def unattended_approval_problem(task: CronTask) -> str:
-    """Why *task* may not run unattended now, or ``""`` if it may."""
     if not task.approved:
         return "unattended execution was not explicitly approved when the task was created"
     if not task.approval_digest or task.approval_digest != task_scope_digest(task):
@@ -178,7 +151,6 @@ def _append_log(task_id: str, status: str, detail: str = "") -> None:
 
 
 def task_logs(task_id: str, limit: int = 200) -> list[str]:
-    """Return the most recent execution-log lines for *task_id*."""
     path = _log_path()
     if not path.exists():
         return []
@@ -210,15 +182,10 @@ from isaac.background.cron_parser import schedule_from_nl  # noqa: E402
 
 
 class CronManifestError(RuntimeError):
-    """Raised when the cron manifest exists but cannot be decoded."""
+    pass
 
 
 def load_tasks() -> list[CronTask]:
-    """Load tasks from the JSON manifest.
-
-    A corrupt manifest raises instead of silently yielding an empty list,
-    which would let the next write erase every scheduled job.
-    """
     path = _manifest_path()
     if not path.exists():
         return []
@@ -235,7 +202,6 @@ def load_tasks() -> list[CronTask]:
 
 
 def save_tasks(tasks: list[CronTask]) -> None:
-    """Persist tasks atomically so a crash cannot truncate the manifest."""
     path = _manifest_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
@@ -304,7 +270,6 @@ def add_task(
     approval_days: int = UNATTENDED_APPROVAL_DAYS,
     approval_runs: int = UNATTENDED_APPROVAL_RUNS,
 ) -> CronTask:
-    """Create and persist a new cron task.  Returns the created task."""
     schedule_nl = ""
     if not re.fullmatch(r"\S+(\s+\S+){4,5}", schedule.strip()):
         schedule_nl = schedule
@@ -340,7 +305,6 @@ def approve_task(
     days: int = UNATTENDED_APPROVAL_DAYS,
     runs: int = UNATTENDED_APPROVAL_RUNS,
 ) -> bool:
-    """(Re-)approve a task's current stored step for unattended runs."""
     if int(days) < 1 or int(runs) < 1:
         raise ValueError("unattended approval needs days >= 1 and runs >= 1")
     with _manifest_guard():
@@ -354,12 +318,6 @@ def approve_task(
 
 
 def _spend_unattended_run(task: CronTask) -> str:
-    """Durably count one unattended run *before* it starts; return a problem or ``""``.
-
-    The manifest copy is re-checked, so an edit made after the daemon loaded the
-    task still voids the run. A task that is not in the manifest (an in-process
-    caller) is counted in memory only.
-    """
     problem = unattended_approval_problem(task)
     if problem:
         return problem
@@ -382,7 +340,6 @@ def _spend_unattended_run(task: CronTask) -> str:
 
 
 def remove_task(task_id: str) -> bool:
-    """Remove a task by id.  Returns True if found and removed."""
     with _manifest_guard():
         tasks = load_tasks()
         filtered = [t for t in tasks if t.id != task_id]
@@ -394,7 +351,6 @@ def remove_task(task_id: str) -> bool:
 
 
 def pause_task(task_id: str) -> bool:
-    """Disable a task by id.  Returns True if found."""
     with _manifest_guard():
         tasks = load_tasks()
         for t in tasks:
@@ -406,7 +362,6 @@ def pause_task(task_id: str) -> bool:
 
 
 def resume_task(task_id: str) -> bool:
-    """Re-enable a task by id.  Returns True if found."""
     with _manifest_guard():
         tasks = load_tasks()
         for t in tasks:
@@ -418,7 +373,6 @@ def resume_task(task_id: str) -> bool:
 
 
 def list_tasks() -> list[dict[str, Any]]:
-    """Return all tasks as dicts."""
     return [asdict(t) for t in load_tasks()]
 
 
@@ -427,8 +381,6 @@ def _outputs_path() -> Path:
 
 
 def record_run_output(task_id: str, task_name: str, result_text: str) -> None:
-    """Store (rolling, per-task) the latest run output so other jobs can
-    chain on it via ``context_from``."""
     if not _TASK_KEY_RE.fullmatch(task_id):
         task_id = task_id[:64]
     path = _outputs_path()
@@ -476,8 +428,6 @@ def run_agent_job(
     provider: str = "",
     timeout_seconds: int = 600,
 ) -> str:
-    """Run *command* through the agent with optional skill / model /
-    provider overrides (4.2.2-4.2.4).  Returns text output or raises."""
     from isaac.agents.agent_loop import build_default_agent
     from isaac.config.settings import get_settings
 
@@ -611,7 +561,6 @@ def _execute_task_audited(task: CronTask, cron_task_id: str, record_action: Any)
         )
         return "blocked"
 
-    # --- Phase 4.2: pre-run script / script-only jobs ---------------------
     script_out = ""
     if task.pre_run_script:
         import time
@@ -721,9 +670,6 @@ def _execute_task_audited(task: CronTask, cron_task_id: str, record_action: Any)
         )
         return token.token_id
 
-    # A connector job runs exactly its stored (approved) arguments. Chained
-    # context and pre-run output are runtime data and may be untrusted, so they
-    # are never parsed into connector arguments (T06, #79).
     parsed = _parse_connector_call(task.command)
     if parsed is not None:
         connector_name, kwargs = parsed
@@ -742,8 +688,6 @@ def _execute_task_audited(task: CronTask, cron_task_id: str, record_action: Any)
             _append_log(task.id, "error", f"connector {connector_name} failed: {exc}")
             return "error"
 
-    # Plain-language jobs go through the agent; the shell connector is only
-    # used for an explicit ``shell:`` job.
     try:
         output = run_agent_job(
             command,
@@ -821,11 +765,6 @@ def _split_connector_args(text: str) -> list[str]:
 
 
 def _is_due(task: CronTask) -> bool:
-    """Check if *task* is due based on its cron schedule and last_run.
-
-    Malformed schedules/timestamps disable that task instead of raising
-    into the daemon loop (which would skip every later task).
-    """
     try:
         from croniter import croniter  # type: ignore[import-untyped]
     except ImportError:
@@ -834,7 +773,6 @@ def _is_due(task: CronTask) -> bool:
 
     now = datetime.now(UTC)
     if not task.last_run:
-        # Never ran: consider it due immediately
         return True
     try:
         last = datetime.fromisoformat(task.last_run)
@@ -900,7 +838,6 @@ def _daemon_loop(poll_seconds: int = 30) -> None:
 
 
 def _pid_alive(pid: int) -> bool:
-    """Check whether *pid* refers to a running process (never signals it)."""
     if pid <= 0:
         return False
     if sys.platform == "win32":
@@ -953,7 +890,6 @@ def _release_pid_file(path: Path) -> None:
 
 
 def start_cron_daemon(poll_seconds: int = 30) -> None:
-    """Start the cron daemon as a background thread in this process."""
     global _daemon_thread
     from isaac.security.egress import activate_runtime_egress_guard
 
@@ -982,7 +918,6 @@ def start_cron_daemon(poll_seconds: int = 30) -> None:
 
 
 def run_cron_daemon(poll_seconds: int = 30) -> None:
-    """Run the cron daemon in the foreground until stopped or signalled."""
     global _daemon_thread
     from isaac.security.egress import activate_runtime_egress_guard
 
@@ -1010,7 +945,6 @@ def run_cron_daemon(poll_seconds: int = 30) -> None:
 
 
 def stop_cron_daemon() -> None:
-    """Stop the in-process daemon and any daemon recorded in the PID file."""
     global _daemon_thread
 
     _stop_event.set()
@@ -1032,7 +966,6 @@ def stop_cron_daemon() -> None:
 
 
 def is_cron_running() -> bool:
-    """Return True if a cron daemon is alive in this or another process."""
     if _daemon_thread is not None and _daemon_thread.is_alive():
         return True
     pid = _read_pid(_pid_path())

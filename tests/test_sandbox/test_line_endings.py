@@ -1,4 +1,3 @@
-"""The sandbox entrypoints must be checked out with LF endings, on Windows too."""
 
 from __future__ import annotations
 

@@ -1,12 +1,3 @@
-"""I.S.A.A.C. Soul — core identity, personality and purpose.
-
-The SOUL dictionary defines who I.S.A.A.C. is.  It is loaded at startup
-and injected into every LLM system prompt so that all responses are
-grounded in a consistent identity.
-
-A custom override can be loaded from a JSON file specified by
-``Settings.soul_path``.
-"""
 
 from __future__ import annotations
 
@@ -34,7 +25,6 @@ SOUL: dict[str, Any] = {
 
 
 def load_soul(override_path: str | Path | None = None) -> dict[str, Any]:
-    """Return the active SOUL dictionary."""
     soul = dict(SOUL)
 
     if override_path is not None:
@@ -53,7 +43,6 @@ def load_soul(override_path: str | Path | None = None) -> dict[str, Any]:
 
 
 def get_soul() -> dict[str, Any]:
-    """Return the soul using the path from settings (if configured)."""
     try:
         from isaac.config.settings import settings
 
@@ -66,7 +55,6 @@ _SOUL_PROMPT_CACHE: str = ""
 
 
 def soul_system_prompt() -> str:
-    """Build a system-prompt preamble from the active SOUL."""
     global _SOUL_PROMPT_CACHE
     if _SOUL_PROMPT_CACHE:
         return _SOUL_PROMPT_CACHE
@@ -82,6 +70,5 @@ def soul_system_prompt() -> str:
 
 
 def invalidate_soul_cache() -> None:
-    """Invalidate the cached soul prompt (call after loading a custom soul)."""
     global _SOUL_PROMPT_CACHE
     _SOUL_PROMPT_CACHE = ""

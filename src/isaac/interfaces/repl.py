@@ -1,19 +1,3 @@
-"""Rich REPL — the new interactive terminal for I.S.A.A.C.
-
-Replaces the plain ``build_and_run()`` REPL in ``graph.py`` with a
-beautiful, Cline/Claude-Code-inspired terminal experience featuring:
-
-* Rich panels with Markdown rendering for responses
-* Animated spinner during LLM processing
-* Streaming token-by-token output for the DirectResponse fast-path
-* Node-progress indicators showing which cognitive phase is active
-* Syntax-highlighted code blocks in output
-* prompt_toolkit-powered input with history & multi-line support
-* Slash commands: /help, /clear, /status, /compact, /exit
-* Multimodal attachment support
-* Conversation management
-* Live tool call visualization
-"""
 
 from __future__ import annotations
 
@@ -32,17 +16,14 @@ from isaac.memory.context_manager import compress_messages
 
 logger = logging.getLogger(__name__)
 
-# Global UI handle so DirectResponse can stream to it
 
 _active_ui: TerminalUI | None = None
 
 
 def get_active_ui() -> TerminalUI | None:
-    """Return the currently active TerminalUI instance (if running)."""
     return _active_ui
 
 
-# prompt_toolkit input (with fallback)
 
 
 def _make_prompt_session() -> Any:
@@ -53,7 +34,7 @@ def _make_prompt_session() -> Any:
 
         style = PStyle.from_dict(
             {
-                "prompt_bracket": "#00d7ff bold",  # cyan ❯
+                "prompt_bracket": "#00d7ff bold",
             }
         )
         from isaac.config.settings import get_settings
@@ -76,7 +57,7 @@ def _get_input(session: Any, ui: TerminalUI) -> str:
 
         tokens = FormattedText(ui.get_prompt_tokens())
         return session.prompt(tokens).strip()
-    return input("\u276f ").strip()  # ❯
+    return input("\u276f ").strip()
 
 
 def _handle_slash_command(cmd: str, ui: TerminalUI, state: dict[str, Any]) -> bool:
@@ -311,10 +292,8 @@ def _run_turn(agent: Any, task: str, state: dict[str, Any], ui: TerminalUI) -> A
 
 
 def run_repl() -> int:
-    """Launch the interactive REPL with full Rich UI."""
     global _active_ui
 
-    # -- Setup logging (suppress to avoid clutter during rich output) -------
     logging.basicConfig(
         level=logging.WARNING,
         format="%(asctime)s  %(name)-30s  %(levelname)-7s  %(message)s",
@@ -322,7 +301,6 @@ def run_repl() -> int:
     for noisy in ("httpx", "apscheduler", "chromadb", "isaac"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
-    # Force UTF-8 on Windows
     if sys.platform == "win32":
         import io as _io
 
@@ -374,7 +352,6 @@ def run_repl() -> int:
             return False
         from isaac.security.approval import format_approval_request
 
-        # T06 (#79): show the exact, complete arguments that will run.
         ui.print_warning("Approval required:\n" + format_approval_request(name, args, risk))
         ui.print_warning("Allow this call? [y/N]")
         return _get_input(prompt_session, ui).lower() in {"y", "yes"}
@@ -386,13 +363,11 @@ def run_repl() -> int:
     )
     state: dict[str, Any] = dict(make_initial_state())
 
-    # -- Background model pre-warm (load weights into VRAM before first query)
     def _prewarm() -> None:
         try:
             from isaac.llm.provider import get_direct_response_llm
 
             llm = get_direct_response_llm()
-            # Minimal prompt — just enough to trigger model load, no output needed
             for _ in llm.stream("hi"):
                 break
         except Exception:
@@ -424,7 +399,6 @@ def run_repl() -> int:
             if user_input.lower() in {"exit", "quit"}:
                 break
 
-            # Sanitize user input before it enters the cognitive graph
             try:
                 from isaac.security.sanitizer import sanitize_input
 

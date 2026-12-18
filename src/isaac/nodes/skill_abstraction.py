@@ -1,11 +1,3 @@
-"""Skill Abstraction Node — generalises successful code into reusable Programs.
-
-Takes the ``skill_candidate`` produced by the Reflection node, asks the LLM
-to parameterise and generalise it, then commits it to the Skill Library.
-
-For UI / Computer-Use tasks the node converts a raw ``UIAction`` trace into a
-Playwright function that can be replayed and adapted for similar GUI tasks.
-"""
 
 from __future__ import annotations
 
@@ -36,13 +28,6 @@ _JSON_FENCE_RE = re.compile(r"```json\s*\n(.*?)```", re.DOTALL)
 
 
 def _observed_reference_test(content: str, state: IsaacState) -> list[dict[str, Any]]:
-    """Build the independent behavior test for a generalised code skill (T05).
-
-    The model only proposes *how to call* the skill to redo the original task
-    (``reference_call``). The expected value is the stdout of the sandbox run
-    that actually succeeded, never anything the model wrote, so the test is
-    independent of the generated code. No successful run, no test.
-    """
     match = _JSON_FENCE_RE.search(content)
     if not match:
         return []
@@ -83,11 +68,6 @@ def _deps_satisfied(step: PlanStep, plan: list[PlanStep]) -> bool:
 
 
 def _advance_plan(plan: list[PlanStep]) -> None:
-    """Activate the next eligible pending step, respecting dependencies.
-
-    A step is eligible when all its ``depends_on`` predecessors are ``done``.
-    Falls back to the first pending step if no dependency info exists.
-    """
     for step in plan:
         if step.status == "pending" and _deps_satisfied(step, plan):
             step.status = "active"
@@ -99,19 +79,6 @@ def _abstract_ui_skill(
     state: IsaacState,
     llm: Any,
 ) -> str:
-    """Convert a UIAction trace into a generalised Playwright function.
-
-    ``candidate.code`` is expected to be a JSON string produced by
-    ``computer_use_node``::
-
-        {
-            "actions": [<UIAction dicts>, ...],
-            "screenshot_before": "<base64>",
-            "screenshot_after": "<base64>"
-        }
-
-    Falls back gracefully if the JSON is malformed.
-    """
     raw_code = candidate.code or "{}"
     try:
         payload = json.loads(raw_code)
@@ -128,7 +95,6 @@ def _abstract_ui_skill(
     screenshot_before_b64 = str(payload.get("screenshot_before") or "")
     screenshot_after_b64 = str(payload.get("screenshot_after") or "")
 
-    # Convert raw dicts to UIAction objects so the prompt helper can access attributes
     action_trace: list[UIAction] = [
         UIAction(
             type=a.get("type", "screenshot"),
@@ -142,7 +108,6 @@ def _abstract_ui_skill(
         if isinstance(a, dict)
     ]
 
-    # Also try to pull screenshots from code_buffer if not in candidate.code
     if not screenshot_before_b64 or not screenshot_after_b64:
         buf = state.get("code_buffer", "")
         try:
@@ -169,11 +134,6 @@ def _abstract_ui_skill(
 
 
 def skill_abstraction_node(state: IsaacState) -> dict[str, Any]:
-    """LangGraph node: Skill Abstraction.
-
-    Generalises the ``skill_candidate`` into a library-worthy function and
-    commits it.  Then routes to Planner if steps remain, or END otherwise.
-    """
     from isaac.config.settings import settings
     from isaac.llm.provider import get_llm
     from isaac.memory.skill_library import SkillLibrary
@@ -187,7 +147,6 @@ def skill_abstraction_node(state: IsaacState) -> dict[str, Any]:
             _advance_plan(plan)
         return {"plan": plan, "skill_candidate": None, "current_phase": "skill_abstraction"}
 
-    # LLM is only needed when we actually have a candidate to generalise.
     llm = get_llm("strong")
     skill_lib = SkillLibrary(settings.skills_dir)
 
@@ -197,7 +156,6 @@ def skill_abstraction_node(state: IsaacState) -> dict[str, Any]:
         generalised_code = _abstract_ui_skill(candidate, state, llm)
         candidate.code = generalised_code
         candidate.success_count += 1
-        # Ensure UI tags propagate
         existing_tags: list[str] = list(getattr(candidate, "tags", []) or [])
         for tag in ("ui", "playwright"):
             if tag not in existing_tags:
@@ -217,12 +175,6 @@ def skill_abstraction_node(state: IsaacState) -> dict[str, Any]:
             _observed_reference_test(content, state)
         )
 
-    # ── Promotion gate ───────────────────────────────────────────────────
-    # Since 1.5.0 the library re-executes the generalised skill before
-    # accepting it; a candidate that does not run is rejected and logged
-    # rather than written to disk unverified. Since T05 (#78) only the
-    # observed-run behavior test can make it stable. UI macros cannot be
-    # replayed offline, so they are stored as candidates and never reused.
     outcome = skill_lib.commit(candidate, verify=False if candidate.skill_type == "ui" else None)
     if getattr(outcome, "promoted", True):
         logger.info(
@@ -242,6 +194,6 @@ def skill_abstraction_node(state: IsaacState) -> dict[str, Any]:
 
     return {
         "plan": plan,
-        "skill_candidate": None,  # Clear the slot
+        "skill_candidate": None,
         "current_phase": "skill_abstraction",
     }

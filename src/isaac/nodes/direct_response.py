@@ -1,13 +1,3 @@
-"""DirectResponse Node — fast-path for simple conversational queries.
-
-When Perception detects that the user's request is a simple question,
-greeting, or conversational message that does NOT require code execution,
-this node generates a direct LLM response and routes to END — bypassing
-Explorer, Planner, Synthesis, Sandbox, and Reflection entirely.
-
-This is the single most impactful optimisation: it reduces a 6+ LLM call
-pipeline to a **single** LLM call with streaming output.
-"""
 
 from __future__ import annotations
 
@@ -54,11 +44,6 @@ def _build_direct_prompt(
 
 
 def direct_response_node(state: IsaacState) -> dict[str, Any]:
-    """LangGraph node: DirectResponse — single-call fast-path.
-
-    Streams the LLM response token-by-token.  When the Rich terminal UI
-    is active it streams through that; otherwise falls back to raw stdout.
-    """
     from isaac.llm.provider import get_direct_response_llm
 
     llm = get_direct_response_llm()
@@ -76,7 +61,6 @@ def direct_response_node(state: IsaacState) -> dict[str, Any]:
     hypothesis = state.get("hypothesis", "")
     prompt = _build_direct_prompt(user_text, hypothesis, messages[:-1])
 
-    # Resolve the active UI (if running inside the Rich REPL)
     ui = None
     try:
         from isaac.interfaces.repl import get_active_ui
@@ -107,10 +91,8 @@ def direct_response_node(state: IsaacState) -> dict[str, Any]:
         if ui is None:
             sys.stdout.write("\n\n")
             sys.stdout.flush()
-        # Note: end_stream is called by the REPL after the graph finishes
 
     except (AttributeError, TypeError):
-        # Fallback: non-streaming
         response = llm.invoke(prompt)
         full_response = (
             response.content if isinstance(response.content, str) else str(response.content)

@@ -1,10 +1,3 @@
-"""Tools for observing and controlling the user's real desktop.
-
-The read-only view tool is separate from the high-risk control and vision tools
-so a model cannot turn a harmless screenshot request into an input action.  All
-control primitives are bounded and declarative; this module never accepts code
-or shell commands.
-"""
 
 from __future__ import annotations
 
@@ -44,7 +37,6 @@ class ScreenFrame:
 
 
 class DesktopBackend:
-    """Small adapter around Pillow capture and PyAutoGUI input primitives."""
 
     def _pyautogui(self) -> Any:
         try:
@@ -142,7 +134,6 @@ class DesktopBackend:
         raise ValueError(f"Unsupported desktop action: {action}")
 
     def perform_computer_action(self, action: dict[str, Any], frame: ScreenFrame) -> None:
-        """Execute one Responses-API computer action against a captured frame."""
         gui = self._pyautogui()
         kind = str(action.get("type", "")).lower().strip()
         keys = action.get("keys") or []
@@ -304,7 +295,6 @@ class _DesktopVisualMixin:
 
 
 class ComputerViewTool(_DesktopVisualMixin, IsaacTool):
-    """Capture the real desktop without sending it to a model provider."""
 
     name = "computer_view"
     effect = Effect.READ
@@ -344,7 +334,6 @@ class ComputerViewTool(_DesktopVisualMixin, IsaacTool):
 
 
 class ComputerDescribeTool(_DesktopVisualMixin, IsaacTool):
-    """Capture and interpret the desktop with the configured vision model."""
 
     name = "computer_describe"
     effect = Effect.READ
@@ -387,7 +376,6 @@ class ComputerDescribeTool(_DesktopVisualMixin, IsaacTool):
 
 
 class ComputerControlTool(_DesktopVisualMixin, IsaacTool):
-    """Perform one bounded mouse or keyboard action on the real desktop."""
 
     name = "computer_control"
     effect = Effect.IRREVERSIBLE
@@ -525,7 +513,6 @@ def publish_desktop_frame(
     *,
     action: str = "screenshot",
 ) -> str:
-    """Persist and publish a desktop frame without adding it to LLM text context."""
     path = _save_frame(frame.png)
     if callback is not None:
         callback(

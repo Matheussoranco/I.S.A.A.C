@@ -1,11 +1,3 @@
-"""Episodic memory — short/mid-term storage for conversation and task traces.
-
-Records what happened (success or failure) so the Planner and Reflection
-nodes can learn from recent experience within a session.
-
-Backed by an in-memory list with optional ChromaDB persistence for
-cross-session recall.  Persistent directory: ``~/.isaac/memory/episodic``.
-"""
 
 from __future__ import annotations
 
@@ -24,7 +16,6 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class Episode:
-    """A single trace of one cognitive cycle."""
 
     task: str
     hypothesis: str
@@ -39,7 +30,6 @@ class Episode:
 
 
 class EpisodicMemory:
-    """Append-only episodic store scoped to one session."""
 
     def __init__(
         self,
@@ -75,12 +65,10 @@ class EpisodicMemory:
             )
 
     def record(self, episode: Episode) -> None:
-        """Persist an episode, evicting the oldest if at capacity."""
         from dataclasses import replace
 
         from isaac.security.secret_broker import scrub, scrub_obj
 
-        # T09: memory never stores a configured secret.
         episode = replace(
             episode,
             task=scrub(episode.task),
@@ -161,7 +149,6 @@ class EpisodicMemory:
         content: str,
         metadata: dict[str, Any] | None = None,
     ) -> None:
-        """Store a raw episode with session context."""
         episode = Episode(
             task=content,
             hypothesis="",
@@ -174,10 +161,6 @@ class EpisodicMemory:
         self.record(episode)
 
     def recall_relevant(self, query: str, k: int = 5) -> list[Episode]:
-        """Recall episodes relevant to the query using ChromaDB.
-
-        Falls back to keyword search if ChromaDB is unavailable.
-        """
         k = max(1, k)
         if self._collection is not None and self._collection.count() > 0:
             try:
@@ -220,26 +203,21 @@ class EpisodicMemory:
             return None
 
     def recent(self, n: int = 10) -> list[Episode]:
-        """Return the *n* most recent episodes."""
         return self._episodes[-n:]
 
     def recent_failures(self, n: int = 5) -> list[Episode]:
-        """Return the *n* most recent failed episodes."""
         failures = [ep for ep in self._episodes if not ep.success]
         return failures[-n:]
 
     def recent_successes(self, n: int = 5) -> list[Episode]:
-        """Return the *n* most recent successful episodes."""
         successes = [ep for ep in self._episodes if ep.success]
         return successes[-n:]
 
     def search(self, keyword: str) -> list[Episode]:
-        """Naïve keyword search across task descriptions and hypotheses."""
         kw = keyword.lower()
         return [ep for ep in self._episodes if kw in ep.task.lower() or kw in ep.hypothesis.lower()]
 
     def summarise_recent(self, n: int = 5, session_id: str = "") -> str:
-        """Return a concise text summary of recent episodes for prompt injection."""
         if session_id:
             pool = [ep for ep in self._episodes if ep.session_id == session_id]
         else:
@@ -247,7 +225,6 @@ class EpisodicMemory:
         return self._format(pool[-n:])
 
     def recall_context(self, query: str, k: int = 5, session_id: str = "") -> str:
-        """Summarise query-relevant episodes, falling back to recent history."""
         relevant = self.recall_relevant(query, k)
         return self._format(relevant) if relevant else self.summarise_recent(k, session_id)
 
@@ -262,7 +239,6 @@ class EpisodicMemory:
         return "\n".join(lines)
 
     def clear(self) -> None:
-        """Discard all stored episodes, including persisted ones."""
         self._episodes.clear()
         if self._collection is not None:
             try:
@@ -274,7 +250,6 @@ class EpisodicMemory:
 
     @property
     def size(self) -> int:
-        """Number of stored episodes."""
         return len(self._episodes)
 
 
@@ -282,7 +257,6 @@ _episodic_memory: EpisodicMemory | None = None
 
 
 def get_episodic_memory() -> EpisodicMemory:
-    """Return the session-scoped episodic memory singleton."""
     global _episodic_memory
     if _episodic_memory is None:
         from isaac.config.settings import get_settings
@@ -293,6 +267,5 @@ def get_episodic_memory() -> EpisodicMemory:
 
 
 def reset_episodic_memory() -> None:
-    """Reset the singleton (used in tests)."""
     global _episodic_memory
     _episodic_memory = None

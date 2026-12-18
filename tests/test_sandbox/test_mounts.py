@@ -1,4 +1,3 @@
-"""#128: the sandbox's ``nobody`` user must be able to read its /input mount on Linux."""
 
 from __future__ import annotations
 

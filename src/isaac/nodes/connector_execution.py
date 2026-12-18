@@ -1,14 +1,3 @@
-"""ConnectorExecution Node — runs host-side connectors between Planner and Synthesis.
-
-This node executes **only explicit structured connector calls** declared on the
-active :class:`~isaac.core.state.PlanStep` (``step.connector_calls``). Free-text
-prose in ``step.description`` never triggers connectors or auto-issues tokens.
-
-Every structured call is evaluated through the shared T06 effect-based approval
-policy (:func:`isaac.security.approval.decide` / :func:`classify_effect`).
-Irreversible or non-read calls require an operator-issued capability token (or
-explicit live human approval callback); they are never auto-authorized.
-"""
 
 from __future__ import annotations
 
@@ -22,14 +11,12 @@ from isaac.tools.base import IsaacTool, ToolResult
 
 logger = logging.getLogger(__name__)
 
-# Connectors that may be classified as read-only when invoked with read actions.
 _READ_CAPABLE_CONNECTORS = frozenset(
     {"web_search", "web_fetch", "github", "filesystem", "obsidian", "calendar", "email"}
 )
 
 
 class _ConnectorPolicyAdapter(IsaacTool):
-    """Lightweight adapter so connector calls pass through T06 ``decide()``."""
 
     parameters: dict[str, Any] = {"type": "object", "properties": {}}
     risk_level = 2
@@ -57,7 +44,6 @@ class _ConnectorPolicyAdapter(IsaacTool):
 
 
 def _extract_structured_calls(step: PlanStep) -> list[tuple[str, dict[str, Any]]]:
-    """Return validated ``(connector_name, kwargs)`` pairs declared on *step*."""
     raw_calls = getattr(step, "connector_calls", None)
     if not isinstance(raw_calls, list):
         return []
@@ -79,7 +65,6 @@ def _extract_structured_calls(step: PlanStep) -> list[tuple[str, dict[str, Any]]
 
 
 def connector_execution_node(state: IsaacState) -> dict[str, Any]:
-    """LangGraph node: ConnectorExecution."""
     from isaac.skills.connectors.registry import get_available_connectors, run_connector
 
     plan: list[PlanStep] = state.get("plan", [])

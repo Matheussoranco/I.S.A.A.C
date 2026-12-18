@@ -1,10 +1,3 @@
-"""T09 (#82) acceptance: canary secrets never appear in prompts, logs, traces or memory.
-
-Every credential source gets a unique canary: each secret setting, an MCP server token and an
-MCP auth header. The canaries have no provider prefix, so only value-based scrubbing can catch
-them; the old pattern redaction would miss all of them. Then each sink is exercised through
-its real code path and its bytes are searched.
-"""
 
 from __future__ import annotations
 

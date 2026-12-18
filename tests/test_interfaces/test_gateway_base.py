@@ -1,4 +1,3 @@
-"""Tests for the generic Gateway base, registry, telegram refactor, and discord adapter."""
 
 from __future__ import annotations
 
@@ -44,7 +43,6 @@ def test_telegram_registered() -> None:
 
 
 def test_telegram_subclass_exposes_start_bot() -> None:
-    # start_bot remains as a module-level async function (backwards compat).
     assert callable(start_bot)
     gw = TelegramGateway()
     assert isinstance(gw, Gateway)
@@ -94,7 +92,6 @@ def test_discord_construct_fails_cleanly_without_token(monkeypatch: pytest.Monke
 
 
 def test_discord_module_imports_without_discord_py() -> None:
-    # The module must import cleanly even when discord.py is absent.
     saved = sys.modules.pop("discord", None)
     saved_ext = {k: v for k, v in sys.modules.items() if k.startswith("discord")}
     for k in saved_ext:
@@ -178,14 +175,11 @@ def test_discord_should_respond(monkeypatch: pytest.MonkeyPatch) -> None:
             )
         )
 
-    # Ignore bots even when allowlisted
     assert check(author_bot=True, dm=True, author_id=7) is False
-    # Authorised user in DM, mention, and allowlisted channel
     assert check(dm=True, author_id=7) is True
     assert check(mentioned=True, author_id=7) is True
     assert check(channel_id=42, author_id=7) is True
     assert check(channel_id=5, author_id=7) is False
-    # Unauthorised user must be rejected everywhere (DM, guild mention, allowlisted channel)
     assert check(dm=True, author_id=99999) is False
     assert check(mentioned=True, author_id=99999) is False
     assert check(channel_id=42, author_id=99999) is False

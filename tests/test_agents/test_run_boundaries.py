@@ -106,7 +106,6 @@ class Action(IsaacTool):
 
     def __init__(self, effect=None, risk=1):
         self.calls = []
-        # A side-effect hook for the test; not the tool's approval ``effect`` class.
         self.on_call = effect
         self.risk_level = risk
         self.closed = threading.Event()
@@ -543,7 +542,7 @@ def test_queued_specialist_gets_its_own_timeout_at_dispatch():
     def make(name: str, **kwargs: Any) -> Any:
         def run(task, context=""):
             seen.append((task, kwargs["max_wall_seconds"]))
-            time.sleep(0.6)  # long enough that a garbage collection pause does not matter
+            time.sleep(0.6)
             return success(task)
 
         return SimpleNamespace(run=run)

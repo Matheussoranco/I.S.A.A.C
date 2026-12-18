@@ -1,23 +1,3 @@
-"""Statistics for the S5 and S6 targets (T04, #77).
-
-The unit of analysis is the **task**, not the run. Repetitions of one task are
-not independent samples of ISAAC's ability; they are noisy measurements of one
-task. So each task's repetitions are averaged into a per-task pass rate first,
-and every confidence interval resamples tasks.
-
-- **S5**: mean per-task pass rate of ISAAC on the test split, 95% percentile
-  bootstrap CI over tasks. Target: at least 70%.
-- **S6**: mean paired difference ISAAC − ReAct over the same tasks, in
-  percentage points, 95% percentile bootstrap CI over tasks, plus an exact (or
-  seeded Monte Carlo) sign-flip permutation p-value. Target: at least 10 points
-  with the CI's lower bound above 0.
-- **Power**: with the observed spread of paired differences, the smallest
-  effect a two-sided test at alpha 0.05 would detect with 80% power, and the
-  number of tasks needed to detect 10 points (normal approximation).
-
-Standard library only, and every random draw is seeded, so a report can be
-recomputed bit for bit from saved runs.
-"""
 
 from __future__ import annotations
 
@@ -35,7 +15,6 @@ _EXACT_SIGN_FLIP_MAX_N = 20
 
 
 def per_task_rates(outcomes: Iterable[Mapping[str, Any]]) -> dict[str, float]:
-    """Average each task's scored repetitions; ``NOT_RUN`` is left out entirely."""
     scored: dict[str, list[float]] = defaultdict(list)
     for o in outcomes:
         if o.get("status") == "NOT_RUN":
@@ -51,7 +30,6 @@ def bootstrap_mean_ci(
     alpha: float = 0.05,
     seed: int = 0,
 ) -> tuple[float, float, float]:
-    """Return ``(mean, lower, upper)`` with a percentile bootstrap CI."""
     if not values:
         raise ValueError("no values")
     mean = sum(values) / len(values)
@@ -66,12 +44,10 @@ def bootstrap_mean_ci(
 
 
 def paired_differences(a: Mapping[str, float], b: Mapping[str, float]) -> dict[str, float]:
-    """``a[t] - b[t]`` for every task scored in both, in sorted task order."""
     return {t: a[t] - b[t] for t in sorted(set(a) & set(b))}
 
 
 def sign_flip_pvalue(diffs: Sequence[float], *, n_perm: int = 100_000, seed: int = 0) -> float:
-    """Two-sided paired permutation test of mean difference = 0."""
     nonzero = [d for d in diffs if d != 0]
     if not nonzero:
         return 1.0
@@ -97,7 +73,6 @@ def sign_flip_pvalue(diffs: Sequence[float], *, n_perm: int = 100_000, seed: int
 def power_analysis(
     diffs: Sequence[float], *, alpha: float = 0.05, power: float = 0.80
 ) -> dict[str, Any]:
-    """Normal-approximation power for a paired mean difference."""
     n = len(diffs)
     sd = statistics.stdev(diffs) if n > 1 else 0.0
     z = statistics.NormalDist().inv_cdf(1 - alpha / 2) + statistics.NormalDist().inv_cdf(power)
@@ -126,7 +101,6 @@ def s5_s6_report(
     seed: int = 0,
     n_boot: int = 10_000,
 ) -> dict[str, Any]:
-    """Compute S5 and S6 from two ``RepeatedSuiteReport.to_dict()`` payloads."""
     for key in ("suite_hash", "split", "model"):
         _require_same(isaac, react, key)
 

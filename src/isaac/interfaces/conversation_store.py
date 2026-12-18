@@ -1,4 +1,3 @@
-"""Persistent native-app conversations backed by a small local SQLite file."""
 
 from __future__ import annotations
 
@@ -12,7 +11,6 @@ from typing import Any
 
 
 class ConversationStore:
-    """Store chat titles and messages locally without provider-side state."""
 
     def __init__(self, path: Path) -> None:
         self.path = path
@@ -79,7 +77,6 @@ class ConversationStore:
             )
 
     def search(self, query: str, limit: int = 20) -> builtins.list[dict[str, Any]]:
-        """Search message text across every stored conversation."""
         text = query.strip()
         if not text:
             return []

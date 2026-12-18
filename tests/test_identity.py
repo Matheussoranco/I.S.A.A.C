@@ -1,4 +1,3 @@
-"""Tests for the Identity & Soul module."""
 
 from __future__ import annotations
 
@@ -32,7 +31,7 @@ class TestSoulModule:
         from isaac.identity.soul import soul_system_prompt
 
         prompt = soul_system_prompt()
-        assert len(prompt) > 50  # Should have actual content
+        assert len(prompt) > 50
 
     def test_load_soul_from_custom_json(self, tmp_path: Path) -> None:
         from isaac.identity.soul import load_soul

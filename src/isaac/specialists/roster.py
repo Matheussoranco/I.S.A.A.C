@@ -1,14 +1,3 @@
-"""The built-in roster of I.S.A.A.C. specialists.
-
-Each class is a thin :class:`~isaac.specialists.base.Specialist` subclass that
-sets identity, a curated toolset, a risk ceiling, and a sharp ``role_prompt``.
-Importing this module registers all nine specialists with the registry via the
-:func:`~isaac.specialists.registry.register_specialist` decorator, so the
-orchestrator can resolve them by name.
-
-The public :data:`ROSTER` lists the classes in canonical order, ending with the
-catch-all :class:`GeneralistSpecialist`.
-"""
 
 from __future__ import annotations
 
@@ -22,7 +11,6 @@ logger = logging.getLogger(__name__)
 
 @register_specialist
 class CoderSpecialist(Specialist):
-    """Writes, runs, and debugs software, verifying as it goes."""
 
     name = "coder"
     title = "Software Engineer"
@@ -47,7 +35,6 @@ class CoderSpecialist(Specialist):
 
 @register_specialist
 class FileOrganizerSpecialist(Specialist):
-    """Surveys, sorts, and restructures real files and folders safely."""
 
     name = "file_organizer"
     title = "File Organizer"
@@ -72,7 +59,6 @@ class FileOrganizerSpecialist(Specialist):
 
 @register_specialist
 class ResearcherSpecialist(Specialist):
-    """Gathers evidence from the web and synthesises sourced findings."""
 
     name = "researcher"
     title = "Research Analyst"
@@ -96,7 +82,6 @@ class ResearcherSpecialist(Specialist):
 
 @register_specialist
 class DesignerSpecialist(Specialist):
-    """Produces concrete visual and UX artifacts, saved as files."""
 
     name = "designer"
     title = "Designer"
@@ -121,7 +106,6 @@ class DesignerSpecialist(Specialist):
 
 @register_specialist
 class OperatorSpecialist(Specialist):
-    """Operates the host machine via reversible, explained commands."""
 
     name = "operator"
     title = "System Operator"
@@ -146,7 +130,6 @@ class OperatorSpecialist(Specialist):
 
 @register_specialist
 class AnalystSpecialist(Specialist):
-    """Performs data analysis and rigorous, evidence-backed reasoning."""
 
     name = "analyst"
     title = "Data & Logic Analyst"
@@ -171,7 +154,6 @@ class AnalystSpecialist(Specialist):
 
 @register_specialist
 class CriticSpecialist(Specialist):
-    """Reviews work for bugs, risks, and concrete improvements."""
 
     name = "critic"
     title = "Reviewer & Critic"
@@ -195,7 +177,6 @@ class CriticSpecialist(Specialist):
 
 @register_specialist
 class PlannerSpecialist(Specialist):
-    """Decomposes goals into ordered, dependency-aware steps (no tools)."""
 
     name = "planner"
     title = "Planner"
@@ -220,7 +201,6 @@ class PlannerSpecialist(Specialist):
 
 @register_specialist
 class GeneralistSpecialist(Specialist):
-    """The catch-all fallback with access to every tool."""
 
     name = "generalist"
     title = "Generalist"
@@ -241,7 +221,6 @@ class GeneralistSpecialist(Specialist):
     )
 
 
-#: The canonical roster, in priority order, ending with the catch-all.
 ROSTER: list[type[Specialist]] = [
     CoderSpecialist,
     FileOrganizerSpecialist,

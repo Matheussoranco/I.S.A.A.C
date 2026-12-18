@@ -1,4 +1,3 @@
-"""Tests for the Curator subsystem."""
 
 from __future__ import annotations
 
@@ -80,11 +79,9 @@ def test_apply_real_calls_deprecate(proc: FakeProcedural) -> None:
 def test_min_confidence_filters(proc: FakeProcedural) -> None:
     curator = Curator(llm=None, procedural=proc)
     recs = curator.audit_all()
-    # 0.9 filters out everything (max heuristic confidence is 0.8)
     summary = curator.apply(recs, min_confidence=0.9, dry_run=False)
     assert all(v == 0 for v in summary.values())
     assert proc.deprecated == []
-    # 0.5: deprecate(0.8) + stale deprecate(0.5) + improve(0.6) pass; keep (0.4) is filtered
     summary = curator.apply(recs, min_confidence=0.5, dry_run=False)
     assert summary["deprecate"] == 2
     assert summary["improve"] == 1
@@ -117,14 +114,13 @@ def test_flaky_llm_degrades_to_heuristic(proc: FakeProcedural) -> None:
     curator = Curator(llm=FlakyLLM(), procedural=proc)
     recs = {r.skill_name: r for r in curator.audit_all()}
     assert recs["bad-skill"].action == "deprecate"
-    assert "0.3" in recs["bad-skill"].reason  # heuristic reason retained
+    assert "0.3" in recs["bad-skill"].reason
 
 
 def test_llm_refinement_updates_reason(proc: FakeProcedural) -> None:
     curator = Curator(llm=ReasonLLM(), procedural=proc)
     recs = {r.skill_name: r for r in curator.audit_all()}
     assert recs["bad-skill"].reason == "flaky output from run history"
-    # keep action is never sent to the LLM
     assert recs["good-skill"].reason == "within healthy thresholds"
 
 

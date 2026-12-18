@@ -1,4 +1,3 @@
-"""Bounded read-only command dialect. Never launches a host process."""
 
 from __future__ import annotations
 
@@ -35,16 +34,6 @@ _MAX_BYTES = 1_000_000
 
 
 def _canonical_command_name(raw: str) -> str:
-    """First-word allow-list check resistant to path/quote/extension bypass.
-
-    Uses shlex tokenisation (quotes group spaces), then ``basename`` + lower +
-    ``.exe`` strip, so ``"git"``, ``/bin/git``, ``C:\\Tools\\git.EXE`` all
-    canonicalise to ``git`` before the allow-list test. Windows ``powershell
-    -Command "<raw string>"`` would otherwise allow ``;|&$()`` chaining even
-    when the first word is allow-listed — blocked here by :data:`_BLOCKED`
-    on all platforms (no shell is ever spawned; this dialect never launches
-    a host process).
-    """
     name = os.path.basename(raw).lower()
     if name.endswith(".exe"):
         name = name[:-4]
@@ -57,7 +46,7 @@ def run_readonly(command: str, cwd: str | None, allowed: frozenset[str]) -> str:
     lexer = shlex.shlex(command, posix=True)
     lexer.whitespace_split = True
     lexer.commenters = ""
-    lexer.escape = ""  # Preserve Windows paths; quotes still group spaces.
+    lexer.escape = ""
     parts = list(lexer)
     if not parts:
         raise ValueError("No command provided")

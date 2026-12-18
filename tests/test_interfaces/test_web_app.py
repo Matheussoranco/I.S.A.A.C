@@ -1,4 +1,3 @@
-"""Local graphical interface transport tests."""
 
 from __future__ import annotations
 
@@ -169,7 +168,6 @@ def test_websocket_rejects_missing_or_invalid_token_even_without_origin(tmp_path
 def test_x_test_client_header_never_bypasses_csrf_or_auth(tmp_path) -> None:
     client = TestClient(_app(tmp_path))
 
-    # Cross-origin POST with X-Test-Client must be rejected (403).
     cross = client.post(
         "/api/speak",
         json={"text": "hello"},
@@ -181,7 +179,6 @@ def test_x_test_client_header_never_bypasses_csrf_or_auth(tmp_path) -> None:
     )
     assert cross.status_code == 403
 
-    # Missing Origin + X-Test-Client + no session token must be rejected (403).
     no_origin = client.post(
         "/api/speak",
         json={"text": "hello"},
@@ -189,7 +186,6 @@ def test_x_test_client_header_never_bypasses_csrf_or_auth(tmp_path) -> None:
     )
     assert no_origin.status_code == 403
 
-    # Same-origin POST to /api/read-file without session token must be rejected (401).
     unauth_read = client.post(
         "/api/read-file",
         json={"path": str(tmp_path / "x.txt")},
@@ -201,7 +197,6 @@ def test_x_test_client_header_never_bypasses_csrf_or_auth(tmp_path) -> None:
     )
     assert unauth_read.status_code == 401
 
-    # Unauthenticated GET to desktop dashboard endpoints must be rejected (401).
     for path in (
         "/api/desktop/dashboard/config",
         "/api/desktop/dashboard/keys",
@@ -229,7 +224,6 @@ def test_index_only_emits_token_when_bootstrapped(tmp_path) -> None:
 def test_bootstrap_redirect_sets_httponly_strict_cookie(tmp_path) -> None:
     client = TestClient(_app(tmp_path, session_token="secret-ui-tok"))
 
-    # Bootstrap via query token should return 302 redirect to / with Set-Cookie
     response = client.get("/?token=secret-ui-tok", follow_redirects=False)
     assert response.status_code == 302
     assert response.headers["location"] == "/"

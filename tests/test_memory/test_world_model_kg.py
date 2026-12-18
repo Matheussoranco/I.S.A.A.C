@@ -1,4 +1,3 @@
-"""Tests for the World Model Knowledge Graph."""
 
 from __future__ import annotations
 

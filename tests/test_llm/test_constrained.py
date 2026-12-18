@@ -1,4 +1,3 @@
-"""Tests for schema- and grammar-constrained tool calling."""
 
 from __future__ import annotations
 
@@ -46,8 +45,6 @@ KNOWN = {"web_search", "code"}
 
 class TestEnvelopeSchema:
     def test_branches_per_tool_by_default(self) -> None:
-        # Measured: branching is what constrains argument keys, and a flat
-        # schema lets a small model invent them. See docs/MODELS.md.
         schema = tool_envelope_schema(TOOLS)
         assert "oneOf" in schema
 
@@ -57,14 +54,13 @@ class TestEnvelopeSchema:
         assert schema["required"] == ["tool"]
 
     def test_schema_is_json_serialisable(self) -> None:
-        # Ollama sends this over the wire as the `format` field.
         json.dumps(tool_envelope_schema(TOOLS))
         json.dumps(tool_envelope_schema(TOOLS, per_tool=False))
 
     def test_per_tool_schema_branches_and_carries_real_params(self) -> None:
         schema = tool_envelope_schema(TOOLS, per_tool=True)
         branches = schema["oneOf"]
-        assert len(branches) == 3  # two tools + the final-answer branch
+        assert len(branches) == 3
         search = next(b for b in branches if b["properties"]["tool"].get("const") == "web_search")
         assert search["properties"]["arguments"]["required"] == ["query"]
 
@@ -137,14 +133,13 @@ class TestParseEnvelope:
         assert calls[0]["args"] == {"source": "2"}
 
     def test_falls_back_to_salvage_for_non_envelope_output(self) -> None:
-        # A provider that ignored the constraint still has to be handled.
         calls, _ = parse_envelope('{"name": "code", "arguments": {"source": "3"}}', KNOWN)
         assert calls[0]["name"] == "code"
 
     def test_unknown_tool_is_not_returned_as_a_call(self) -> None:
         calls, answer = parse_envelope('{"tool": "evil", "arguments": {}}', KNOWN)
         assert calls == []
-        assert answer  # falls through to being treated as text
+        assert answer
 
     def test_plain_text_is_returned_as_the_answer(self) -> None:
         calls, answer = parse_envelope("The answer is Paris.", KNOWN)
@@ -215,12 +210,6 @@ class _FakeClient:
 
 
 class TestChannelDetection:
-    """``"ollama"`` contains ``"llama"``, so substring order decides the answer.
-
-    An Ollama server reached by hostname rather than on port 11434 was matched
-    by the llama.cpp branch and handed a GBNF grammar it cannot honour, leaving
-    the decoder unconstrained on exactly the small models that need it most.
-    """
 
     @pytest.mark.parametrize(
         "base_url",

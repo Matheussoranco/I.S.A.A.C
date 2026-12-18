@@ -1,16 +1,3 @@
-"""EmailConnector — Read-only IMAP email access.
-
-Canonical env vars (see ``.env.example``)::
-
-    ISAAC_EMAIL_IMAP_HOST, ISAAC_EMAIL_USER, ISAAC_EMAIL_PASSWORD,
-    ISAAC_EMAIL_IMAP_PORT
-
-Legacy non-prefixed names (``EMAIL_IMAP_HOST``, ``EMAIL_USER``,
-``EMAIL_PASSWORD``, ``EMAIL_IMAP_PORT``) remain accepted as a deprecated
-fallback with a ``DeprecationWarning``.  All values resolve through
-:func:`isaac.config.settings.get_settings` — never ``os.environ[]`` directly.
-Provides **read-only** operations: listing, reading, and searching messages.
-"""
 
 from __future__ import annotations
 
@@ -37,7 +24,6 @@ def _decode_payload(payload: object) -> str:
 
 
 class EmailConnector(BaseConnector):
-    """Read-only IMAP email connector."""
 
     name = "email"
     description = (
@@ -77,7 +63,6 @@ class EmailConnector(BaseConnector):
         return conn
 
     def run(self, **kwargs: Any) -> dict[str, Any]:
-        """Run an email operation."""
         action: str = kwargs.get("action", "list")
 
         try:
@@ -102,7 +87,7 @@ class EmailConnector(BaseConnector):
             _status, data = conn.search(None, "ALL")
             msg_ids = data[0].split()
             recent = msg_ids[-limit:] if msg_ids else []
-            recent.reverse()  # newest first
+            recent.reverse()
 
             messages: list[dict[str, str]] = []
             for mid in recent:
@@ -173,8 +158,6 @@ class EmailConnector(BaseConnector):
         conn = self._connect()
         try:
             conn.select(folder, readonly=True)
-            # IMAP SEARCH with SUBJECT or TEXT — query is RFC 3501 quoted
-            # (no raw quotes/backslashes/CR-LF) to block IMAP injection.
             safe = _quote_imap_string(str(query))[:500]
             _status, data = conn.search(None, f'(OR SUBJECT "{safe}" BODY "{safe}")')
             msg_ids = data[0].split()

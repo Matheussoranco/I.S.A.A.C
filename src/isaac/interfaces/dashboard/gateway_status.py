@@ -1,4 +1,3 @@
-"""Status for configured gateways."""
 
 from __future__ import annotations
 
@@ -10,7 +9,6 @@ from isaac.interfaces.gateway_base import Gateway
 
 
 def get_gateway_status() -> dict[str, Any]:
-    """List configured gateways without failing on unconfigured ones."""
     raw = os.environ.get("ISAAC_GATEWAYS", gateway_dispatcher.DEFAULT_GATEWAYS)
     names = [name.strip() for name in raw.split(",") if name.strip()]
     entries: list[dict[str, Any]] = []

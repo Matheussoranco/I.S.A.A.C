@@ -1,24 +1,3 @@
-"""Reclassify the skills in ``evals/results/skill_gate.json`` under the T05 gate (#78).
-
-The 1.5.0 measurement promoted 8 of 10 model-generalised skills, 6 of them on
-``import`` evidence alone. This script takes the **same generated code** (no
-new model call) and pushes it through the current gate, which promotes a skill
-to stable only when it passes behavior tests independent of its own source.
-
-The curated tests below were written from the *concrete task snippets* in
-``evals/measure_skill_gate.py`` (what the original code printed or did), not
-from the generated functions. Only the call shape (function name, argument
-names) follows each generated signature, which is interface, not behavior.
-``http_status_check`` has no test: it needs the network, which the sandbox
-does not have, so it cannot be verified offline and must not become stable.
-
-The old result file is kept unchanged (spec #71, constraint 6).
-
-Usage::
-
-    python evals/reclassify_skill_gate.py            # Docker sandbox (default)
-    python evals/reclassify_skill_gate.py --host     # explicit dev fallback, reported as such
-"""
 
 from __future__ import annotations
 
@@ -63,7 +42,6 @@ CURATED: dict[str, list[dict]] = {
             "expected": ["b", "a", "c"],
         }
     ],
-    # range(1, 16) with 3 -> Fizz, 5 -> Buzz, 15 -> FizzBuzz
     "fizzbuzz": [
         {
             "args": {"start": 1, "end": 15},
@@ -86,7 +64,6 @@ CURATED: dict[str, list[dict]] = {
             ],
         }
     ],
-    # datetime.fromisoformat('2026-01-02').weekday() == 4 (Friday)
     "parse_iso_dates": [
         {"function": "iso_date_weekday", "args": {"date": "2026-01-02"}, "expected": 4},
         {"function": "iso_date_weekday", "args": {"date": "2026-01-05"}, "expected": 0},
@@ -104,7 +81,6 @@ CURATED: dict[str, list[dict]] = {
             "expected": [["the", 3], ["cat", 2]],
         }
     ],
-    # every *.txt in the directory becomes *.md; nothing else changes
     "rename_by_extension": [
         {
             "args": {"directory": "."},

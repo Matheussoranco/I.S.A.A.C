@@ -1,4 +1,3 @@
-"""Tests for the Planner node."""
 
 from __future__ import annotations
 
@@ -22,7 +21,7 @@ class TestPlannerNode:
         plan = result["plan"]
         assert len(plan) == 1
         assert plan[0].id == "s1"
-        assert plan[0].status == "active"  # first step auto-activated
+        assert plan[0].status == "active"
         assert result["iteration"] == 1
 
     def test_increments_iteration(self) -> None:
@@ -44,7 +43,7 @@ class TestPlannerNode:
         with patch("isaac.llm.provider.get_llm", return_value=mock):
             result = planner_node(state)
 
-        assert len(result["plan"]) == 1  # fallback single step
+        assert len(result["plan"]) == 1
 
     def test_fallback_on_structurally_invalid_json(self) -> None:
         state = make_initial_state()
@@ -132,6 +131,4 @@ class TestPlannerNode:
         with patch("isaac.llm.provider.get_llm", return_value=mock):
             result = planner_node(state)
 
-        # Verify the plan was produced (episodic context doesn't affect plan output,
-        # but should not break the planner)
         assert len(result["plan"]) >= 1

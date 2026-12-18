@@ -1,23 +1,3 @@
-"""Persona Builder — let the user define, store, and activate custom personas.
-
-The built-in identity lives in :mod:`isaac.identity.soul` as the ``SOUL`` dict.
-This module lets a user craft their *own* persona — a name, voice, values, and
-expertise — persist it, and make it the active identity that every node and
-specialist speaks through.
-
-Storage layout (under ``<isaac_home>/personas/``)::
-
-    personas/
-      atlas.json        ← a saved persona (a "soul" dict)
-      sage.json
-      active.txt        ← slug of the currently-active persona
-
-Activating a persona writes its dict to the *active soul file* (``soul_path``
-from settings, or ``<isaac_home>/soul.json`` by default) and invalidates the
-cached soul prompt, so the change takes effect immediately in-process.  Set
-``ISAAC_SOUL_PATH`` to that file in your ``.env`` to make it persist across
-restarts.
-"""
 
 from __future__ import annotations
 
@@ -39,14 +19,12 @@ def _isaac_home() -> Path:
 
 
 def personas_dir() -> Path:
-    """Return ``<isaac_home>/personas``, creating it if necessary."""
     d = _isaac_home() / "personas"
     d.mkdir(parents=True, exist_ok=True)
     return d
 
 
 def active_soul_path() -> Path:
-    """Return the active soul JSON path (``settings.soul_path`` or a default)."""
     try:
         from isaac.config.settings import get_settings
 
@@ -59,7 +37,6 @@ def active_soul_path() -> Path:
 
 
 def slugify(name: str) -> str:
-    """Lowercase, kebab-case a name into a filesystem-safe slug."""
     slug = re.sub(r"[^a-z0-9]+", "-", (name or "").strip().lower()).strip("-")
     return slug or "persona"
 
@@ -86,7 +63,6 @@ def _join_human(items: list[str]) -> str:
 
 
 def build_persona_from_answers(answers: dict[str, Any]) -> dict[str, Any]:
-    """Turn a Q&A dict into a persona ("soul") dict."""
     name = str(answers.get("name", "")).strip()
     if not name:
         raise ValueError("A persona needs a 'name'.")
@@ -112,7 +88,6 @@ def build_persona_from_answers(answers: dict[str, Any]) -> dict[str, Any]:
     sentences.append("I remember past interactions and use that context to serve better over time.")
     personality = " ".join(sentences)
 
-    # Derive a few short traits from the tone and quirks.
     traits = _as_list(tone.replace(" and ", ",").replace("/", ","))[:3]
     if not traits:
         traits = ["adaptive"]
@@ -129,7 +104,6 @@ def build_persona_from_answers(answers: dict[str, Any]) -> dict[str, Any]:
 
 
 def interactive_questions() -> list[dict[str, Any]]:
-    """Return the ordered question specs a CLI can drive to build a persona."""
     return [
         {"key": "name", "prompt": "Persona name", "required": True},
         {
@@ -146,12 +120,10 @@ def interactive_questions() -> list[dict[str, Any]]:
 
 
 def list_personas() -> list[str]:
-    """Return the slugs of all saved personas, sorted."""
     return sorted(p.stem for p in personas_dir().glob("*.json"))
 
 
 def save_persona(data: dict[str, Any], slug: str | None = None) -> Path:
-    """Validate, normalise, and persist a persona; return its file path."""
     name = str(data.get("name", "")).strip()
     if not name:
         raise ValueError("A persona needs a 'name'.")
@@ -171,7 +143,6 @@ def save_persona(data: dict[str, Any], slug: str | None = None) -> Path:
 
 
 def load_persona(slug: str) -> dict[str, Any]:
-    """Load and return a saved persona dict."""
     path = personas_dir() / f"{slug}.json"
     if not path.is_file():
         raise FileNotFoundError(f"No persona saved under slug {slug!r}.")
@@ -179,7 +150,6 @@ def load_persona(slug: str) -> dict[str, Any]:
 
 
 def delete_persona(slug: str) -> bool:
-    """Delete a saved persona; return whether it existed."""
     path = personas_dir() / f"{slug}.json"
     if path.is_file():
         path.unlink()
@@ -188,7 +158,6 @@ def delete_persona(slug: str) -> bool:
 
 
 def active_persona() -> str | None:
-    """Return the slug of the active persona, or ``None``."""
     pointer = personas_dir() / "active.txt"
     if not pointer.is_file():
         return None
@@ -197,12 +166,6 @@ def active_persona() -> str | None:
 
 
 def activate_persona(slug: str) -> dict[str, Any]:
-    """Make the persona under *slug* the active identity.
-
-    Writes the persona to the active soul file, records the slug, points the
-    in-process settings at it, and invalidates the cached soul prompt so the
-    change is effective immediately.
-    """
     persona = load_persona(slug)
 
     soul_path = active_soul_path()
@@ -211,7 +174,6 @@ def activate_persona(slug: str) -> dict[str, Any]:
 
     (personas_dir() / "active.txt").write_text(slug, encoding="utf-8")
 
-    # Point the running process at the new soul and clear the cached prompt.
     try:
         from isaac.config.settings import get_settings
 
@@ -232,7 +194,6 @@ def activate_persona(slug: str) -> dict[str, Any]:
 def create_and_activate(
     answers: dict[str, Any], *, activate: bool = True
 ) -> tuple[str, dict[str, Any]]:
-    """Build a persona from answers, save it, and optionally activate it."""
     persona = build_persona_from_answers(answers)
     slug = slugify(persona["name"])
     save_persona(persona, slug=slug)
@@ -275,7 +236,6 @@ EXAMPLE_PERSONAS: dict[str, dict[str, Any]] = {
 
 
 def install_examples() -> list[str]:
-    """Save any bundled example persona not already present; return saved slugs."""
     existing = set(list_personas())
     saved: list[str] = []
     for slug, data in EXAMPLE_PERSONAS.items():

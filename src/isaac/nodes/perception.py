@@ -1,13 +1,3 @@
-"""Perception Node — parses user input and syncs the world model.
-
-FAST PATH: ``fast_classify()`` is called first (zero LLM cost).  When it
-returns confidence ≥ 0.85 the full LLM roundtrip is skipped entirely —
-typical conversational messages are classified in < 1 ms.
-
-FALL-THROUGH: ambiguous inputs still go to the LLM, but the call is capped
-at 200 tokens (``max_tokens=200`` / ``num_predict=200``) so the model cannot
-generate a novel that we discard anyway.
-"""
 
 from __future__ import annotations
 
@@ -41,14 +31,12 @@ def _extract_user_parts(message: HumanMessage) -> tuple[str, str]:
         elif btype == "image_url":
             url: str = block.get("image_url", {}).get("url", "")
             if url.startswith("data:image"):
-                # strip "data:image/png;base64," prefix
                 screenshot_b64 = url.split(",", 1)[-1]
 
     return " ".join(text_parts).strip(), screenshot_b64
 
 
 def perception_node(state: IsaacState) -> dict[str, Any]:
-    """LangGraph node: Perception."""
     messages = state.get("messages", [])
     user_text = ""
     screenshot_b64 = ""
@@ -86,12 +74,10 @@ def perception_node(state: IsaacState) -> dict[str, Any]:
                 "current_phase": "perception",
             }
 
-    # -- LLM path: only reached for ambiguous or multimodal inputs -----------
     from isaac.llm.provider import get_perception_llm
 
     llm = get_perception_llm()
 
-    # -- Long-term memory recall (skip for obviously-direct queries) --------
     ltm_context = ""
     try:
         from isaac.memory.long_term import get_long_term_memory

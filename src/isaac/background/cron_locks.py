@@ -1,4 +1,3 @@
-"""Per-task cron tick locks with bounded staleness."""
 
 from __future__ import annotations
 

@@ -1,4 +1,3 @@
-"""Tests for release tag validation and SHA-pinned release workflow (#64)."""
 
 from __future__ import annotations
 
@@ -67,9 +66,9 @@ def test_matching_synthetic_tag_passes_pyproject_and_wheel(tmp_path: Path) -> No
     [
         "v0.0.1",
         "v99.99.99",
-        "1.6.3",  # missing leading 'v'
+        "1.6.3",
         "refs/tags/v0.0.1",
-        "refs/heads/v1.6.3",  # branch ref, not tag ref
+        "refs/heads/v1.6.3",
         "v1.6.3-extra",
         "",
         "v1.6.3 ",
@@ -162,7 +161,6 @@ def test_release_workflow_pins_all_actions_to_full_commit_shas_and_gates_publish
     jobs = workflow["jobs"]
     assert {"build-wheel", "test-wheel", "publish-pypi"}.issubset(jobs)
 
-    # Every uses: reference in every job must be pinned to a 40-hex commit SHA.
     seen_uses: list[str] = []
     for job_name, job in jobs.items():
         for step in job.get("steps", []):
@@ -176,14 +174,12 @@ def test_release_workflow_pins_all_actions_to_full_commit_shas_and_gates_publish
     assert any(u.startswith("actions/download-artifact@") for u in seen_uses)
     assert any(u.startswith("pypa/gh-action-pypi-publish@") for u in seen_uses)
 
-    # Keep the three-platform installed-wheel matrix intact.
     assert set(jobs["test-wheel"]["strategy"]["matrix"]["os"]) == {
         "ubuntu-latest",
         "macos-latest",
         "windows-latest",
     }
 
-    # Verify tag validation runs before artifact upload in build-wheel and before PyPI publish.
     build_steps = jobs["build-wheel"]["steps"]
     validate_idx = next(
         i for i, s in enumerate(build_steps) if "validate_release_tag.py" in s.get("run", "")
@@ -195,7 +191,6 @@ def test_release_workflow_pins_all_actions_to_full_commit_shas_and_gates_publish
     )
     assert validate_idx < upload_idx
 
-    # Never interpolate untrusted github.ref/github.event expressions directly in shell run blocks.
     validate_step = build_steps[validate_idx]
     assert validate_step.get("env", {}).get("RELEASE_REF") == "${{ github.ref }}"
     assert '"${RELEASE_REF}"' in validate_step.get("run", "")

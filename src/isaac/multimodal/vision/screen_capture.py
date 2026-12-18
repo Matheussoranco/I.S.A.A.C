@@ -1,8 +1,3 @@
-"""Cross-platform screen capture helpers.
-
-Uses ``mss`` for fast multi-monitor capture, ``Pillow`` as fallback.
-Returned data is a base-64 PNG suitable for VLM ingestion.
-"""
 
 from __future__ import annotations
 
@@ -29,13 +24,11 @@ def is_capture_available() -> bool:
 
 
 def capture_screen_b64(monitor: int = 1) -> str:
-    """Capture a single monitor and return a base64-encoded PNG."""
     raw = capture_screen_png(monitor=monitor)
     return base64.b64encode(raw).decode("ascii")
 
 
 def capture_screen_png(monitor: int = 1) -> bytes:
-    """Capture a single monitor and return raw PNG bytes."""
     try:
         import mss
         from PIL import Image

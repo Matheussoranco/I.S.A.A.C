@@ -1,7 +1,3 @@
-"""Visual configuration editor backend for Isaac profiles.
-
-Handles YAML read/write and validation against the Settings schema.
-"""
 
 from __future__ import annotations
 
@@ -24,7 +20,6 @@ def _profile_name(profile_name: str | None) -> str:
 
 
 def get_config_content(profile_name: str | None = None) -> dict:
-    """Return the validated non-secret profile settings."""
     name = _profile_name(profile_name)
     try:
         return load_profile_overrides(name, strict=True)
@@ -33,7 +28,6 @@ def get_config_content(profile_name: str | None = None) -> dict:
 
 
 def update_config(payload: dict, profile_name: str | None = None) -> dict:
-    """Save a validated profile configuration."""
     name = _profile_name(profile_name)
     try:
         save_profile_overrides(name, payload)

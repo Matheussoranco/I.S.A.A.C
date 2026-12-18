@@ -1,4 +1,3 @@
-"""Cron, goals, specialists, experts, and skills CLI commands."""
 
 from __future__ import annotations
 
@@ -8,7 +7,6 @@ from isaac.cli.common import setup_logging as _setup_logging
 
 
 def register(app: typer.Typer) -> None:
-    """Register commands on the root Typer *app*."""
 
     @app.command()
     def cron(
@@ -35,7 +33,6 @@ def register(app: typer.Typer) -> None:
         ),
         foreground: bool = typer.Option(False, "--foreground", hidden=True),
     ) -> None:
-        """Manage background cron tasks."""
         _setup_logging()
         from isaac.background.cron_engine import (
             add_task,
@@ -172,7 +169,6 @@ def register(app: typer.Typer) -> None:
         due: str = typer.Option("", "--due", help="ISO due date (for set)."),
         note: str = typer.Option("", "--note", help="Progress note (for progress)."),
     ) -> None:
-        """Manage persistent goals that persist across sessions."""
         _setup_logging()
         from isaac.background.goals import (
             add_goal,
@@ -240,16 +236,6 @@ def register(app: typer.Typer) -> None:
         ),
         verbose: bool = typer.Option(False, "--verbose", "-v"),
     ) -> None:
-        """Decompose a goal and dispatch it to the specialist team (orchestrator).
-
-        The manager LLM breaks the goal into subtasks, assigns each to the best
-        specialist (coder, file_organizer, researcher, designer, operator, …),
-        runs independent subtasks in parallel, and synthesises one final answer.
-
-        Example::
-
-            isaac team "Research the top 3 local vector DBs and write a comparison to compare.md"
-        """
         _setup_logging(verbose)
         from isaac.specialists import Orchestrator
         from isaac.tools import register_all_tools
@@ -282,7 +268,6 @@ def register(app: typer.Typer) -> None:
 
     @app.command()
     def specialists() -> None:
-        """List the specialist team and the tools each one is allowed to use."""
         _setup_logging()
         from isaac.specialists import list_specialists
 
@@ -297,13 +282,6 @@ def register(app: typer.Typer) -> None:
         action: str = typer.Argument("list", help="'list' or 'route <question>'."),
         question: str = typer.Argument("", help="Question to route (for 'route')."),
     ) -> None:
-        """List the Mixture-of-Experts panel, or show which expert would answer.
-
-        Example::
-
-            isaac experts list
-            isaac experts route "integrate x^2 from 0 to 3"
-        """
         _setup_logging()
         from isaac.specialists.experts.registry import get_registry
 
@@ -354,17 +332,6 @@ def register(app: typer.Typer) -> None:
         name: str = typer.Argument("", help="Skill name or search query."),
         k: int = typer.Option(5, "--k", help="Number of search results."),
     ) -> None:
-        """Inspect the learned-skill library (procedural memory).
-
-        Skills are Python functions I.S.A.A.C. wrote for itself and committed
-        after they worked; this is the read/write surface for that library.
-
-        Example::
-
-            isaac skills list
-            isaac skills show sort_numbers
-            isaac skills search "parse csv"
-        """
         _setup_logging()
         from isaac.memory.procedural import ProceduralMemory
 
@@ -399,7 +366,6 @@ def register(app: typer.Typer) -> None:
             if not name:
                 typer.echo("'show' needs a skill name.")
                 raise typer.Exit(2)
-            # Inspection shows candidates too; only stable skills are ever executed.
             code = pm.base_library.get_code(name, include_candidates=True)
             if code is None:
                 typer.echo(f"No such skill: {name}")

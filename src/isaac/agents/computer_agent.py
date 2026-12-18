@@ -1,9 +1,3 @@
-"""First-party screenshot/action loop for models with the Computer tool.
-
-This harness speaks the OpenAI Responses API computer protocol directly.  It
-keeps execution local, asks the UI for approval before an actionable batch,
-publishes every resulting frame, and stops cleanly on cancellation or budget.
-"""
 
 from __future__ import annotations
 
@@ -27,7 +21,6 @@ StopCallback = Callable[[], bool]
 
 
 class ComputerAgentRunner:
-    """Run an autonomous local-desktop task with the Responses computer tool."""
 
     def __init__(
         self,
@@ -53,7 +46,6 @@ class ComputerAgentRunner:
         self._should_stop = should_stop or (lambda: False)
 
     def run(self, task: str, context: str = "") -> AgentRunResult:
-        """Execute until the model returns a final response or a guard stops it."""
         started = time.monotonic()
         records: list[ToolCallRecord] = []
         response: Any | None = None

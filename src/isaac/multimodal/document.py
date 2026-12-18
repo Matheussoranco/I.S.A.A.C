@@ -1,22 +1,3 @@
-"""Multimodal Document Understanding — PDF, DOCX, and image OCR.
-
-All backends are lazy-imported so the module loads without optional dependencies.
-
-Supported formats
------------------
-PDF   → pymupdf (local, fast)   → pdfminer.six fallback
-DOCX  → python-docx             → plain text extraction
-Images → pytesseract + Pillow   → vision LLM fallback
-PPTX  → python-pptx             (text extraction)
-
-Usage
------
-    from isaac.multimodal.document import extract_text, extract_pages, analyse_image
-
-    text = extract_text("report.pdf")
-    pages = extract_pages("report.pdf")           # list[str], one per page
-    result = analyse_image("diagram.png")         # AI-powered image description
-"""
 
 from __future__ import annotations
 
@@ -29,7 +10,6 @@ logger = logging.getLogger(__name__)
 
 
 def extract_text(doc_path: str | Path, max_pages: int = 100) -> str:
-    """Extract all text from a document file."""
     path = Path(doc_path)
     suffix = path.suffix.lower()
 
@@ -53,7 +33,6 @@ def extract_text(doc_path: str | Path, max_pages: int = 100) -> str:
 
 
 def extract_pages(pdf_path: str | Path, max_pages: int = 100) -> list[str]:
-    """Extract text page-by-page from a PDF. Returns list[str]."""
     try:
         import fitz  # type: ignore[import-untyped]  # pymupdf
 
@@ -71,7 +50,6 @@ def extract_pages(pdf_path: str | Path, max_pages: int = 100) -> list[str]:
 
 
 def extract_metadata(doc_path: str | Path) -> dict[str, Any]:
-    """Extract document metadata (title, author, page count, etc.)."""
     path = Path(doc_path)
     suffix = path.suffix.lower()
 
@@ -118,7 +96,6 @@ def analyse_image(
     prompt: str = "Describe this image in detail. Extract any text, data, or diagrams.",
     use_llm: bool = True,
 ) -> dict[str, Any]:
-    """Analyse an image using OCR and/or a vision LLM."""
     path = Path(image_path)
     result: dict[str, Any] = {
         "path": str(path),
@@ -142,7 +119,6 @@ def analyse_image(
 
 
 def _extract_pdf(path: Path, max_pages: int) -> str:
-    # 1. pymupdf (fastest, best quality)
     try:
         import fitz
 
@@ -156,7 +132,6 @@ def _extract_pdf(path: Path, max_pages: int) -> str:
     except ImportError:
         pass
 
-    # 2. pdfminer.six fallback
     try:
         from pdfminer.high_level import extract_text as pm_extract  # type: ignore[import-untyped]
 

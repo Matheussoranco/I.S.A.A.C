@@ -1,4 +1,3 @@
-"""T06 (#79): deterministic effect-based approval policy (ADR 0004)."""
 
 from __future__ import annotations
 
@@ -95,7 +94,6 @@ def test_action_request_freezes_a_deep_copy_and_digests_canonical_args() -> None
     req = ActionRequest.create("email_send", args, effect=Effect.IRREVERSIBLE, risk=4)
     args["body"]["lines"].append("injected")
     assert req.args == {"to": "a@example.test", "body": {"lines": ["x"]}}
-    # Every copy handed out is independent of the frozen original.
     copy = req.args_copy()
     copy["to"] = "evil@example.test"
     assert req.args["to"] == "a@example.test"
@@ -105,13 +103,13 @@ def test_action_request_freezes_a_deep_copy_and_digests_canonical_args() -> None
         effect=Effect.IRREVERSIBLE,
         risk=4,
     )
-    assert req.digest == same.digest  # key order does not matter
+    assert req.digest == same.digest
     other = ActionRequest.create("email_send", {"to": "b@example.test"}, Effect.IRREVERSIBLE, 4)
     assert other.digest != req.digest
 
 
 def test_approval_prompt_shows_every_argument_in_full() -> None:
-    body = "line\n" * 400  # long enough that a naive repr would be truncated by a UI
+    body = "line\n" * 400
     req = ActionRequest.create(
         "email_send", {"to": "a@example.test", "body": body}, Effect.IRREVERSIBLE, 4
     )

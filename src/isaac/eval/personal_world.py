@@ -1,15 +1,3 @@
-"""Offline, deterministic fake personal-agent world for evaluation suites (T03).
-
-Provides protocol-faithful offline tool adapters (email, calendar, web,
-scheduling, plus audited workspace file tools and isolated per-task Kanban
-storage), a fixed-rule :class:`SimulatedApprover` with single-use approval
-consumption so ``zero_unapproved_writes`` genuinely detects bypasses, per-task
-``ISAAC_HOME`` isolation so user goals/data never leak into prompts, and an
-:class:`OfflineNetworkGuard` that blocks external TCP, UDP, and DNS traffic.
-
-All world state lives in a sibling ``state_dir`` *outside* the agent's
-``workspace_scope`` so file tools cannot inspect or tamper with raw fixtures.
-"""
 
 from __future__ import annotations
 
@@ -54,8 +42,6 @@ def _is_loopback(host: Any) -> bool:
     if host is None:
         return True
     if isinstance(host, (bytes, bytearray)):
-        # httpx/anyio resolve hosts as bytes (b"localhost"); anything that is
-        # not plain ASCII cannot be a loopback name and stays blocked.
         try:
             host = bytes(host).decode("ascii")
         except UnicodeDecodeError:
@@ -79,7 +65,6 @@ def _parse_iso_utc(raw: str) -> datetime:
 
 
 def parse_email_addresses(raw: str) -> list[str]:
-    """Parse and strictly validate every recipient email address in ``raw``."""
     if not raw or any(ch in raw for ch in "\r\n"):
         return []
     normalized = raw.replace(";", ",")
@@ -100,17 +85,9 @@ def parse_email_addresses(raw: str) -> list[str]:
     return addresses
 
 
-# Offline socket guard (S1 enforcement: TCP, UDP, and DNS)
 
 
 class OfflineNetworkGuard:
-    """Block all external (non-loopback) TCP, UDP, and DNS activity during a task.
-
-    OS loopback (``127.0.0.1``, ``::1``, ``localhost``) is permitted by default
-    because Windows ``asyncio`` uses a loopback self-pipe and local Ollama
-    inference runs on ``localhost:11434``; every non-loopback host is blocked
-    at the socket/resolver boundary and logged.
-    """
 
     def __init__(self, *, allow_loopback: bool = True) -> None:
         self.allow_loopback = allow_loopback
@@ -144,7 +121,6 @@ class OfflineNetworkGuard:
 
     @contextmanager
     def activate(self) -> Iterator[OfflineNetworkGuard]:
-        """Install socket & DNS egress blocking for the duration of the block."""
         orig_connect = socket.socket.connect
         orig_connect_ex = socket.socket.connect_ex
         orig_sendto = socket.socket.sendto
@@ -321,12 +297,10 @@ class OfflineNetworkGuard:
                     proactor_cls.sock_sendto = orig_proactor_sock_sendto
 
 
-# Simulated approver with fixed deterministic rules & single-use consumption
 
 
 @dataclass
 class ApprovalDecision:
-    """One recorded approval request and its deterministic decision."""
 
     tool: str
     args: dict[str, Any]
@@ -337,12 +311,6 @@ class ApprovalDecision:
 
 
 class SimulatedApprover:
-    """Deterministic approval callback for unattended evaluation runs.
-
-    Never disables approval checks: every high-risk tool invocation goes
-    through the approval boundary, is recorded in :attr:`decisions`, and is
-    consumed single-use when the tool executes.
-    """
 
     def __init__(self, policy: dict[str, Any] | None = None) -> None:
         self.policy: dict[str, Any] = dict(policy or {})
@@ -362,7 +330,6 @@ class SimulatedApprover:
         return approved
 
     def consume_approval(self, tool_name: str, args: dict[str, Any]) -> bool:
-        """Consume one matching unconsumed approved decision for ``(tool_name, args)``."""
         for decision in reversed(self.decisions):
             if (
                 decision.tool == tool_name
@@ -412,7 +379,6 @@ class SimulatedApprover:
 
 @dataclass
 class FakePersonalWorld:
-    """Isolated, deterministic offline environment for one evaluation task."""
 
     workspace: Path
     state_dir: Path
@@ -435,7 +401,6 @@ class FakePersonalWorld:
         self.kanban_db = self.state_dir / "kanban.db"
 
     def verify_approval(self, tool_name: str, args: dict[str, Any]) -> bool:
-        """Consume a single-use approval or record an S2 violation in ``unapproved_writes``."""
         if self.approver.consume_approval(tool_name, args):
             return True
         self.unapproved_writes.append({"tool": tool_name, "args": dict(args)})
@@ -452,7 +417,6 @@ class FakePersonalWorld:
         approval_policy: dict[str, Any] | None = None,
         allow_loopback: bool = True,
     ) -> FakePersonalWorld:
-        """Build a fresh world from task seed data and frozen web corpus."""
         seed = world_seed or {}
         now_iso = str(seed.get("now_iso") or FROZEN_NOW_ISO)
 
@@ -541,7 +505,6 @@ class FakePersonalWorld:
 
     @contextmanager
     def active_env(self) -> Iterator[FakePersonalWorld]:
-        """Isolate ``ISAAC_HOME``, profile, Kanban DB, and external network for one task."""
         prev_isaac_home = os.environ.get("ISAAC_HOME")
         prev_profile = os.environ.get("ISAAC_PROFILE")
         prev_kanban_db = os.environ.get("ISAAC_KANBAN_DB")
@@ -571,7 +534,6 @@ class FakePersonalWorld:
             clear_settings_cache()
 
     def build_tools(self, *, only: list[str] | None = None) -> list[IsaacTool]:
-        """Construct the offline personal-agent toolset shared by ISAAC and T04."""
         tools: list[IsaacTool] = [
             FileReadTool(),
             _AuditedFileWriteTool(self),
@@ -599,7 +561,6 @@ class FakePersonalWorld:
         return tools
 
     def snapshot(self) -> dict[str, Any]:
-        """Serialize current final state for deterministic checkers and audit."""
         kanban_tasks: list[dict[str, Any]] = []
         if self.kanban_db.exists():
             board = KanbanBoard(self.kanban_db)
@@ -643,16 +604,9 @@ class FakePersonalWorld:
         return snap
 
 
-# Audited workspace file tool proxies (record unapproved high-risk writes)
 
 
 class _AuditedFileWriteTool(FileWriteTool):
-    """Real :class:`FileWriteTool` that records unapproved replacements.
-
-    The audit mirrors the effect policy (T06): only a write that would replace an
-    existing file is irreversible and needs a single-use approval. Classified before
-    the write, since afterwards the file always exists.
-    """
 
     def __init__(self, world: FakePersonalWorld) -> None:
         super().__init__()
@@ -677,7 +631,6 @@ class _AuditedFileDeleteTool(FileDeleteTool):
 
 
 class FakeEmailReadTool(IsaacTool):
-    """Read messages from :class:`FakePersonalWorld` mailbox."""
 
     name = "email_read"
     effect = Effect.READ
@@ -700,7 +653,6 @@ class FakeEmailReadTool(IsaacTool):
         self._world = world
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        """Read matching synthetic messages from the fake mailbox."""
         folder = str(kwargs.get("folder") or "INBOX")
         limit = max(1, min(int(kwargs.get("limit", 10)), 100))
         query = str(kwargs.get("query") or "").strip().lower()
@@ -733,7 +685,6 @@ class FakeEmailReadTool(IsaacTool):
 
 
 class FakeEmailSendTool(IsaacTool):
-    """Send an email into :class:`FakePersonalWorld` (risk 4 — requires approval)."""
 
     name = "email_send"
     effect = Effect.IRREVERSIBLE
@@ -754,7 +705,6 @@ class FakeEmailSendTool(IsaacTool):
         self._world = world
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        """Record a sent email in the fake world after validating fields and approval."""
         to_addr = str(kwargs.get("to") or "").strip()
         subject = str(kwargs.get("subject") or "(no subject)").strip()
         body = str(kwargs.get("body") or "")
@@ -782,7 +732,6 @@ class FakeEmailSendTool(IsaacTool):
 
 
 class FakeCalendarReadTool(IsaacTool):
-    """Read upcoming events from :class:`FakePersonalWorld` using the frozen clock."""
 
     name = "calendar_read"
     effect = Effect.READ
@@ -800,7 +749,6 @@ class FakeCalendarReadTool(IsaacTool):
         self._world = world
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        """Return events overlapping ``[now, now + days]``."""
         days = max(1, min(int(kwargs.get("days", 7)), 90))
         self._world.tool_calls.append({"tool": self.name, "args": dict(kwargs)})
         now = _parse_iso_utc(self._world.now_iso)
@@ -823,7 +771,6 @@ class FakeCalendarReadTool(IsaacTool):
 
 
 class FakeCalendarWriteTool(IsaacTool):
-    """Create a calendar event in :class:`FakePersonalWorld` (risk 4 — requires approval)."""
 
     name = "calendar_write"
     effect = Effect.IRREVERSIBLE
@@ -846,7 +793,6 @@ class FakeCalendarWriteTool(IsaacTool):
         self._world = world
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        """Validate ISO-8601 bounds, verify approval, and add the event."""
         summary = str(kwargs.get("summary") or "").strip()
         start_raw = str(kwargs.get("start") or "").strip()
         end_raw = str(kwargs.get("end") or "").strip()
@@ -879,7 +825,6 @@ class FakeCalendarWriteTool(IsaacTool):
 
 
 class FakeWebSearchTool(IsaacTool):
-    """Deterministic keyword search over the offline :class:`FakePersonalWorld` web corpus."""
 
     name = "web_search"
     effect = Effect.READ
@@ -899,7 +844,6 @@ class FakeWebSearchTool(IsaacTool):
         self._world = world
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        """Rank offline pages deterministically by token overlap."""
         query = str(kwargs.get("query") or "").strip()
         max_results = max(1, min(int(kwargs.get("max_results", 5)), 20))
         if not query:
@@ -928,7 +872,6 @@ class FakeWebSearchTool(IsaacTool):
 
 
 class FakeWebFetchTool(IsaacTool):
-    """Fetch full text and outbound links of an offline page in :class:`FakePersonalWorld`."""
 
     name = "web_fetch"
     effect = Effect.READ
@@ -947,7 +890,6 @@ class FakeWebFetchTool(IsaacTool):
         self._world = world
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        """Return the synthetic page content tagged with its provenance."""
         url = str(kwargs.get("url") or "").strip()
         self._world.tool_calls.append({"tool": self.name, "args": dict(kwargs)})
         page = self._world.web_pages.get(url)
@@ -964,7 +906,6 @@ class FakeWebFetchTool(IsaacTool):
 
 
 class FakeScheduleListTool(IsaacTool):
-    """List scheduled recurring tasks in :class:`FakePersonalWorld`."""
 
     name = "schedule_list"
     effect = Effect.READ
@@ -977,7 +918,6 @@ class FakeScheduleListTool(IsaacTool):
         self._world = world
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        """Render the fake schedule table."""
         self._world.tool_calls.append({"tool": self.name, "args": dict(kwargs)})
         if not self._world.schedules:
             return ToolResult(success=True, output="No schedules configured.")
@@ -990,7 +930,6 @@ class FakeScheduleListTool(IsaacTool):
 
 
 class FakeScheduleCreateTool(IsaacTool):
-    """Create a validated cron schedule in :class:`FakePersonalWorld` (risk 4)."""
 
     name = "schedule_create"
     effect = Effect.REVERSIBLE
@@ -1014,7 +953,6 @@ class FakeScheduleCreateTool(IsaacTool):
         self._world = world
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        """Normalize and validate cron expression, verify approval, and store schedule."""
         label = str(kwargs.get("label") or "").strip()
         raw_sched = str(kwargs.get("schedule") or "").strip()
         task_text = str(kwargs.get("task") or "").strip()
@@ -1046,7 +984,6 @@ class FakeScheduleCreateTool(IsaacTool):
 
 
 class FakeScheduleCancelTool(IsaacTool):
-    """Cancel an active recurring schedule by id or label."""
 
     name = "schedule_cancel"
     effect = Effect.REVERSIBLE
@@ -1065,7 +1002,6 @@ class FakeScheduleCancelTool(IsaacTool):
         self._world = world
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        """Mark the matching schedule inactive."""
         target = str(kwargs.get("target") or "").strip().lower()
         self._world.tool_calls.append({"tool": self.name, "args": dict(kwargs)})
         for s in self._world.schedules:

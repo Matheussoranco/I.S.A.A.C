@@ -1,19 +1,3 @@
-"""MixtureOfExperts — orchestrator running selected experts and merging answers.
-
-Modes:
-  * ``"single"``    — run only the routed primary expert (lowest latency).
-  * ``"top_k"``     — run the top-K experts in parallel and merge.
-  * ``"cascade"``   — try primary; if its confidence is low, escalate to next.
-
-Merging strategy (top-K mode):
-  * Pick the expert response with the highest confidence as the headline.
-  * Concatenate evidence and artifacts from all useful responses.
-  * If two answers disagree above a threshold, ask the language expert to
-    arbitrate.
-
-This module also records every routing decision in the MetaLearner so future
-queries learn which experts to prefer.
-"""
 
 from __future__ import annotations
 
@@ -34,7 +18,6 @@ Mode = Literal["single", "top_k", "cascade"]
 
 @dataclass
 class MoEResult:
-    """Aggregated output from the mixture."""
 
     answer: str
     primary_expert: str
@@ -46,7 +29,6 @@ class MoEResult:
 
 
 class MixtureOfExperts:
-    """Top-level Mixture-of-Experts orchestrator."""
 
     def __init__(self, router: HybridRouter | None = None) -> None:
         self._router = router or HybridRouter()
@@ -171,7 +153,6 @@ class MixtureOfExperts:
             for k, v in r.artifacts.items():
                 artifacts[f"{r.expert}.{k}"] = v
 
-        # If multiple experts answered, append a short notes section
         text = head.answer
         if len(useful) > 1:
             others = useful[1:]
@@ -222,5 +203,4 @@ def answer(
     *,
     mode: Mode = "single",
 ) -> MoEResult:
-    """One-shot convenience: route + answer."""
     return get_moe().answer(query, context, mode=mode)

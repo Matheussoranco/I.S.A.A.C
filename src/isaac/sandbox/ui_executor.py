@@ -1,18 +1,3 @@
-"""UI Executor — manages long-lived virtual-desktop containers for Computer-Use.
-
-Unlike the ephemeral ``CodeExecutor`` (fire-and-forget), ``UIExecutor``
-keeps the container alive across multiple screenshot→action cycles,
-because Xvfb and the browser state must persist between steps.
-
-Typical lifecycle::
-
-    executor = UIExecutor()
-    executor.start()                          # boots Xvfb + openbox
-    screenshot = executor.screenshot()       # PNG bytes
-    result = executor.act(UIAction(type="click", x=320, y=200))
-    ...
-    executor.stop()                           # tears down container
-"""
 
 from __future__ import annotations
 
@@ -29,7 +14,6 @@ logger = logging.getLogger(__name__)
 
 
 class UIExecutor:
-    """Long-lived container executor for virtual-desktop Computer-Use tasks."""
 
     def __init__(
         self,
@@ -45,7 +29,6 @@ class UIExecutor:
         self._container: Container | None = None
 
     def start(self) -> None:
-        """Create and start the virtual-desktop container."""
         from isaac.config.settings import get_settings
 
         cfg = get_settings().ui_sandbox
@@ -56,9 +39,8 @@ class UIExecutor:
             "SCREEN_DEPTH": str(cfg.screen_depth),
             "ISAAC_VNC_ENABLED": "1" if cfg.vnc_enabled else "0",
         }
-        # Long-lived: no command override; entrypoint idles via wait
         self._container = self._manager.create_container(
-            command=[],  # entrypoint handles idle loop
+            command=[],
             environment=env,
         )
         self._manager.start(self._container)
@@ -81,7 +63,6 @@ class UIExecutor:
         logger.warning("UIExecutor: display did not become ready within %.0fs.", timeout)
 
     def stop(self) -> None:
-        """Destroy the container and release resources."""
         if self._container is not None:
             self._manager.destroy(self._container)
             self._container = None
@@ -95,17 +76,14 @@ class UIExecutor:
         self.stop()
 
     def screenshot(self) -> bytes:
-        """Return the current virtual display as raw PNG bytes."""
         self._require_running()
         return self._manager.take_screenshot(self._container, self._display)  # type: ignore[arg-type]
 
     def screenshot_b64(self) -> str:
-        """Return the current virtual display as a base64-encoded PNG string."""
         raw = self.screenshot()
         return base64.b64encode(raw).decode() if raw else ""
 
     def act(self, action: UIAction) -> UIActionResult:
-        """Execute a single ``UIAction`` and return the before/after result."""
         self._require_running()
         return self._manager.execute_ui_action(
             self._container,  # type: ignore[arg-type]
@@ -114,22 +92,14 @@ class UIExecutor:
         )
 
     def exec_python(self, code: str) -> tuple[int, str, str]:
-        """Run a Python script string inside the container (hybrid mode).
-
-        The script is written to a unique ``/tmp/isaac_task_<uuid>.py`` per
-        execution (previously a fixed ``/tmp/isaac_task.py`` which raced
-        concurrent runs), then executed with python3.
-        """
         self._require_running()
 
-        # Write script to a temp file on the HOST, then copy into container
         import uuid as _uuid
 
         task_id = _uuid.uuid4().hex[:12]
         filename = f"isaac_task_{task_id}.py"
         script_path = f"/tmp/{filename}"
 
-        # Use docker cp via SDK: we put the file in a tar stream
         import io
         import tarfile
 
@@ -149,12 +119,6 @@ class UIExecutor:
         )
 
     def get_gui_state(self) -> GUIState:
-        """Return a ``GUIState`` snapshot populated from the current screenshot.
-
-        Element detection requires a vision LLM and is handled by the
-        ComputerUse node.  This method only fills the ``screenshot_b64`` field
-        and basic display metadata.
-        """
         from isaac.config.settings import get_settings
 
         cfg = get_settings().ui_sandbox

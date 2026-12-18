@@ -1,4 +1,3 @@
-"""Tests for the SecurityPolicy dataclass."""
 
 from __future__ import annotations
 
@@ -45,4 +44,4 @@ class TestSecurityPolicy:
             policy.memory_limit = "1g"  # type: ignore[misc]
             raise AssertionError("Should have raised FrozenInstanceError")
         except AttributeError:
-            pass  # Expected — dataclass is frozen
+            pass

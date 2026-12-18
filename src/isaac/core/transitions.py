@@ -1,13 +1,3 @@
-"""Conditional edge functions — routing logic between graph nodes.
-
-Each function inspects the current ``IsaacState`` and returns the name of
-the next node to execute.  These are registered as conditional edges in
-:func:`isaac.core.graph.build_graph`.
-
-Computer-Use addition
----------------------
-* ``after_synthesis`` — routes to ``computer_use`` (UI mode) or ``sandbox`` (code/hybrid).
-"""
 
 from __future__ import annotations
 
@@ -17,7 +7,6 @@ from isaac.core.state import IsaacState, PlanStep
 
 logger = logging.getLogger(__name__)
 
-# Sentinel node names (must match keys used in graph.py)
 NODE_PLANNER = "planner"
 NODE_SKILL_ABSTRACTION = "skill_abstraction"
 NODE_COMPUTER_USE = "computer_use"
@@ -53,11 +42,6 @@ def _get_active_step(plan: list[PlanStep]) -> PlanStep | None:
 
 
 def after_guard(state: IsaacState) -> str:
-    """Route after the Guard node.
-
-    * ``guard_blocked=True`` → ``__end__``  (input flagged as injection attack)
-    * otherwise              → ``perception`` (normal path)
-    """
     if state.get("guard_blocked", False):
         logger.warning("Transition: Guard → END (prompt injection detected — input blocked).")
         return END
@@ -66,7 +50,6 @@ def after_guard(state: IsaacState) -> str:
 
 
 def after_perception(state: IsaacState) -> str:
-    """Route after Perception based on task_mode."""
     task_mode = state.get("task_mode", "code")
     if task_mode == "direct":
         logger.info("Transition: Perception → DirectResponse (task_mode=direct).")
@@ -76,12 +59,6 @@ def after_perception(state: IsaacState) -> str:
 
 
 def after_clarification(state: IsaacState) -> str:
-    """Route after Clarification.
-
-    * ``needs_clarification=True`` → ``__end__``  (question already emitted;
-      wait for the user's next message to re-enter the graph)
-    * otherwise                    → ``explorer`` (proceed with the plan)
-    """
     if state.get("needs_clarification", False):
         logger.info("Transition: Clarification → END (waiting for user response).")
         return END
@@ -90,7 +67,6 @@ def after_clarification(state: IsaacState) -> str:
 
 
 def after_synthesis(state: IsaacState) -> str:
-    """Route after Synthesis based on the active step's execution mode."""
     plan: list[PlanStep] = state.get("plan", [])
     active = _get_active_step(plan)
     if active and active.mode == "ui":
@@ -101,7 +77,6 @@ def after_synthesis(state: IsaacState) -> str:
 
 
 def after_reflection(state: IsaacState) -> str:
-    """Decide what happens after the Reflection node."""
     from isaac.config.settings import settings
 
     max_retries = settings.graph.max_retries
@@ -131,7 +106,6 @@ def after_reflection(state: IsaacState) -> str:
 
 
 def after_skill_abstraction(state: IsaacState) -> str:
-    """Decide what happens after Skill Abstraction."""
     from isaac.config.settings import settings
 
     max_iterations = settings.graph.max_iterations
@@ -151,7 +125,6 @@ def after_skill_abstraction(state: IsaacState) -> str:
 
 
 def after_guard_multimodal(state: IsaacState) -> str:
-    """Route after Guard: check for multimodal attachments before Perception."""
     if state.get("guard_blocked", False):
         return END
 
@@ -164,7 +137,6 @@ def after_guard_multimodal(state: IsaacState) -> str:
 
 
 def after_planner(state: IsaacState) -> str:
-    """Route active work to parallel or connector-aware sequential execution."""
     from isaac.config.settings import settings
 
     plan = state.get("plan", [])
@@ -189,7 +161,6 @@ def after_planner(state: IsaacState) -> str:
 
 
 def after_meta_learner(state: IsaacState) -> str:
-    """After MetaLearner, route to Planner if steps remain, else END."""
     plan = state.get("plan", [])
     if _has_pending_steps(plan):
         return NODE_PLANNER

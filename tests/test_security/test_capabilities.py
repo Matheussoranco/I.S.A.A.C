@@ -1,4 +1,3 @@
-"""Tests for the Capability Token system."""
 
 from __future__ import annotations
 
@@ -108,10 +107,8 @@ class TestTokenStore:
         assert t2.token_id in active_ids
 
     def test_cleanup_expired(self, store: TokenStore) -> None:
-        t1 = store.issue("tool", ttl_hours=0)  # expires immediately
+        t1 = store.issue("tool", ttl_hours=0)
         store.issue("tool", ttl_hours=24)
-        # t1 is expired (ttl=0 means expires_at = issued_at = now)
-        # Actually ttl_hours=0 might not expire; let's revoke instead
         store.revoke(t1.token_id)
         removed = store.cleanup_expired()
         assert removed >= 1

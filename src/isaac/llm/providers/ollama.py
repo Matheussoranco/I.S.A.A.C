@@ -1,25 +1,3 @@
-"""Ollama provider — the default, first-class local LLM backend.
-
-I.S.A.A.C. is local-first: with no API keys configured at all, every LLM
-call is resolved here against a local Ollama daemon running
-:data:`DEFAULT_MODEL`.
-
-Uses the native ``langchain_ollama.ChatOllama`` client when available
-and falls back to an OpenAI-compatible HTTP shim against Ollama's
-``/v1`` endpoint otherwise.
-
-Ollama exposes both text-only and vision-language models (e.g.
-``llava``, ``qwen2.5-vl``, ``llama3.2-vision``).  The ``vision=True``
-flag is informational — model selection is the user's responsibility.
-
-Failure mode
-------------
-When the daemon is down or the configured model was never pulled, calling
-:func:`preflight` raises :class:`OllamaUnavailableError` with the exact
-shell command to run.  I.S.A.A.C. deliberately does *not* fall back to a
-billable cloud API on its own — switching to a cloud provider is always an
-explicit, user-made configuration choice.
-"""
 
 from __future__ import annotations
 
@@ -44,7 +22,7 @@ Single source of truth for the project-wide default model:
 
 
 class OllamaUnavailableError(RuntimeError):
-    """The Ollama daemon is unreachable, or the requested model is not installed."""
+    pass
 
 
 def _normalise_tag(tag: str) -> str:
@@ -53,13 +31,11 @@ def _normalise_tag(tag: str) -> str:
 
 
 def is_model_installed(model: str, installed: Iterable[str]) -> bool:
-    """Return True when *model* matches one of the *installed* Ollama tags."""
     want = _normalise_tag(model)
     return any(_normalise_tag(tag) == want for tag in installed)
 
 
 def daemon_unreachable_message(base_url: str = DEFAULT_BASE_URL, model: str = DEFAULT_MODEL) -> str:
-    """Return the actionable error text for an unreachable Ollama daemon."""
     return (
         f"Ollama is not reachable at {base_url}.\n"
         "\n"
@@ -81,7 +57,6 @@ def model_missing_message(
     base_url: str = DEFAULT_BASE_URL,
     installed: Iterable[str] = (),
 ) -> str:
-    """Return the actionable error text for a model that was never pulled."""
     have = ", ".join(sorted(installed)) or "(none)"
     return (
         f"Ollama is running at {base_url}, but the model {model!r} is not installed.\n"
@@ -104,7 +79,6 @@ def preflight(
     base_url: str = DEFAULT_BASE_URL,
     timeout: float = 5.0,
 ) -> None:
-    """Verify the daemon is up and *model* is installed, or raise."""
     base_url = base_url or DEFAULT_BASE_URL
     if not health_check(base_url, timeout=timeout):
         raise OllamaUnavailableError(daemon_unreachable_message(base_url, model))
@@ -115,7 +89,6 @@ def preflight(
 
 
 def request_options() -> dict[str, int]:
-    """Return the context and output limits from settings, without those set to 0."""
     from isaac.config.settings import get_settings
 
     cfg = get_settings()
@@ -132,7 +105,6 @@ def build(
     check: bool = False,
     **extra: Any,
 ) -> BaseChatModel:
-    """Construct a ChatOllama (or OpenAI-shim) client."""
     base_url = base_url.rstrip("/")
     if check:
         preflight(model, base_url)
@@ -156,7 +128,7 @@ def build(
         kwargs2: dict[str, Any] = {
             "model": model,
             "base_url": f"{base_url}/v1",
-            "api_key": "ollama",  # Ollama ignores it but the client requires one
+            "api_key": "ollama",
             "temperature": temperature,
         }
         if max_tokens is not None:
@@ -166,7 +138,6 @@ def build(
 
 
 def health_check(base_url: str = DEFAULT_BASE_URL, timeout: float = 5.0) -> bool:
-    """Return True iff the Ollama server is reachable."""
     import httpx
 
     try:
@@ -178,7 +149,6 @@ def health_check(base_url: str = DEFAULT_BASE_URL, timeout: float = 5.0) -> bool
 
 
 def list_models(base_url: str = DEFAULT_BASE_URL, timeout: float = 5.0) -> list[str]:
-    """Return the list of installed Ollama model tags."""
     import httpx
 
     try:

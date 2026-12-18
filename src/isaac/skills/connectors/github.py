@@ -1,10 +1,3 @@
-"""GitHubConnector — GitHub REST API v3 integration.
-
-Canonical env var: ``ISAAC_GITHUB_TOKEN`` (see ``.env.example``).
-Legacy ``GITHUB_TOKEN`` remains accepted as a deprecated fallback.
-Values resolve through ``get_settings()`` — never ``os.environ[]`` directly.
-Uses httpx for HTTP requests against the GitHub REST API.
-"""
 
 from __future__ import annotations
 
@@ -19,7 +12,6 @@ _API_BASE = "https://api.github.com"
 
 
 class GitHubConnector(BaseConnector):
-    """Interact with GitHub repositories via the REST API v3."""
 
     name = "github"
     description = (
@@ -39,7 +31,6 @@ class GitHubConnector(BaseConnector):
         }
 
     def run(self, **kwargs: Any) -> dict[str, Any]:
-        """Execute a GitHub operation."""
         action: str = kwargs.get("action", "")
 
         handlers = {

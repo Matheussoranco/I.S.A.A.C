@@ -1,9 +1,3 @@
-"""CodeExpert — code understanding, snippet retrieval, and synthesis.
-
-Symbolic side: looks up matching skills in the persistent SkillLibrary.
-Neural side: when no skill matches, falls back to the LLM ``"strong"`` tier
-with a code-focused prompt.
-"""
 
 from __future__ import annotations
 
@@ -48,7 +42,6 @@ _CODE_LANG_HINTS = (
 
 
 class CodeExpert(Expert):
-    """Code-focused expert: skill retrieval + LLM synthesis."""
 
     name: ClassVar[str] = "code"
     domains: ClassVar[tuple[str, ...]] = ("code", "programming", "engineering")
@@ -81,7 +74,6 @@ class CodeExpert(Expert):
             artifacts["skill"] = skill_hit
             confidence = 0.85
 
-        # Neural: ask the LLM (strong tier) for a code-focused answer
         from langchain_core.messages import HumanMessage, SystemMessage
 
         from isaac.llm.provider import get_llm

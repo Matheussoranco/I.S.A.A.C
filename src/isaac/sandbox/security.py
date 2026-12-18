@@ -1,16 +1,3 @@
-"""Sandbox security policy.
-
-Defines the ``SecurityPolicy`` dataclass that controls every Docker container
-flag.  All values are derived from :pymod:`isaac.config.settings` but can be
-overridden per-execution when needed.
-
-Seccomp hardening
------------------
-A built-in seccomp profile is generated that only allows the system calls
-required by the Python interpreter and standard libraries.  This blocks
-dangerous syscalls like ``ptrace``, ``mount``, ``reboot``, ``kexec_load``,
-``init_module``, and similar privilege-escalation vectors.
-"""
 
 from __future__ import annotations
 
@@ -187,7 +174,6 @@ def _default_seccomp_profile() -> dict[str, Any]:
 
 
 def write_seccomp_profile(target_dir: Path | None = None) -> Path:
-    """Write the seccomp JSON profile to disk and return the path."""
     if target_dir is None:
         from isaac.config.settings import get_settings
 
@@ -202,12 +188,6 @@ def write_seccomp_profile(target_dir: Path | None = None) -> Path:
 
 @dataclass(frozen=True)
 class SecurityPolicy:
-    """Immutable set of Docker security constraints.
-
-    Default values enforce maximum isolation: no network, no capabilities,
-    read-only root filesystem, non-root user, and strict resource limits.
-    Includes optional seccomp profile for syscall filtering.
-    """
 
     network_mode: str = "none"
 
@@ -215,7 +195,7 @@ class SecurityPolicy:
     cpu_limit: float = 1.0
     pids_limit: int = 64
 
-    user: str = "65534:65534"  # nobody
+    user: str = "65534:65534"
     cap_drop: list[str] = field(default_factory=lambda: ["ALL"])
     security_opts: list[str] = field(default_factory=lambda: ["no-new-privileges"])
     read_only_rootfs: bool = True
@@ -228,21 +208,16 @@ class SecurityPolicy:
     timeout_seconds: int = 30
 
     def to_container_kwargs(self) -> dict:
-        """Convert to keyword arguments for ``docker.containers.run()``."""
         sec_opts = list(self.security_opts)
         if self.seccomp_profile_path:
             import platform as _platform
 
             if _platform.system() == "Windows":
-                # Seccomp is a Linux kernel feature; Docker Desktop on Windows
-                # runs containers in a VM that has seccomp but cannot accept a
-                # Windows host-side file path.  Pass the profile content inline.
                 try:
                     import json as _json
                     from pathlib import Path as _Path
 
                     content = _Path(self.seccomp_profile_path).read_text(encoding="utf-8")
-                    # Minify to a single line — Docker API expects inline JSON
                     sec_opts.append(f"seccomp={_json.dumps(_json.loads(content))}")
                 except Exception:
                     logger.debug("Seccomp inline load failed — skipping on Windows.")
@@ -265,7 +240,6 @@ class SecurityPolicy:
 
 
 def default_policy() -> SecurityPolicy:
-    """Build a ``SecurityPolicy`` from the current application settings."""
     from isaac.config.settings import settings
 
     cfg = settings.sandbox
@@ -284,16 +258,11 @@ def default_policy() -> SecurityPolicy:
         pids_limit=int(cfg.pids_limit) if str(getattr(cfg, "pids_limit", "")).isdigit() else 64,
         timeout_seconds=cfg.timeout_seconds,
         seccomp_profile_path=seccomp_path,
-        tmpfs={"/tmp": "rw,size=128m"},  # allow a writable temp stage for AST operations
+        tmpfs={"/tmp": "rw,size=128m"},
     )
 
 
 def ui_policy() -> SecurityPolicy:
-    """Build a permissive ``SecurityPolicy`` for virtual-desktop containers.
-
-    UI containers need write access to ``/tmp`` and ``/run`` for X11 sockets,
-    and more memory/CPU for running a browser.  The rootfs is NOT read-only.
-    """
     from isaac.config.settings import settings
 
     cfg = settings.ui_sandbox
@@ -303,7 +272,6 @@ def ui_policy() -> SecurityPolicy:
         cpu_limit=cfg.cpu_limit,
         pids_limit=int(cfg.pids_limit) if str(getattr(cfg, "pids_limit", "")).isdigit() else 64,
         timeout_seconds=cfg.timeout_seconds,
-        # UI containers must be writable (Xvfb writes to /tmp/.X11-unix)
         read_only_rootfs=False,
-        tmpfs={},  # managed by the image itself
+        tmpfs={},
     )

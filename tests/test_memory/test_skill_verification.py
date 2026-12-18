@@ -1,11 +1,3 @@
-"""Tests for the skill promotion gate (1.5.0, roadmap WS6).
-
-The gate's whole point is that a skill must *run* before it is promoted, so
-these tests exercise the real subprocess verifier rather than mocking it — the
-failure modes below (undefined names, failing doctests, signature mismatches)
-are exactly what an LLM-generalised skill gets wrong, and a mocked verifier
-would prove nothing about whether they are caught.
-"""
 
 from __future__ import annotations
 
@@ -18,8 +10,6 @@ from isaac.core.state import SkillCandidate
 from isaac.memory.skill_library import SkillLibrary
 from isaac.memory.skill_verification import SkillVerifier
 
-# The subprocess launch dominates each case; keep the budget small so a hung
-# skill fails the test fast instead of stalling the suite.
 VERIFY_TIMEOUT = 15
 
 
@@ -36,8 +26,6 @@ def host_fallback_for_verifier_unit_tests(monkeypatch: pytest.MonkeyPatch):
 
 @pytest.fixture()
 def verifier() -> SkillVerifier:
-    # These tests exercise verifier semantics without requiring Docker. The
-    # application default is sandbox-required and is covered separately.
     return SkillVerifier(timeout=VERIFY_TIMEOUT, require_sandbox=False)
 
 
@@ -129,7 +117,6 @@ def double(x):
         assert outcome.evidence == "behaviour"
 
     def test_ui_skill_is_static_only(self, verifier: SkillVerifier) -> None:
-        """A Playwright macro cannot be replayed offline — say so, don't fake it."""
         outcome = verifier.verify(
             _candidate("login_macro", "def login(page):\n    page.click('#go')\n", skill_type="ui")
         )

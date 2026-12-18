@@ -1,12 +1,3 @@
-"""Runtime egress control, allowlist/offline policy, and network traffic ledger (T08, #81).
-
-Enforces Spec S1 (zero bytes sent to unauthorized external hosts) across:
-- In-process Python sockets, DNS resolution, and asyncio transports (:class:`EgressGuard`)
-- Explicit application surfaces: browser, MCP (SSE + stdio), TTS (``edge-tts`` and cloud),
-  web fetch/search, and host subprocesses (:func:`check_egress`, :func:`prepare_subprocess_egress`)
-- Local loopback HTTP/CONNECT proxy (:class:`EgressProxyServer`) for subprocess network mediation
-- Append-only user-visible JSONL ledger (:class:`NetworkLedger`) under ``ISAAC_HOME``
-"""
 
 from __future__ import annotations
 
@@ -56,15 +47,14 @@ _PROXY_ENV_KEYS = (
 
 
 class EgressBlockedError(PermissionError):
-    """Raised when outbound network access is denied by :class:`EgressPolicy`."""
+    pass
 
 
 class InvalidHostError(ValueError):
-    """Raised when a host value contains undecodable bytes or control characters."""
+    pass
 
 
 def normalize_host(host: str | bytes | bytearray | None) -> str:
-    """Normalize a hostname or IP literal strictly; reject undecodable bytes or control chars."""
     if host is None:
         return ""
     if isinstance(host, (bytes, bytearray)):
@@ -85,7 +75,6 @@ def normalize_host(host: str | bytes | bytearray | None) -> str:
 
 
 def _safe_display_host(host: str | bytes | bytearray | None) -> str:
-    """Best-effort printable host string for audit/ledger entries (never used for allow checks)."""
     try:
         return normalize_host(host) or str(host or "")
     except InvalidHostError:
@@ -93,7 +82,6 @@ def _safe_display_host(host: str | bytes | bytearray | None) -> str:
 
 
 def is_loopback_host(host: str | bytes | bytearray | None) -> bool:
-    """Return True if *host* is exact ``localhost`` or a literal loopback IP address."""
     try:
         norm = normalize_host(host)
     except InvalidHostError:
@@ -132,7 +120,6 @@ def _match_allowlist_entry(host: str, pattern: str) -> bool:
 
 @dataclass(frozen=True)
 class EgressPolicy:
-    """Deterministic outbound network policy evaluated before connections open."""
 
     offline_mode: bool = False
     default_deny: bool = False
@@ -141,11 +128,9 @@ class EgressPolicy:
 
     @property
     def restricting(self) -> bool:
-        """True when policy actively blocks non-allowlisted outbound destinations."""
         return self.offline_mode or self.default_deny or bool(self.allowlist)
 
     def is_host_allowed(self, host: str | bytes | bytearray | None) -> tuple[bool, str]:
-        """Return ``(allowed, reason)`` for *host* (fails closed on invalid host encoding)."""
         try:
             norm = normalize_host(host)
         except InvalidHostError:
@@ -166,7 +151,6 @@ class EgressPolicy:
         return (True, "default_allow")
 
     def to_dict(self) -> dict[str, Any]:
-        """Serialize policy to a plain JSON-compatible dictionary."""
         return {
             "offline_mode": self.offline_mode,
             "default_deny": self.default_deny,
@@ -176,7 +160,6 @@ class EgressPolicy:
 
     @classmethod
     def from_dict(cls, payload: dict[str, Any]) -> EgressPolicy:
-        """Reconstruct a policy from a dictionary."""
         raw_allow = payload.get("allowlist") or ()
         if isinstance(raw_allow, str):
             allow = tuple(x.strip() for x in raw_allow.split(",") if x.strip())
@@ -191,7 +174,6 @@ class EgressPolicy:
 
     @classmethod
     def from_settings(cls, settings: Any | None = None) -> EgressPolicy:
-        """Build an :class:`EgressPolicy` from ISAAC settings."""
         if settings is None:
             from isaac.config.settings import get_settings
 
@@ -211,7 +193,6 @@ class EgressPolicy:
 
 @dataclass(frozen=True)
 class NetworkLedgerEntry:
-    """One recorded outbound network decision or transfer."""
 
     timestamp: str
     surface: str
@@ -226,7 +207,6 @@ class NetworkLedgerEntry:
     detail: str = ""
 
     def to_dict(self) -> dict[str, Any]:
-        """Serialize entry as a JSON-compatible dict."""
         return {
             "timestamp": self.timestamp,
             "surface": self.surface,
@@ -243,7 +223,6 @@ class NetworkLedgerEntry:
 
 
 class NetworkLedger:
-    """Append-only JSONL ledger of outbound network decisions and recorded bytes."""
 
     def __init__(self, path: Path | str | None = None) -> None:
         if path is None:
@@ -265,7 +244,6 @@ class NetworkLedger:
         run_id: str | None = None,
         detail: str = "",
     ) -> NetworkLedgerEntry:
-        """Append one event to the JSONL ledger and return it."""
         entry = NetworkLedgerEntry(
             timestamp=datetime.now(tz=UTC).isoformat(),
             surface=surface,
@@ -293,7 +271,6 @@ class NetworkLedger:
         decision: str | None = None,
         limit: int | None = None,
     ) -> list[dict[str, Any]]:
-        """Read recorded ledger entries, optionally filtered by surface/decision/limit."""
         if not self.path.exists():
             return []
         entries: list[dict[str, Any]] = []
@@ -316,7 +293,6 @@ class NetworkLedger:
         return entries
 
     def summary(self) -> dict[str, Any]:
-        """Compute aggregate counts and honestly categorized byte totals."""
         entries = self.read_entries()
         by_surface: dict[str, dict[str, int]] = {}
         by_host: dict[str, dict[str, int]] = {}
@@ -373,7 +349,6 @@ class NetworkLedger:
 
 
 def default_ledger_path(settings: Any | None = None) -> Path:
-    """Return the active network ledger JSONL path under ``ISAAC_HOME``."""
     env_override = os.environ.get("ISAAC_EGRESS_LEDGER_PATH", "").strip()
     if env_override:
         return Path(env_override)
@@ -388,13 +363,11 @@ def default_ledger_path(settings: Any | None = None) -> Path:
 
 
 def get_network_ledger(settings: Any | None = None) -> NetworkLedger:
-    """Return a :class:`NetworkLedger` bound to the active profile's ledger path."""
     return NetworkLedger(default_ledger_path(settings))
 
 
 @contextmanager
 def egress_context(*, run_id: str | None = None, surface: str | None = None) -> Iterator[None]:
-    """Attach *run_id* and/or *surface* to egress ledger records inside this block."""
     tokens: list[tuple[contextvars.ContextVar[str], contextvars.Token[str]]] = []
     if run_id is not None:
         tokens.append((_ACTIVE_RUN_ID, _ACTIVE_RUN_ID.set(run_id)))
@@ -410,7 +383,6 @@ def egress_context(*, run_id: str | None = None, surface: str | None = None) -> 
 def parse_host_port(
     host_or_url: str, default_port: int | None = None
 ) -> tuple[str, int | None, str]:
-    """Extract ``(host, port, protocol)`` from a URL or bare host string."""
     raw = host_or_url.strip()
     if "://" in raw:
         parsed = urlsplit(raw)
@@ -446,7 +418,6 @@ def check_egress(
     ledger: NetworkLedger | None = None,
     detail: str = "",
 ) -> NetworkLedgerEntry:
-    """Evaluate *host_or_url* against :class:`EgressPolicy`, log it, and raise on block."""
     active_policy = policy if policy is not None else EgressPolicy.from_settings()
     active_ledger = ledger if ledger is not None else get_network_ledger()
     try:
@@ -485,7 +456,6 @@ def check_egress(
 
 
 class EgressGuard:
-    """Process-wide socket, DNS, and asyncio egress enforcer backed by :class:`NetworkLedger`."""
 
     def __init__(
         self,
@@ -574,7 +544,6 @@ class EgressGuard:
 
     @contextmanager
     def activate(self) -> Iterator[EgressGuard]:
-        """Install runtime socket, DNS, and asyncio egress guards for the block."""
         orig_connect = socket.socket.connect
         orig_connect_ex = socket.socket.connect_ex
         orig_sendto = socket.socket.sendto
@@ -802,7 +771,6 @@ class EgressGuard:
 
 
 class EgressProxyServer:
-    """Loopback HTTP/CONNECT proxy enforcing :class:`EgressPolicy` for subprocesses."""
 
     def __init__(
         self,
@@ -821,11 +789,9 @@ class EgressProxyServer:
 
     @property
     def url(self) -> str:
-        """Proxy URL (``http://127.0.0.1:<port>``)."""
         return f"http://127.0.0.1:{self.port}"
 
     def start(self) -> EgressProxyServer:
-        """Bind on loopback and start handling proxy requests in a daemon thread."""
         srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         srv.bind(("127.0.0.1", 0))
@@ -841,7 +807,6 @@ class EgressProxyServer:
         return self
 
     def stop(self) -> None:
-        """Stop the proxy server and close its listening socket."""
         self._stop.set()
         if self._sock is not None:
             with contextlib.suppress(OSError):
@@ -1026,7 +991,6 @@ _UNSHARE_NETNS_SUPPORTED: bool | None = None
 
 
 def supports_linux_netns_isolation() -> bool:
-    """Return True when ``unshare -rn`` is executable on this Linux host."""
     global _UNSHARE_NETNS_SUPPORTED
     if _UNSHARE_NETNS_SUPPORTED is not None:
         return _UNSHARE_NETNS_SUPPORTED
@@ -1065,7 +1029,6 @@ def activate_runtime_egress_guard(
     policy: EgressPolicy | None = None,
     ledger: NetworkLedger | None = None,
 ) -> EgressGuard | None:
-    """Activate a process-wide :class:`EgressGuard` when the active policy restricts egress."""
     global _RUNTIME_GUARD_CTX, _RUNTIME_GUARD, _RUNTIME_GUARD_POLICY
     if policy is not None:
         active_policy = policy
@@ -1103,7 +1066,6 @@ def activate_runtime_egress_guard(
 
 
 def deactivate_runtime_egress_guard() -> None:
-    """Tear down the process-wide runtime :class:`EgressGuard`, if active."""
     global _RUNTIME_GUARD_CTX, _RUNTIME_GUARD, _RUNTIME_GUARD_POLICY
     with _RUNTIME_GUARD_LOCK:
         if _RUNTIME_GUARD_CTX is not None:
@@ -1115,13 +1077,11 @@ def deactivate_runtime_egress_guard() -> None:
 
 
 def runtime_egress_guard_active() -> bool:
-    """Return True if the process-wide runtime :class:`EgressGuard` is installed."""
     with _RUNTIME_GUARD_LOCK:
         return _RUNTIME_GUARD is not None
 
 
 def subprocess_isolation_status(policy: EgressPolicy | None = None) -> dict[str, Any]:
-    """Describe honestly whether subprocess isolation is OS-enforced or cooperative."""
     active_policy = policy if policy is not None else EgressPolicy.from_settings()
     netns_available = supports_linux_netns_isolation()
     if active_policy.offline_mode and netns_available:
@@ -1245,7 +1205,6 @@ if _policy_raw:
 
 
 def write_subprocess_sitecustomize(target_dir: Path) -> Path:
-    """Write ``sitecustomize.py`` into *target_dir* to enforce egress inside Python children."""
     target_dir.mkdir(parents=True, exist_ok=True)
     path = target_dir / "sitecustomize.py"
     path.write_text(_SITECUSTOMIZE_BODY, encoding="utf-8")
@@ -1263,7 +1222,6 @@ def prepare_subprocess_egress(
     sitecustomize_dir: Path | None = None,
     enable_netns: bool = True,
 ) -> tuple[list[str], dict[str, str], str]:
-    """Harden a child subprocess command and environment under :class:`EgressPolicy`."""
     active_policy = policy if policy is not None else EgressPolicy.from_settings()
     active_ledger = ledger if ledger is not None else get_network_ledger()
     child_env = dict(os.environ if env is None else env)
@@ -1336,7 +1294,6 @@ def managed_subprocess_egress(
     policy: EgressPolicy | None = None,
     ledger: NetworkLedger | None = None,
 ) -> Iterator[tuple[list[str], dict[str, str], str]]:
-    """Context manager providing a live loopback proxy and sitecustomize dir for subprocesses."""
     active_policy = policy if policy is not None else EgressPolicy.from_settings()
     active_ledger = ledger if ledger is not None else get_network_ledger()
     with (

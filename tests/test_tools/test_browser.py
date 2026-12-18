@@ -19,17 +19,14 @@ async def test_browser_automation_actions(monkeypatch):
     monkeypatch.setattr(tool, "_navigation_url", AsyncMock(return_value="https://example.com"))
     monkeypatch.setattr(tool, "_ensure_page", AsyncMock(return_value=page))
 
-    # 1. Navigate
     nav_result = await tool.execute(action="navigate", url="https://example.com")
     assert nav_result.success is True
     assert "Example Domain" in nav_result.output
 
-    # 2. Extract
     extract_result = await tool.execute(action="extract", selector="h1")
     assert extract_result.success is True
     assert "Example Domain" in extract_result.output
 
-    # 3. Screenshot
     shot_result = await tool.execute(action="screenshot")
     assert shot_result.success is True
     assert "screenshot" in shot_result.output.lower()

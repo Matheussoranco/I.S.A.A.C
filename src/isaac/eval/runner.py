@@ -1,10 +1,3 @@
-"""Suite runner — execute tasks, score answers, persist the run.
-
-The runner is injectable: ``run_suite`` takes any callable
-``(EvalTask) -> TaskAnswer``, so the harness itself is fully testable offline
-with a scripted fake, and a real run simply plugs in
-:func:`default_runner` (AgentLoop or the specialist Orchestrator).
-"""
 
 from __future__ import annotations
 
@@ -31,7 +24,6 @@ EventCallback = Callable[[str, dict], None]
 
 @dataclass
 class TaskAnswer:
-    """What a runner returns for one task."""
 
     text: str
     stopped_reason: str = "final"
@@ -42,7 +34,6 @@ RunnerFn = Callable[[EvalTask], TaskAnswer]
 
 @dataclass
 class TaskOutcome:
-    """One scored task."""
 
     task_id: str
     category: str
@@ -55,7 +46,6 @@ class TaskOutcome:
 
 @dataclass
 class EvalRunSummary:
-    """Aggregate result of one suite run."""
 
     run_id: str
     suite: str
@@ -79,7 +69,6 @@ class EvalRunSummary:
         return self.passed / self.total if self.total else 0.0
 
     def by_category(self) -> dict[str, tuple[int, int]]:
-        """category -> (passed, total)."""
         cats: dict[str, tuple[int, int]] = {}
         for o in self.outcomes:
             p, t = cats.get(o.category, (0, 0))
@@ -115,8 +104,6 @@ def default_runner(
     should_stop: StopCallback | None = None,
     approval_callback: ApprovalCallback | None = None,
 ) -> RunnerFn:
-    """A real runner: AgentLoop for ``runner: agent`` tasks, the specialist
-    Orchestrator for ``runner: team`` tasks. Requires a configured LLM."""
 
     def run(task: EvalTask) -> TaskAnswer:
         if task.runner == "team":
@@ -187,11 +174,6 @@ def _seed_files(task: EvalTask, workspace: Path) -> None:
 def execute_task(
     task: EvalTask, runner: RunnerFn, parent: Path
 ) -> tuple[TaskAnswer, list[CheckOutcome], float]:
-    """Execute and score in a fresh directory, retained for evidence/review.
-
-    Injected runners receive the directory via task.workspace. A runner that
-    ignores that contract cannot score artifacts from a previous run.
-    """
     parent.mkdir(parents=True, exist_ok=True)
     root = Path(tempfile.mkdtemp(prefix="task-", dir=parent))
     scoped_task = replace(task, workspace=root)
@@ -222,11 +204,6 @@ def run_suite(
     runner_kind: str = "agent",
     on_event: EventCallback | None = None,
 ) -> EvalRunSummary:
-    """Run every task, score it, and (optionally) persist the run.
-
-    A crashing task is scored as failed with ``stopped_reason="error"`` —
-    one bad task never aborts the suite.
-    """
     if runner is None:
         runner = default_runner()
     if workspace is None:

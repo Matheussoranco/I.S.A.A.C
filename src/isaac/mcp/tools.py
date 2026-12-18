@@ -1,4 +1,3 @@
-"""MCP tool definitions — JSON schemas and handler dispatch for Isaac's MCP server."""
 
 from __future__ import annotations
 
@@ -210,7 +209,6 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
 
 
 class _InvalidToolArgumentsError(ValueError):
-    """Structured argument validation failure returned as an MCP error envelope."""
 
     def __init__(self, tool_name: str, field: str, received_keys: list[str]) -> None:
         super().__init__(
@@ -291,8 +289,6 @@ def _handle_memory_search(args: dict[str, Any]) -> dict[str, Any]:
     query = _require_str_arg(args, "query", tool_name="isaac_memory_search")
     top_k = args.get("top_k", 5)
 
-    # recall() spells the limit ``k``, and returns a RecallResult dataclass
-    # that has to be flattened before it can go back over JSON-RPC.
     mgr = MemoryManager()
     recalled = mgr.recall(query, k=top_k)
     return {"query": query, "results": asdict(recalled)}
@@ -305,15 +301,12 @@ def _handle_skill_search(args: dict[str, Any]) -> dict[str, Any]:
     query = _require_str_arg(args, "query", tool_name="isaac_skill_search")
     top_k = args.get("top_k", 3)
 
-    # SkillLibrary calls .mkdir() on this: it must stay a Path, not str().
     lib = SkillLibrary(Path(settings.skills_dir))
     skills = lib.search(query, top_k=top_k)
     return {"query": query, "skills": skills}
 
 
 def _handle_code_execute(args: dict[str, Any]) -> dict[str, Any]:
-    # The class is CodeExecutor and execute() is synchronous; the timeout lives
-    # on the (frozen) SecurityPolicy rather than on the call.
     from isaac.sandbox.executor import CodeExecutor
     from isaac.sandbox.security import default_policy
 
@@ -340,9 +333,6 @@ def _handle_web_search(args: dict[str, Any]) -> dict[str, Any]:
     query = _require_str_arg(args, "query", tool_name="isaac_web_search")
     max_results = args.get("max_results", 5)
 
-    # MCP is an external entry point, so route through the same capability and
-    # audit boundary used by the agent loop instead of instantiating a
-    # connector directly.
     token = get_token_store().issue(
         "web_search",
         action="execute",
@@ -370,10 +360,6 @@ def _handle_knowledge_query(args: dict[str, Any]) -> dict[str, Any]:
     query = args.get("query", "")
 
     mem = SemanticMemory()
-    # The real API is search_similar_facts / query_facts, and the latter reads
-    # ``None`` — not "" — as "match any", so blank filters must be dropped or
-    # every query matches nothing. Facts are dataclasses: serialise them, since
-    # the MCP response has to be JSON.
     if query:
         facts = mem.search_similar_facts(query)
     else:
@@ -440,7 +426,6 @@ _HANDLERS = {
 
 
 def call_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
-    """Dispatch a tool call by name and return a result dict."""
     handler = _HANDLERS.get(name)
     if handler is None:
         raise ValueError(f"Unknown tool: {name!r}")

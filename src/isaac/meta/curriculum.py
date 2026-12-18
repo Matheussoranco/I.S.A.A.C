@@ -1,23 +1,3 @@
-"""Self-play curriculum — auto-generates training tasks from past failures.
-
-Goal: turn the MetaLearner's failure log into actionable practice tasks,
-drilled offline so the agent improves without user intervention.
-
-Two generation strategies:
-
-1. **Mutation** — take a failed task and apply small mutations
-   (rephrase, change parameters, add a constraint). The mutated task is
-   stored as a *practice task*. The agent attempts it; success/failure is
-   recorded back in the MetaLearner.
-
-2. **Synthesis** — ask the language expert to invent a slightly easier
-   task that exercises the same skill the failure required. Useful when
-   the failure was due to missing knowledge rather than parameter choice.
-
-Practice tasks live in ``~/.isaac/curriculum.db`` and the heartbeat
-scheduler can run a fixed number per cycle so the agent improves
-continuously when idle.
-"""
 
 from __future__ import annotations
 
@@ -65,7 +45,6 @@ class PracticeTask:
 
 
 class Curriculum:
-    """Persistent curriculum store + generator."""
 
     def __init__(self, db_path: str | Path | None = None) -> None:
         if db_path is None:
@@ -80,7 +59,6 @@ class Curriculum:
         self._conn.commit()
 
     def generate_from_failures(self, *, limit: int = 5) -> list[PracticeTask]:
-        """Walk recent failures and synthesise practice tasks for each."""
         try:
             from isaac.meta.learner import get_learner
         except Exception as exc:
@@ -188,7 +166,6 @@ class Curriculum:
         )
 
     def next_task(self, task_type: str | None = None) -> PracticeTask | None:
-        """Return the next under-attempted task (round-robin by attempt count)."""
         where = "WHERE task_type = ?" if task_type else ""
         params = (task_type,) if task_type else ()
         row = self._conn.execute(
@@ -242,8 +219,6 @@ def get_curriculum() -> Curriculum:
 
 
 def schedule_self_play(every_seconds: int = 1800, batch_size: int = 3) -> Any:
-    """Register a heartbeat callback that runs ``batch_size`` practice tasks
-    each cycle and records the outcomes."""
     try:
         from isaac.background.heartbeat import register_callback
     except Exception as exc:

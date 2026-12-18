@@ -1,15 +1,3 @@
-"""Telegram Gateway — bidirectional operator interface via python-telegram-bot v21+.
-
-Commands
---------
-/start    — welcome message
-/status   — current agent status
-/tasks    — show pending plan steps
-/memory   — show recent memory context
-
-Only whitelisted user IDs (``TELEGRAM_ALLOWED_USERS``) can interact.
-All other users receive a "not authorised" reply.
-"""
 
 from __future__ import annotations
 
@@ -21,12 +9,10 @@ from isaac.interfaces.gateway_base import AgentRunner, Gateway
 
 logger = logging.getLogger(__name__)
 
-# Module-level reference to the running Application — filled by ``start_bot``.
 _application: Any | None = None
 
 
 def send_message_to_all(text: str) -> int:
-    """Send *text* to every allowed Telegram user; return the delivery count."""
     from isaac.config.settings import get_settings, parse_id_list
 
     settings = get_settings()
@@ -65,7 +51,6 @@ def send_message_to_all(text: str) -> int:
 
 
 def send_notification(text: str) -> None:
-    """Send a message to all allowed Telegram users (best-effort, fire-and-forget)."""
     try:
         send_message_to_all(text)
     except Exception as exc:
@@ -74,7 +59,6 @@ def send_notification(text: str) -> None:
 
 @Gateway.register("telegram")
 class TelegramGateway(Gateway):
-    """Telegram gateway built on python-telegram-bot v21+."""
 
     def __init__(self, agent_runner: AgentRunner | None = None) -> None:
         super().__init__(agent_runner)
@@ -85,7 +69,6 @@ class TelegramGateway(Gateway):
         return "telegram"
 
     async def send_message(self, channel_id: str, text: str) -> None:
-        """Send a message to a Telegram chat, splitting long replies."""
         if self._application is None:
             raise RuntimeError("Telegram gateway is not running.")
         chunks = [text[i : i + 4000] for i in range(0, len(text), 4000)] or [""]
@@ -93,7 +76,6 @@ class TelegramGateway(Gateway):
             await self._application.bot.send_message(chat_id=channel_id, text=chunk)
 
     async def start(self) -> None:
-        """Start the Telegram bot polling loop until stopped."""
         global _application
         from isaac.security.egress import activate_runtime_egress_guard
 
@@ -123,7 +105,6 @@ class TelegramGateway(Gateway):
             return
 
         class AllowedFilter(filters.BaseFilter):  # type: ignore[misc]
-            """Allow only whitelisted user IDs."""
 
             def filter(self, message: Any) -> bool:
                 if not message or not message.from_user:
@@ -217,7 +198,6 @@ class TelegramGateway(Gateway):
             self._running = False
 
     async def stop(self) -> None:
-        """Gracefully stop the Telegram bot if running."""
         global _application
         self._running = False
         app = self._application or _application
@@ -235,12 +215,10 @@ class TelegramGateway(Gateway):
 
 
 async def start_bot(agent_runner: AgentRunner | None = None) -> None:
-    """Start the Telegram bot in the background (thin wrapper)."""
     await TelegramGateway(agent_runner=agent_runner).start()
 
 
 async def stop_bot() -> None:
-    """Gracefully stop the Telegram bot if running."""
     global _application
     if _application is not None:
         try:

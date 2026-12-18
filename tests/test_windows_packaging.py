@@ -1,4 +1,3 @@
-"""Regression checks for the sendable Windows desktop package."""
 
 from __future__ import annotations
 

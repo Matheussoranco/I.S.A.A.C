@@ -1,17 +1,3 @@
-"""Parallel Synthesis Node — spawn multiple Claude sub-agents for concurrent subtask execution.
-
-When a plan contains multiple independent steps (no inter-dependencies), this node
-fires all of them concurrently via ``ClaudeSubAgent`` and merges results back into
-the state before the Reflection node evaluates them.
-
-LangGraph integration
----------------------
-This node is invoked instead of (or before) the single-threaded Synthesis node
-when parallel synthesis is enabled and there are ≥2 independent active steps.
-
-The node uses ``ParallelSubAgentPool`` (ThreadPoolExecutor) rather than
-LangGraph's Send API to stay compatible with non-async graphs.
-"""
 
 from __future__ import annotations
 
@@ -43,7 +29,6 @@ def _map_role(mode: str, description: str) -> str:
 
 
 def parallel_synthesis_node(state: IsaacState) -> dict[str, Any]:
-    """Spawn parallel sub-agents for independent plan steps."""
     from isaac.agents.claude_subagent import ParallelSubAgentPool
 
     plan: list[PlanStep] = state.get("plan", [])
@@ -75,7 +60,6 @@ def parallel_synthesis_node(state: IsaacState) -> dict[str, Any]:
     pool = ParallelSubAgentPool(max_workers=min(len(tasks), 4))
     results = pool.run_all(tasks, agentic=True)
 
-    # Mark steps as done/failed based on sub-agent results
     updated_plan = list(plan)
     exec_logs: list[ExecutionResult] = []
     messages = []

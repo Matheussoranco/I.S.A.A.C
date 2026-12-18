@@ -138,7 +138,6 @@ async def command_run(payload: dict[str, Any]):
 
 
 def _registered_cli_commands() -> list[tuple[str, str]]:
-    """Return ``(name, summary)`` pairs for registered Typer CLI commands."""
     commands: list[tuple[str, str]] = []
     try:
         from isaac.cli import legacy as cli_legacy

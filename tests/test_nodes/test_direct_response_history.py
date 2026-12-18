@@ -1,4 +1,3 @@
-"""Conversation context survives the graph's direct-response shortcut."""
 
 from langchain_core.messages import AIMessage, HumanMessage
 

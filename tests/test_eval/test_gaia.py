@@ -1,4 +1,3 @@
-"""Tests for the GAIA benchmark adapter (offline — synthetic mini-dataset)."""
 
 from __future__ import annotations
 
@@ -31,9 +30,6 @@ def test_scorer_strings_normalize_space_case_punct() -> None:
 
 
 def test_scorer_comma_ground_truth_takes_list_branch() -> None:
-    # Official is_float() does NOT strip commas: gt "3,000" is a 2-element
-    # list, so a bare "3000" must fail (length mismatch) exactly as the
-    # leaderboard scores it, while the comma-matched form passes.
     assert question_scorer("3000", "3,000") is False
     assert question_scorer("3,000", "3,000") is True
 
@@ -41,7 +37,7 @@ def test_scorer_comma_ground_truth_takes_list_branch() -> None:
 def test_scorer_lists_elementwise() -> None:
     assert question_scorer("milk, eggs, 3", "milk,eggs,3") is True
     assert question_scorer("milk; eggs; 3", "milk,eggs,3") is True
-    assert question_scorer("milk, eggs", "milk,eggs,3") is False  # length mismatch
+    assert question_scorer("milk, eggs", "milk,eggs,3") is False
     assert question_scorer("milk, eggs, 4", "milk,eggs,3") is False
 
 
@@ -106,7 +102,7 @@ def test_load_gaia_filters_level_and_hidden_answers(tmp_path) -> None:
     assert [t.id for t in tasks] == ["t-l1-plain", "t-l1-file"]
     plain = tasks[0]
     assert "capital of France" in plain.prompt
-    assert "FINAL ANSWER" in plain.prompt  # the official answer contract
+    assert "FINAL ANSWER" in plain.prompt
     assert plain.checks == [{"type": "gaia", "value": "Paris"}]
     assert plain.category == "gaia-l1"
 
@@ -123,8 +119,6 @@ def test_load_gaia_missing_metadata_raises(tmp_path) -> None:
 
 
 def test_load_gaia_parquet_layout(tmp_path) -> None:
-    # The upstream dataset replaced metadata.jsonl with metadata.parquet in
-    # Oct 2025 — the loader must read both layouts identically.
     pa = pytest.importorskip("pyarrow")
     import pyarrow.parquet as pq
 
@@ -133,7 +127,7 @@ def test_load_gaia_parquet_layout(tmp_path) -> None:
         json.loads(line)
         for line in (jsonl_split / "metadata.jsonl").read_text(encoding="utf-8").splitlines()
     ]
-    for r in rows:  # parquet layout stores Level as a string column
+    for r in rows:
         r["Level"] = str(r["Level"])
 
     pq_split = tmp_path / "validation-parquet"
@@ -162,13 +156,10 @@ def test_runner_copies_binary_attachments(tmp_path) -> None:
 
     summary = run_suite([task], runner, workspace=ws, model="m", provider="p")
     assert summary.passed == 1
-    assert seen["bytes"].startswith(b"\x50\x4b")  # binary copied intact
+    assert seen["bytes"].startswith(b"\x50\x4b")
 
 
-# ── hash stability guarantee ─────────────────────────────────────────────────
 
 
 def test_golden_suite_hash_is_unchanged_by_file_paths_field() -> None:
-    # The published golden_v1 result cites this hash; the file_paths extension
-    # must not silently invalidate it.
     assert suite_hash(load_suite(GOLDEN)) == "da9b7c08c5bd342a"

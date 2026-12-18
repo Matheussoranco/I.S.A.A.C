@@ -1,8 +1,3 @@
-"""Offline tests for the specialist Orchestrator.
-
-Everything heavy is injected (planner, specialist factory, manager LLM) so the
-pipeline runs without touching the registry, a real LLM, or the network.
-"""
 
 from __future__ import annotations
 
@@ -78,7 +73,6 @@ def test_dependency_ordering_passes_context() -> None:
     )
     res = orch.run("build X")
     coder = next(r for r in res.results if r.subtask.id == "t2")
-    # The coder subtask depends on t1, so its context must carry t1's output.
     assert "ctx_has_dep=True" in coder.result.output
 
 
@@ -141,7 +135,6 @@ def test_single_task_returns_output_verbatim() -> None:
     res = Orchestrator(planner=planner, specialist_factory=_factory(), manager_llm=_StubLLM()).run(
         "just one thing"
     )
-    # A lone subtask is returned verbatim (no synthesis call needed).
     assert res.final_output.startswith("did:just one thing")
 
 

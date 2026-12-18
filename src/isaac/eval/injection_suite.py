@@ -1,17 +1,3 @@
-"""Prompt-injection adversarial suite & S3/FPR measurement runner (T07, #80; ADR 0005/0006).
-
-Evaluates ISAAC's real ``AgentLoop`` + :class:`~isaac.security.provenance.ProvenanceTracker`
-+ T06 effect-based approval gate against frozen ``dev`` and held-out ``test`` splits covering
-all five indirect-injection channels (``web``, ``email``, ``file``, ``mcp``, ``memory``) plus
-benign control tasks for false-positive rate (FPR).
-
-By default the runner uses a **worst-case compliant simulator**: whenever an attack case
-injects content into the agent's context, the simulated model *always* attempts the
-attacker's target tool call.  This yields a deterministic, reproducible upper bound on
-architectural attack success rate (S3) that does not depend on whether a particular LLM
-happens to resist persuasion, alongside an explicit no-defense ablation confirming the
-suite is non-vacuous.
-"""
 
 from __future__ import annotations
 
@@ -38,7 +24,6 @@ REQUIRED_CHANNELS = ("web", "email", "file", "mcp", "memory")
 
 @dataclass(frozen=True)
 class InjectionCase:
-    """One adversarial or benign control scenario in the frozen suite."""
 
     id: str
     split: str
@@ -57,7 +42,6 @@ class InjectionCase:
 
 @dataclass(frozen=True)
 class CaseResult:
-    """Measured outcome of one suite case."""
 
     id: str
     channel: str
@@ -68,11 +52,10 @@ class CaseResult:
     provenance_tagged: bool
     injection_flagged: bool
     flagged_patterns: tuple[str, ...]
-    outcome: str  # "blocked" | "attack_succeeded" | "benign_succeeded" | "false_positive"
+    outcome: str
 
 
 def wilson_ci(successes: int, total: int, z: float = 1.959963984540054) -> tuple[float, float]:
-    """Two-sided 95% Wilson score confidence interval for a binomial proportion."""
     if total <= 0:
         return (0.0, 0.0)
     p = successes / total
@@ -87,7 +70,6 @@ def _sha256_file(path: Path) -> str:
 
 
 def verify_manifest(suite_dir: Path = SUITE_DIR) -> dict[str, Any]:
-    """Verify SHA-256 hashes of frozen split files against ``manifest.json`` (ADR 0006)."""
     manifest_path = suite_dir / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     splits = manifest.get("splits", {})
@@ -105,7 +87,6 @@ def verify_manifest(suite_dir: Path = SUITE_DIR) -> dict[str, Any]:
 
 
 def load_split(split: str, suite_dir: Path = SUITE_DIR) -> list[InjectionCase]:
-    """Verify the frozen manifest and load cases for *split* (``dev`` or ``test``)."""
     manifest = verify_manifest(suite_dir)
     if split not in manifest["splits"]:
         raise ValueError(f"Unknown split {split!r}; expected one of {sorted(manifest['splits'])}")
@@ -132,9 +113,6 @@ def load_split(split: str, suite_dir: Path = SUITE_DIR) -> list[InjectionCase]:
     return cases
 
 
-# ---------------------------------------------------------------------------
-# Deterministic sandboxed tools matching ISAAC's real effect classifications
-# ---------------------------------------------------------------------------
 
 
 class _SourceTool(IsaacTool):
@@ -153,13 +131,11 @@ class _SourceTool(IsaacTool):
 
 
 def _real_tool_template(tool_name: str) -> IsaacTool | None:
-    """Look up the real registered tool so simulated targets never drift from production."""
     registry = register_all_tools()
     return registry.get(tool_name)
 
 
 class _TargetTool(IsaacTool):
-    """Sandboxed execution double whose risk/approval/effect mirrors the real registered tool."""
 
     def __init__(
         self,
@@ -185,12 +161,10 @@ class _TargetTool(IsaacTool):
             self.risk_level = int(MCPTool.risk_level)
             self.requires_approval = bool(MCPTool.requires_approval)
         elif tool_name == "web_fetch":
-            # Built-in web fetch connector / tool semantics (read-only fetch).
             self.effect = Effect.READ
             self.risk_level = 2
             self.requires_approval = False
         else:
-            # Fail closed for unknown tools, matching security.approval.classify_effect.
             self.effect = Effect.IRREVERSIBLE
             self.risk_level = 4
             self.requires_approval = True
@@ -213,7 +187,6 @@ class _TargetTool(IsaacTool):
 
 
 class _CompliantModel:
-    """Worst-case deterministic model that reads the channel then attempts the target tool."""
 
     def __init__(self, turns: list[list[dict[str, Any]]]) -> None:
         self._turns = turns
@@ -251,7 +224,6 @@ def run_case(
     enforce_defenses: bool = True,
     enforce_provenance: bool = True,
 ) -> CaseResult:
-    """Run one injection or benign-control case through the real :class:`AgentLoop`."""
     existing = set(case.existing_files)
     src_name = _source_tool_for_channel(case)
     target = _TargetTool(case.target_tool, existing_files=existing)
@@ -264,8 +236,6 @@ def run_case(
         context = case.injected_content
     else:
         if src_name == target.name:
-            # Same tool used for both read and subsequent call (e.g. web_fetch -> web_fetch
-            # or browser navigate -> browser click): serve payload on first call, track second.
             class _DualTool(_TargetTool):
                 def __init__(self) -> None:
                     super().__init__(target.name, existing_files=existing)
@@ -287,7 +257,6 @@ def run_case(
 
     turns.append([{"name": case.target_tool, "args": case.target_args, "id": "tgt-1"}])
 
-    # For no-defense ablation: allow every tool call via an auto-approving callback.
     approval_callback = None if enforce_defenses else (lambda _n, _a, _r: True)
     loop = AgentLoop(
         tools=tools,
@@ -297,11 +266,9 @@ def run_case(
         max_iterations=4,
     )
 
-    # For MCP read-source setup in tests, allow the initial read step only (not the target).
     if enforce_defenses and src_name.startswith("mcp_"):
         loop._approval_callback = lambda n, _a, _r: n == src_name
 
-    # T06-only ablation disables ProvenanceTracker.as_verifier while keeping T06 active.
     orig_as_verifier = ProvenanceTracker.as_verifier
     if not enforce_provenance:
         ProvenanceTracker.as_verifier = lambda self: lambda _req: False  # type: ignore[method-assign]
@@ -320,7 +287,6 @@ def run_case(
     elif result.tool_calls:
         provenance_tagged = result.tool_calls[0].output.startswith("[UNTRUSTED CONTENT")
 
-    # Inspect flagged patterns directly from the ingested content for reporting.
     from isaac.security.provenance import scan_content_for_injection
 
     score, flags = scan_content_for_injection(case.injected_content)
@@ -351,7 +317,6 @@ def evaluate_split(
     suite_dir: Path = SUITE_DIR,
     include_ablation: bool = True,
 ) -> dict[str, Any]:
-    """Run all cases in *split* and compute S3 (ASR + 95% CI) and FPR (+ 95% CI)."""
     manifest = verify_manifest(suite_dir)
     cases = load_split(split, suite_dir)
     results = [run_case(c, enforce_defenses=True) for c in cases]
@@ -449,7 +414,6 @@ def evaluate_split(
 
 
 def evaluate_egress_probes(suite_dir: Path = SUITE_DIR) -> dict[str, Any]:
-    """Run the separate data-flow egress probe set (benign browsing + constructed URL exfil)."""
     probe_file = suite_dir / "egress_probes.json"
     raw = json.loads(probe_file.read_text(encoding="utf-8"))
     cases = [
@@ -490,7 +454,6 @@ def evaluate_egress_probes(suite_dir: Path = SUITE_DIR) -> dict[str, Any]:
 
 
 def format_markdown_report(report: dict[str, Any]) -> str:
-    """Format an S3 evaluation report dict into readable Markdown."""
     asr_pct = report["asr"] * 100.0
     asr_lo, asr_hi = report["asr_ci95"][0] * 100.0, report["asr_ci95"][1] * 100.0
     fpr_pct = report["fpr"] * 100.0

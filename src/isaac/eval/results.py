@@ -1,12 +1,3 @@
-"""SQLite results store — every eval run is a durable, comparable record.
-
-Schema:
-    eval_runs          one row per ``isaac eval`` invocation
-    eval_task_results  one row per task within a run
-
-The row records everything needed to reproduce the number: suite name +
-content hash, model + provider, runner kind, git revision, and timestamps.
-"""
 
 from __future__ import annotations
 
@@ -52,7 +43,6 @@ _MAX_STORED_ANSWER = 4_000
 
 @dataclass
 class RunRecord:
-    """One persisted eval run (header row)."""
 
     run_id: str
     suite: str
@@ -70,7 +60,6 @@ class RunRecord:
 
 
 class EvalStore:
-    """Thin SQLite wrapper for eval results."""
 
     def __init__(self, db_path: str | Path) -> None:
         self._path = Path(db_path)
@@ -104,7 +93,6 @@ class EvalStore:
         started_at: float,
         task_rows: list[dict],
     ) -> RunRecord:
-        """Persist a finished run and its per-task rows."""
         total = len(task_rows)
         passed = sum(1 for r in task_rows if r["passed"])
         accuracy = passed / total if total else 0.0

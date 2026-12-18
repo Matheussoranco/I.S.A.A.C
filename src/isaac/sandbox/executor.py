@@ -1,8 +1,3 @@
-"""Code executor — injects Python into the Docker sandbox and captures output.
-
-This is the **only** bridge between the cognitive graph and the outside world.
-The host process never ``exec``s user-generated code directly.
-"""
 
 from __future__ import annotations
 
@@ -19,7 +14,6 @@ logger = logging.getLogger(__name__)
 
 
 class CodeExecutor:
-    """Execute a Python code string inside an ephemeral Docker container."""
 
     def __init__(
         self,
@@ -38,29 +32,10 @@ class CodeExecutor:
         *,
         extra_files: dict[str, str] | None = None,
     ) -> ExecutionResult:
-        """Run *code* in a fresh sandbox and return the captured output.
-
-        ``extra_files`` maps sandbox-relative paths (for example
-        ``"isaac_arc/dsl.py"``) to file contents; they are mounted read-only
-        next to ``task.py`` so imports resolve without touching ``sys.path``.
-
-        Lifecycle
-        ---------
-        1. Validate `code` with `ast.parse` to catch immediate errors.
-        2. Write ``code`` (and any extra files) to a temporary host directory.
-        3. Bind-mount the directory read-only at ``/input``.
-        4. Create and start an ephemeral container.
-        5. Wait for completion (or timeout).
-        6. Capture stdout / stderr / exit code.
-        7. Destroy the container and clean up temp files.
-        """
         import ast
 
         try:
             tree = ast.parse(code)
-            # Basic AST walk to reject out-of-scope modules
-            # Modules that must never be imported — even inside Docker,
-            # the host-side pre-check catches obvious injections early.
             _BLOCKED_MODULES = frozenset(
                 {
                     "os",
@@ -123,8 +98,6 @@ class CodeExecutor:
                 duration_ms=0.0,
             )
 
-        # Staged in a private parent and made readable for the container's
-        # ``nobody`` user, with an SELinux label where enforcing (#128).
         with staged_input(prefix="isaac_sandbox_") as root:
             return self._run_staged(root, code, extra_files)
 
@@ -182,5 +155,4 @@ class CodeExecutor:
         return result
 
     def close(self) -> None:
-        """Release the Docker client."""
         self._manager.close()

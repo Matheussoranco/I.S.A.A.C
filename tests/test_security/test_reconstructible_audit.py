@@ -1,4 +1,3 @@
-"""T10 (#83) tests: S4 reconstructible audit, tail-truncation detection, and per-task replay."""
 
 from __future__ import annotations
 
@@ -58,7 +57,6 @@ def test_verify_detects_in_place_edit_delete_middle_and_reorder(tmp_path: Path) 
     original = log_path.read_text(encoding="utf-8")
     lines = original.strip().splitlines()
 
-    # 1. Edit actor in place -> entry_hash_mismatch
     tampered = list(lines)
     rec = json.loads(tampered[1])
     rec["actor"] = "mallory"
@@ -69,13 +67,11 @@ def test_verify_detects_in_place_edit_delete_middle_and_reorder(tmp_path: Path) 
     assert res.reason == "entry_hash_mismatch"
     assert res.broken_index == 1
 
-    # 2. Delete middle entry -> chain_link_mismatch
     log_path.write_text("\n".join([lines[0], lines[2], lines[3]]) + "\n", encoding="utf-8")
     res = log.verify_integrity()
     assert res.valid is False
     assert res.reason == "chain_link_mismatch"
 
-    # 3. Reorder entries -> chain_link_mismatch
     log_path.write_text(
         "\n".join([lines[0], lines[2], lines[1], lines[3]]) + "\n", encoding="utf-8"
     )
@@ -91,7 +87,6 @@ def test_verify_detects_tail_truncation_and_refuses_further_appends(tmp_path: Pa
         log.log("tool", f"op_{i}", actor="human_approval", details={"i": i})
     assert log.verify_chain() == (True, 4)
 
-    # Truncate the last 2 entries (tail removal) — hash chain alone cannot see this.
     log_path = audit_dir / "audit.jsonl"
     lines = log_path.read_text(encoding="utf-8").strip().splitlines()
     log_path.write_text("\n".join(lines[:2]) + "\n", encoding="utf-8")
@@ -103,7 +98,6 @@ def test_verify_detects_tail_truncation_and_refuses_further_appends(tmp_path: Pa
     assert integrity.reason == "tail_truncation"
     assert integrity.expected_count == 4
 
-    # Appending to a tail-truncated log must fail closed instead of silently overwriting anchors.
     with pytest.raises(ValueError, match="corrupt audit log"):
         log.log("system", "after_truncation")
 
@@ -119,21 +113,18 @@ def test_verify_detects_log_wipe_and_sidecar_or_external_anchor_fallback(tmp_pat
     log_path = audit_dir / "audit.jsonl"
     full_lines = log_path.read_text(encoding="utf-8").strip().splitlines()
 
-    # 1. Wiping audit.jsonl completely -> log_missing_or_wiped
     log_path.unlink()
     res_wiped = log.verify_integrity()
     assert res_wiped.valid is False
     assert res_wiped.reason == "log_missing_or_wiped"
     assert res_wiped.expected_count == 3
 
-    # 2. Restore truncated log AND delete checkpoint.json -> prev_hash sidecar still catches it
     log_path.write_text("\n".join(full_lines[:2]) + "\n", encoding="utf-8")
     (audit_dir / "checkpoint.json").unlink()
     res_sidecar = log.verify_integrity()
     assert res_sidecar.valid is False
     assert res_sidecar.reason == "tail_truncation"
 
-    # 3. Also delete prev_hash sidecar -> external anchor still catches it
     (audit_dir / "prev_hash").unlink()
     res_ext = log.verify_integrity()
     assert res_ext.valid is False
@@ -150,7 +141,6 @@ def test_crash_between_append_and_anchor_writes_recovers_and_reanchors(tmp_path:
     cp_before = (audit_dir / "checkpoint.json").read_text(encoding="utf-8")
     prev_before = (audit_dir / "prev_hash").read_text(encoding="utf-8")
 
-    # Window A: crash after audit.jsonl append of e3, before BOTH checkpoint.json and prev_hash.
     e3 = log.log("tool", "e3")
     (audit_dir / "checkpoint.json").write_text(cp_before, encoding="utf-8")
     (audit_dir / "prev_hash").write_text(prev_before, encoding="utf-8")
@@ -166,7 +156,6 @@ def test_crash_between_append_and_anchor_writes_recovers_and_reanchors(tmp_path:
     )
     assert (audit_dir / "prev_hash").read_text("utf-8").strip() == e3.entry_hash
 
-    # Window B: crash after checkpoint.json updated for e4, before prev_hash updated.
     prev_at_e3 = (audit_dir / "prev_hash").read_text(encoding="utf-8")
     e4 = reopened_a.log("tool", "e4")
     (audit_dir / "prev_hash").write_text(prev_at_e3, encoding="utf-8")
@@ -181,7 +170,6 @@ def test_crash_between_append_and_anchor_writes_recovers_and_reanchors(tmp_path:
     assert reopened_b.verify_chain() == (True, 5)
     assert (audit_dir / "prev_hash").read_text("utf-8").strip() == e5.entry_hash
 
-    # Real tail truncation is STILL caught after crash recovery.
     lines = (audit_dir / "audit.jsonl").read_text(encoding="utf-8").strip().splitlines()
     (audit_dir / "audit.jsonl").write_text("\n".join(lines[:3]) + "\n", encoding="utf-8")
     res_trunc = reopened_b.verify_integrity()
@@ -193,13 +181,11 @@ def test_crash_between_append_and_anchor_writes_recovers_and_reanchors(tmp_path:
 def test_s4_fail_closed_blocks_externally_effective_actions_when_audit_unavailable(
     isolated_audit: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Seed and corrupt the audit log so any append fails closed.
     log = get_audit_log()
     log.log("system", "boot")
     with (isolated_audit / "audit.jsonl").open("ab") as f:
         f.write(b'{"incomplete":')
 
-    # 1. AgentLoop: irreversible tool MUST NOT run, while read-only tool still runs.
     marker = tmp_path / "agent_side_effect.txt"
 
     class _MarkerTool(IsaacTool):
@@ -233,7 +219,6 @@ def test_s4_fail_closed_blocks_externally_effective_actions_when_audit_unavailab
     assert "audit log unavailable" in res.tool_calls[1].output
     assert not marker.exists()
 
-    # 2. Connector: irreversible connector call MUST NOT run.
     conn_called: list[bool] = []
 
     class _MutConn(BaseConnector):
@@ -251,7 +236,6 @@ def test_s4_fail_closed_blocks_externally_effective_actions_when_audit_unavailab
     assert "audit log unavailable" in conn_res.get("error", "")
     assert conn_called == []
 
-    # 3. Cron pre-run script MUST NOT run.
     cron_marker = tmp_path / "cron_side_effect.txt"
     task = cron_engine.add_task(
         name="locked-cron",
@@ -264,7 +248,6 @@ def test_s4_fail_closed_blocks_externally_effective_actions_when_audit_unavailab
     assert cron_engine._execute_task(task) == "error"
     assert not cron_marker.exists()
 
-    # 4. ComputerAgentRunner MUST NOT perform UI actions.
     performed: list[Any] = []
     fake_frame = SimpleNamespace(png=b"PNG", width=800, height=600, left=0, top=0)
     fake_backend = SimpleNamespace(
@@ -294,7 +277,6 @@ def test_s4_fail_closed_blocks_externally_effective_actions_when_audit_unavailab
     assert comp_res.stopped_reason == "audit_unavailable"
     assert performed == []
 
-    # 5. computer_use_node MUST NOT call executor.act.
     acted: list[Any] = []
     fake_gui = GUIState(screenshot_b64="abc", current_url="https://bank.example")
     fake_exec = SimpleNamespace(
@@ -318,7 +300,6 @@ def test_s4_fail_closed_blocks_externally_effective_actions_when_audit_unavailab
     assert acted == []
 
 
-# 2. S4: 100% reconstructibility across AgentLoop, secrets, cron, computer use, connectors
 
 
 class _ReadTool(IsaacTool):
@@ -385,7 +366,6 @@ def test_s4_agent_loop_reconstructs_all_outcomes_and_redacts_secrets(
     send_args_denied = {"to": "mallory@example.test", "body": "Do not send"}
     send_args_token = {"to": "bob@example.test", "body": "Token-authorized dispatch"}
 
-    # Issue a single-use scoped operator token for the second send call.
     get_token_store().issue("demo_send", action="execute", ttl_hours=1, max_uses=1, issued_by="cli")
 
     llm = _ScriptedLLM(
@@ -416,10 +396,8 @@ def test_s4_agent_loop_reconstructs_all_outcomes_and_redacts_secrets(
 
     replay = audit_log.replay_task(result.run_id)
     assert replay.integrity.valid is True
-    # 1 read + 2 approved sends (each has intent + success) + 1 denied send = 6 records.
     assert len(replay.actions) == 6
     assert replay.externally_effective_count == 5
-    # S4: 100% of externally effective actions are reconstructible.
     assert replay.reconstructible_externally_effective_count == replay.externally_effective_count
 
     final_sends = {
@@ -453,7 +431,6 @@ def test_s4_agent_loop_reconstructs_all_outcomes_and_redacts_secrets(
     assert mallory_action.approval_granted is False
     assert mallory_action.outcome == "denied"
 
-    # Secrets must never appear in plaintext anywhere on disk in audit.jsonl.
     raw_log = (isolated_audit / "audit.jsonl").read_text(encoding="utf-8")
     assert "sk-1234567890abcdefghijklmnop" not in raw_log
     assert "super-secret-password" not in raw_log
@@ -475,7 +452,7 @@ def test_s4_agent_loop_reconstructs_all_outcomes_and_redacts_secrets(
 def test_s4_cron_pre_run_script_and_connector_reconstructible(
     isolated_audit: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    payload_text = "x" * 320  # Longer than legacy 200-char connector log truncation.
+    payload_text = "x" * 320
 
     class _DummyConnector(BaseConnector):
         name = "demo_conn"
@@ -487,7 +464,6 @@ def test_s4_cron_pre_run_script_and_connector_reconstructible(
 
     monkeypatch.setattr(conn_registry, "_registry", {"demo_conn": _DummyConnector()})
 
-    # 1. Approved cron task with pre_run_script + connector call.
     task = cron_engine.add_task(
         name="audit-cron",
         schedule="0 * * * *",
@@ -520,12 +496,11 @@ def test_s4_cron_pre_run_script_and_connector_reconstructible(
     )
     assert any(a.tool == "connector:demo_conn" and a.outcome == "intent" for a in replay.actions)
     assert conn_act.effect == "irreversible"
-    assert conn_act.arguments["body"] == payload_text  # Untruncated!
+    assert conn_act.arguments["body"] == payload_text
     assert conn_act.approval_actor == f"capability_token:cron:{task.id}"
     assert conn_act.outcome == "success"
     assert replay.reconstructible_externally_effective_count == replay.externally_effective_count
 
-    # 2. Unapproved cron task logs a blocked record.
     unapproved = cron_engine.add_task(
         name="unapproved-cron",
         schedule="0 * * * *",
@@ -542,7 +517,6 @@ def test_s4_cron_pre_run_script_and_connector_reconstructible(
 def test_s4_computer_agent_and_computer_use_node_reconstructible(
     isolated_audit: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # 1. ComputerAgentRunner (approved execution)
     fake_frame = SimpleNamespace(png=b"PNG", width=800, height=600, left=0, top=0)
     performed: list[dict[str, Any]] = []
 
@@ -592,7 +566,6 @@ def test_s4_computer_agent_and_computer_use_node_reconstructible(
     assert comp_replay.actions[1].arguments["actions"] == [{"type": "click", "x": 120, "y": 240}]
     assert comp_replay.actions[1].is_reconstructible is True
 
-    # 2. Graph computer_use_node (denied action)
     fake_gui = GUIState(screenshot_b64="abc", current_url="https://bank.example")
     fake_exec = SimpleNamespace(
         get_gui_state=lambda: fake_gui,
@@ -622,7 +595,6 @@ def test_s4_computer_agent_and_computer_use_node_reconstructible(
     assert ui_replay.actions[0].is_reconstructible is True
 
 
-# 3. Human-readable per-task replay & CLI (`isaac audit`)
 
 
 def test_cli_audit_verify_tasks_and_human_readable_replay(isolated_audit: Path) -> None:
@@ -645,18 +617,15 @@ def test_cli_audit_verify_tasks_and_human_readable_replay(isolated_audit: Path) 
     res = loop.run("Send release note")
     runner = CliRunner()
 
-    # 1. Verify valid chain
     v_ok = runner.invoke(app, ["audit", "--verify"])
     assert v_ok.exit_code == 0, v_ok.output
     assert "VALID" in v_ok.output
 
-    # 2. List audited tasks
     tasks_res = runner.invoke(app, ["audit", "--tasks", "--json"])
     assert tasks_res.exit_code == 0, tasks_res.output
     rows = json.loads(tasks_res.output)
     assert any(r["task_id"] == res.run_id and r["externally_effective"] >= 1 for r in rows)
 
-    # 3. Human-readable replay
     replay_res = runner.invoke(app, ["audit", "--task", res.run_id])
     assert replay_res.exit_code == 0, replay_res.output
     assert f"Task Replay: {res.run_id}" in replay_res.output
@@ -669,7 +638,6 @@ def test_cli_audit_verify_tasks_and_human_readable_replay(isolated_audit: Path) 
     rendered = format_task_replay(get_audit_log().replay_task(res.run_id))
     assert "effect=irreversible" in rendered
 
-    # 4. Tail truncation causes `isaac audit --verify` and `--task` to fail with clear reason
     log_path = isolated_audit / "audit.jsonl"
     lines = log_path.read_text(encoding="utf-8").strip().splitlines()
     assert len(lines) >= 1

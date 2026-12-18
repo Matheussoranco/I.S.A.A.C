@@ -1,4 +1,3 @@
-"""Tests for the API-key dependency."""
 
 from __future__ import annotations
 

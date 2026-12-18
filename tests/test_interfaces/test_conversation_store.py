@@ -1,4 +1,3 @@
-"""Local conversation persistence tests."""
 
 from __future__ import annotations
 

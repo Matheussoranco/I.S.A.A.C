@@ -1,4 +1,3 @@
-"""Regression tests for PyAV/faster-whisper compatibility and real WAV transcription (#104)."""
 
 from __future__ import annotations
 
@@ -89,8 +88,6 @@ def test_transcribe_real_wav_exercises_real_faster_whisper_av_decode(
             language: str | None = None,
             beam_size: int = 5,
         ) -> tuple[list[Any], Any]:
-            # Exercises the exact real faster-whisper -> av.open(..., metadata_errors="ignore")
-            # path that failed under PyAV 19 in #104, without requiring a model download.
             samples = fw_audio.decode_audio(audio, sampling_rate=16000)
             decoded_samples.append(len(samples))
             seg = SimpleNamespace(text="decoded real wav")

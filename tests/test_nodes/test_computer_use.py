@@ -1,4 +1,3 @@
-"""Tests for the ComputerUse node."""
 
 from __future__ import annotations
 
@@ -23,7 +22,7 @@ from isaac.nodes.computer_use import (
 from isaac.sandbox.manager import _build_xdotool_command
 from tests.conftest import MockLLM
 
-_DUMMY_B64 = "aGVsbG8="  # "hello" base64 — non-empty placeholder
+_DUMMY_B64 = "aGVsbG8="
 
 
 def _make_mock_executor(screenshot_b64: str = _DUMMY_B64) -> MagicMock:
@@ -121,7 +120,6 @@ class TestComputerUseNode:
         state["plan"] = [PlanStep(id="s1", description="open browser", status="active", mode="ui")]
         state["ui_approval_callback"] = lambda *_args: True
 
-        # LLM always says "not done yet"
         mock_llm = MockLLM(
             '{"done": false, "action": {"type": "click", "x": 10, "y": 10, "description": "try"}}'
         )
@@ -178,7 +176,6 @@ class TestComputerUseNode:
             ms.graph.max_ui_cycles = 5
             result = computer_use_node(state)
 
-        # Should mark step failed (max cycles not reached, but loop broken)
         assert result["plan"][0].status == "failed"
 
     def test_skill_candidate_code_buffer_contains_screenshots(self) -> None:
@@ -187,8 +184,6 @@ class TestComputerUseNode:
         state["ui_approval_callback"] = lambda *_args: True
 
         mock_exec = _make_mock_executor()
-        # First call: not done (so it executes an action)
-        # Second call: done
         mock_llm_responses = [
             '{"done": false, "action": {"type": "click", "x": 5, "y": 5, "description": "click"}}',
             '{"done": true, "summary": "Form filled."}',
@@ -245,13 +240,12 @@ class TestComputerUseNode:
 
 class TestShutdownUIExecutor:
     def test_shutdown_idempotent_when_none(self) -> None:
-        """Calling shutdown when no executor is running must not raise."""
         import isaac.nodes.computer_use as cu_mod
 
         original = cu_mod._ui_executor
         cu_mod._ui_executor = None
         try:
-            shutdown_ui_executor()  # must not raise
+            shutdown_ui_executor()
         finally:
             cu_mod._ui_executor = original
 

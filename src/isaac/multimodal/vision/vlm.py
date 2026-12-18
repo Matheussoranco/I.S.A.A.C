@@ -11,7 +11,6 @@ logger = logging.getLogger(__name__)
 
 
 class VisionManager:
-    """Handles image-to-text prompts using local (Ollama) and cloud providers."""
 
     def __init__(self) -> None:
         self.local_provider = settings.vision_model or "llava:7b"
@@ -39,7 +38,6 @@ class VisionManager:
         return mimetypes.guess_type(image_path.name)[0] or "image/jpeg"
 
     async def analyze(self, image_path: Path, prompt: str) -> str:
-        """Analyze an image locally, falling back to a configured cloud VLM."""
         try:
             return await self._analyze_local(image_path, prompt)
         except Exception as exc:

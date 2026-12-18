@@ -1,13 +1,3 @@
-"""IsaacState — the strict data contract circulating in the LangGraph.
-
-Every node reads from and writes to fields of this TypedDict.  Sub-schemas
-are plain dataclasses to keep serialisation lightweight while remaining
-fully typed.
-
-Computer-Use extensions add GUI state, UI actions/results, and a separate
-``ui_cycle`` counter so the screenshot→action loop can have its own depth
-limit independent of the outer planning iteration.
-"""
 
 from __future__ import annotations
 
@@ -20,7 +10,6 @@ from langgraph.graph.message import add_messages
 
 @dataclass
 class ScreenElement:
-    """A UI element detected on screen via OCR or accessibility tree."""
 
     label: str
     role: str
@@ -34,7 +23,6 @@ class ScreenElement:
 
 @dataclass
 class GUIState:
-    """Snapshot of the graphical desktop state inside the VNC sandbox."""
 
     screenshot_b64: str = ""
     """Current screen as PNG encoded to base64."""
@@ -55,35 +43,33 @@ class GUIState:
 
 @dataclass
 class UIAction:
-    """A single atomic UI interaction the agent wants to perform."""
 
     type: Literal[
-        "screenshot",  # capture screen — no side-effects
+        "screenshot",
         "click",
         "double_click",
         "right_click",
-        "type",  # inject keyboard text
-        "key",  # key or combo, e.g. "ctrl+c", "Return"
+        "type",
+        "key",
         "scroll",
-        "move",  # move mouse without pressing
-        "drag",  # drag from (x, y) to (target_x, target_y)
-        "wait",  # sleep duration_ms
+        "move",
+        "drag",
+        "wait",
     ] = "screenshot"
     x: int | None = None
     y: int | None = None
-    target_x: int | None = None  # drag destination X
-    target_y: int | None = None  # drag destination Y
-    text: str | None = None  # for "type"
-    key: str | None = None  # for "key"
+    target_x: int | None = None
+    target_y: int | None = None
+    text: str | None = None
+    key: str | None = None
     scroll_direction: Literal["up", "down", "left", "right"] | None = None
     scroll_amount: int = 3
     duration_ms: int = 0
-    description: str = ""  # human-readable intent; used by SkillAbstraction
+    description: str = ""
 
 
 @dataclass
 class UIActionResult:
-    """Outcome of executing a single UIAction inside the VNC sandbox."""
 
     action: UIAction = field(default_factory=UIAction)
     success: bool = False
@@ -95,7 +81,6 @@ class UIActionResult:
 
 @dataclass
 class WorldModel:
-    """Structured representation of the current environment state."""
 
     files: dict[str, str] = field(default_factory=dict)
     """path → content hash or short summary."""
@@ -116,7 +101,6 @@ class WorldModel:
 
 @dataclass
 class PlanStep:
-    """A single step in the agent's dynamic plan (Graph-of-Thought)."""
 
     id: str
     description: str
@@ -130,7 +114,6 @@ class PlanStep:
 
 @dataclass
 class ExecutionResult:
-    """Raw output captured from a single Docker sandbox run."""
 
     stdout: str = ""
     stderr: str = ""
@@ -140,7 +123,6 @@ class ExecutionResult:
 
 @dataclass
 class SkillCandidate:
-    """A code pattern being evaluated for promotion to the Skill Library."""
 
     name: str = ""
     code: str = ""
@@ -164,7 +146,6 @@ class SkillCandidate:
 
 @dataclass
 class ErrorEntry:
-    """A single failure record for the self-reflection stack."""
 
     node: str
     message: str
@@ -185,31 +166,6 @@ TaskMode = Literal["direct", "code", "computer_use", "hybrid"]
 
 
 class IsaacState(TypedDict, total=False):
-    """Root state schema for the I.S.A.A.C. cognitive graph.
-
-    Each field uses an ``Annotated`` reducer so that LangGraph knows how to
-    merge partial updates returned by individual nodes.
-
-    Core fields
-    -----------
-    * ``messages``       — append-only conversation history (LangGraph built-in).
-    * ``world_model``    — latest-wins (Perception node overwrites).
-    * ``hypothesis``     — latest-wins (Reflection node overwrites).
-    * ``plan``           — latest-wins (Planner node overwrites).
-    * ``code_buffer``    — latest-wins (Synthesis node overwrites).
-    * ``execution_logs`` — append-only (Sandbox node appends).
-    * ``skill_candidate`` — latest-wins (Reflection / Skill Abstraction).
-    * ``errors``         — append-only (Reflection node appends).
-    * ``iteration``      — latest-wins (incremented by Planner node).
-    * ``current_phase``  — latest-wins (set by each node on entry).
-
-    Computer-Use extensions
-    -----------------------
-    * ``task_mode``  — latest-wins (Perception detects from input modality).
-    * ``ui_actions`` — latest-wins (Synthesis emits the pending action list).
-    * ``ui_results`` — latest-wins (ComputerUse emits results for this step).
-    * ``ui_cycle``   — latest-wins (screenshot→action loop counter).
-    """
 
     verified_success: bool | None
     messages: Annotated[list[BaseMessage], add_messages]
@@ -230,8 +186,6 @@ class IsaacState(TypedDict, total=False):
     ui_actions: Annotated[list[UIAction], _replace]
     ui_results: Annotated[list[UIActionResult], _replace]
     ui_cycle: Annotated[int, _replace]
-    # Callable is intentionally kept out of prompts and is only used by local
-    # graph hosts to approve side-effecting computer-use actions.
     ui_approval_callback: Annotated[Any, _replace]
     guard_blocked: Annotated[bool, _replace]
     """Set to True by the Guard node when a prompt-injection attempt is detected."""
@@ -252,7 +206,6 @@ class IsaacState(TypedDict, total=False):
 
 
 def make_initial_state() -> IsaacState:
-    """Return a fully initialised blank state for a new cognitive cycle."""
     return IsaacState(
         messages=[],
         world_model=WorldModel(),

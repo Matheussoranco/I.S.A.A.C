@@ -1,4 +1,3 @@
-"""Tests for the episodic memory subsystem."""
 
 from __future__ import annotations
 

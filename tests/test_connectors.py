@@ -1,4 +1,3 @@
-"""Tests for the Skill Connectors system."""
 
 from __future__ import annotations
 

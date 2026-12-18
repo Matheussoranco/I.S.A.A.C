@@ -1,38 +1,3 @@
-"""Self-improvement ablation — does any of the learning machinery actually help?
-
-I.S.A.A.C. has carried a MetaLearner, a skill curator, and prompt evolution
-since 0.4.0 with **no evidence** that any of it improves outcomes.  Roadmap WS6
-asks for "an ablation showing MetaLearner-guided selection >= baseline".  This
-module runs that ablation and is deliberately built so a *negative* result is
-just as easy to produce and report as a positive one.
-
-Protocol
---------
-1. **Warm-up.** Run the task set ``warmup_trials`` times through the specialist
-   Orchestrator with recording on, building a per-specialist win/loss history.
-   Without this, ON and OFF are identical by construction — the selector is an
-   exact no-op on an empty history — and the "ablation" would measure nothing.
-2. **Snapshot.** Freeze that history. Every measured trial in *both* arms
-   starts from a byte-identical copy of it, in its own SQLite file, so the arms
-   cannot contaminate each other and neither drifts ahead of the other.
-3. **Measure.** ``trials`` paired trials. Each trial runs the identical task
-   set twice — once with ``use_meta_selection=True``, once ``False`` — against
-   the same model, in the same workspace, from the same frozen history.
-
-Reporting rules (the point of the exercise)
--------------------------------------------
-* Every per-trial accuracy is kept, not just the mean, so variance is visible.
-* The paired per-task difference is tested with an exact sign-flip permutation
-  test — with a handful of trials on a few dozen tasks, an eyeballed 2-point
-  gap is almost always noise, and saying so is the useful output.
-* ``AblationReport.verdict`` is computed from the numbers, and "flat" is a
-  first-class outcome, not a failure of the run.
-
-The task set is forced through the ``team`` runner: specialist selection is the
-thing being ablated, and the single-agent runner never consults it, so leaving
-tasks on ``runner: agent`` would dilute any real effect with tasks the
-intervention cannot touch.
-"""
 
 from __future__ import annotations
 
@@ -59,7 +24,6 @@ ARMS = ("on", "off")
 
 @dataclass
 class TrialResult:
-    """One pass over the task set in one arm."""
 
     arm: str
     trial: int
@@ -95,7 +59,6 @@ class TrialResult:
 
 @dataclass
 class AblationReport:
-    """Everything measured, in a form that cannot hide a null result."""
 
     suite: str
     suite_hash: str
@@ -128,7 +91,6 @@ class AblationReport:
         return len(self.arm(arm))
 
     def task_pass_counts(self, arm: str) -> dict[str, int]:
-        """task_id -> how many trials in *arm* passed it."""
         counts = {tid: 0 for tid in self.task_ids}
         for trial in self.arm(arm):
             for tid, ok in trial.passed.items():
@@ -137,7 +99,6 @@ class AblationReport:
         return counts
 
     def task_table(self) -> list[dict[str, Any]]:
-        """Per-task ON/OFF pass counts, worst-first by ON-minus-OFF."""
         on, off = self.task_pass_counts("on"), self.task_pass_counts("off")
         rows = [
             {
@@ -153,7 +114,6 @@ class AblationReport:
 
     @property
     def delta(self) -> float:
-        """ON minus OFF, in accuracy points (positive = learning helped)."""
         return self.mean("on") - self.mean("off")
 
     @staticmethod
@@ -172,31 +132,17 @@ class AblationReport:
         return (hits + 1) / (iterations + 1)
 
     def permutation_p(self, iterations: int = 20000, seed: int = 0) -> float:
-        """Two-sided p-value for the ON/OFF difference, paired **by task**.
-
-        Pairing by task rather than by trial is a deliberate power decision.
-        With ``t`` trials there are only ``2**t`` distinct trial-level sign
-        patterns — at three trials the smallest reachable p-value is ~0.12, so
-        a trial-level test *cannot* reach significance no matter how large the
-        effect.  Pairing across ``k`` tasks gives ``2**k`` patterns instead.
-        """
         on, off = self.task_pass_counts("on"), self.task_pass_counts("off")
         diffs = [float(on.get(t, 0) - off.get(t, 0)) for t in self.task_ids]
         return self._sign_flip_p(diffs, iterations, seed)
 
     def trial_permutation_p(self, iterations: int = 20000, seed: int = 0) -> float:
-        """The same test paired by *trial* — reported for completeness.
-
-        Underpowered at small trial counts (see :meth:`permutation_p`); kept so
-        the report shows both rather than appearing to pick the flattering one.
-        """
         on, off = self.accuracies("on"), self.accuracies("off")
         n = min(len(on), len(off))
         return self._sign_flip_p([on[i] - off[i] for i in range(n)], iterations, seed)
 
     @property
     def verdict(self) -> str:
-        """``positive`` / ``negative`` / ``flat`` — computed, never chosen."""
         d = self.delta
         if self.permutation_p() > 0.05:
             return "flat"
@@ -267,7 +213,6 @@ def team_runner(
     auto_approve: bool = True,
     on_plan: Callable[[str, list[str]], None] | None = None,
 ) -> Callable[[EvalTask], TaskAnswer]:
-    """Return a runner that drives every task through the Orchestrator."""
     from isaac.specialists import Orchestrator
 
     def run(task: EvalTask) -> TaskAnswer:
@@ -286,9 +231,6 @@ def team_runner(
     return run
 
 
-#: ``(use_meta_selection, on_plan) -> RunnerFn``.  Injected by tests so the
-#: harness itself can be exercised without a model; production passes
-#: :func:`team_runner`.
 RunnerFactory = Callable[..., Callable[[EvalTask], TaskAnswer]]
 
 
@@ -337,7 +279,6 @@ def run_ablation(
     checkpoint_path: Path | None = None,
     runner_factory: RunnerFactory | None = None,
 ) -> AblationReport:
-    """Run the paired ON/OFF self-improvement ablation."""
     from isaac.config.settings import get_settings
 
     settings = get_settings()
@@ -390,9 +331,6 @@ def run_ablation(
 
         for w in range(1, warmup_trials + 1):
             emit("warmup_start", trial=w, total=warmup_trials)
-            # Warm-up runs with selection ON: the point is to collect
-            # outcomes, and a run that also uses them is the realistic
-            # deployment the ON arm is meant to represent.
             _run_once(
                 tasks,
                 arm="warmup",
@@ -416,9 +354,6 @@ def run_ablation(
 
         for trial in range(1, trials + 1):
             for arm in ARMS:
-                # Both arms start from a byte-identical copy of the frozen
-                # history, in their own file — no cross-contamination, no
-                # order effect from one arm running first.
                 arm_db = scratch / f"{arm}-trial{trial}.db"
                 arm_db.unlink(missing_ok=True)
                 if warm_db.exists():
@@ -452,7 +387,6 @@ def run_ablation(
 
 @dataclass
 class SimulationResult:
-    """Outcome of the deterministic, LLM-free selection simulation."""
 
     rounds: int
     repeats: int
@@ -469,7 +403,6 @@ class SimulationResult:
 
     @property
     def gap_closed(self) -> float:
-        """Fraction of the random→oracle headroom that selection recovers."""
         headroom = self.oracle_rate - self.random_rate
         return (self.delta / headroom) if headroom > 0 else 0.0
 
@@ -496,19 +429,6 @@ def simulate_selection(
     attention: float = 1.0,
     seed: int = 0,
 ) -> SimulationResult:
-    """Measure the selection *mechanism* in isolation, with no LLM involved.
-
-    Each round a specialist is dispatched and succeeds with its latent
-    ``competence``.  The OFF arm picks uniformly at random (the honest model of
-    a planner with no evidence to go on).  The ON arm picks the selector's
-    top-ranked specialist with probability *attention*, and uniformly
-    otherwise — ``attention`` models how much notice the planner LLM takes of
-    the ranking it is shown, which on a small local model is well below 1.
-
-    This is a **proxy**: it proves the scoring converges to the better
-    specialist given attention, and nothing whatsoever about end-to-end task
-    accuracy.  Read it only alongside :func:`run_ablation`.
-    """
     from isaac.meta.learner import MetaLearner
     from isaac.meta.specialist_selector import SpecialistSelector
 
@@ -567,7 +487,6 @@ def _sim_dir() -> Path:
 
 
 def format_report(report: AblationReport) -> str:
-    """Render an :class:`AblationReport` as a plain-text summary."""
     lines: list[str] = []
     n_on, n_off = report.n_trials("on"), report.n_trials("off")
     lines.append(f"Self-improvement ablation — {report.suite} (hash {report.suite_hash})")

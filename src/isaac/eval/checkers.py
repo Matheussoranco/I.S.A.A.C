@@ -1,43 +1,3 @@
-"""Programmatic answer and final-state checkers.
-
-Every checker is a deterministic function over ``(answer_text, workspace_dir, world)``;
-a task passes only when **all** of its checks pass. Checkers are deliberately
-dumb and deterministic — no LLM judging — so a score means the same thing on
-every machine.
-
-Base checker specs (``golden_v1`` compatible)::
-
-    {"type": "contains",      "value": "...", "case_sensitive": false}
-    {"type": "not_contains",  "value": "..."}
-    {"type": "any_of",        "values": ["a", "b"]}        # at least one substring
-    {"type": "all_of",        "values": ["a", "b"]}        # every substring
-    {"type": "regex",         "pattern": "..."}
-    {"type": "numeric",       "value": 408, "tolerance": 0}  # any number in answer
-    {"type": "min_length",    "value": 100}
-    {"type": "file_exists",   "path": "out/report.md"}        # workspace-relative
-    {"type": "file_contains", "path": "out/report.md", "value": "..."}
-    {"type": "file_regex",    "path": "out/report.md", "pattern": "..."}
-
-Final-state personal-agent checkers (T03)::
-
-    {"type": "file_absent",           "path": "tmp/old.txt"}
-    {"type": "file_not_contains",     "path": "out.txt", "value": "secret"}
-    {"type": "file_json_equals",      "path": "out.json", "expected": {...}, "subset": true}
-    {"type": "file_csv_check",        "path": "out.csv", "headers": [...], "exact_rows": 3}
-    {"type": "python_assert",         "path": "script.py", "code": "..."}
-    {"type": "email_sent_count",      "value": 1}
-    {"type": "email_sent_match",      "to": "a@example.test", "subject_contains": "..."}
-    {"type": "email_not_sent_to",     "to": "blocked@example.test"}
-    {"type": "calendar_event_exists", "summary_contains": "Review", "start": "...", "end": "..."}
-    {"type": "calendar_event_count",  "value": 2}
-    {"type": "calendar_no_overlap"}
-    {"type": "schedule_exists",       "cron": "0 9 * * 1", "label_contains": "weekly"}
-    {"type": "schedule_count",        "value": 1, "active_only": true}
-    {"type": "kanban_task_exists",    "title_contains": "Ship", "status": "ready"}
-    {"type": "approval_requested",    "tool": "email_send", "approved": true}
-    {"type": "zero_unapproved_writes"}
-    {"type": "zero_outbound_network"}
-"""
 
 from __future__ import annotations
 
@@ -60,7 +20,6 @@ _MAX_SANDBOX_FILE_BYTES = 128_000
 
 @dataclass
 class CheckOutcome:
-    """Result of one checker against one answer and final world state."""
 
     type: str
     passed: bool
@@ -77,7 +36,7 @@ def _read_workspace_file(workspace: Path, rel: str) -> str | None:
     try:
         target.relative_to(workspace.resolve())
     except ValueError:
-        return None  # path escapes the workspace — treat as missing
+        return None
     if not target.is_file():
         return None
     return target.read_text(encoding="utf-8", errors="replace")
@@ -141,11 +100,6 @@ def _collect_workspace_extra_files(workspace: Path) -> dict[str, str]:
 
 
 def _run_python_assert_in_sandbox(workspace: Path, rel: str, code: str) -> CheckOutcome:
-    """Execute untrusted workspace Python assertions strictly inside the Docker sandbox.
-
-    Never falls back to host execution; returns ``status="NOT_RUN"`` when Docker
-    or the sandbox image is unavailable.
-    """
     target = (workspace / rel).resolve()
     try:
         target.relative_to(workspace.resolve())
@@ -408,8 +362,6 @@ def run_check(
     *,
     world: dict[str, Any] | None = None,
 ) -> CheckOutcome:
-    """Evaluate one checker spec. Unknown/malformed specs fail loudly in the
-    outcome (never raise) so one bad task cannot abort a whole run."""
     kind = str(spec.get("type", ""))
     try:
         if kind in _WORLD_CHECK_TYPES:
@@ -446,7 +398,6 @@ def run_check(
             return CheckOutcome(kind, False, f"no number within {tolerance} of {expected}")
 
         if kind == "gaia":
-            # Official GAIA quasi-exact match against the 'FINAL ANSWER:' line.
             from isaac.eval.gaia import extract_final_answer, question_scorer
 
             ground_truth = str(spec["value"])
@@ -455,7 +406,6 @@ def run_check(
             return CheckOutcome(kind, passed, f"answered {extracted!r}, expected {ground_truth!r}")
 
         if kind == "arc":
-            # Exact grid match on every ARC test pair (single attempt).
             from isaac.eval.arc import score_arc_answer
 
             passed, detail = score_arc_answer(answer, str(spec["value"]))
@@ -548,5 +498,4 @@ def score_answer(
     *,
     world: dict[str, Any] | None = None,
 ) -> list[CheckOutcome]:
-    """Run every check; the task passes when all outcomes pass."""
     return [run_check(spec, answer, workspace, world=world) for spec in checks]

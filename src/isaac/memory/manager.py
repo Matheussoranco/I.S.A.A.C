@@ -1,9 +1,3 @@
-"""Memory Manager — unified interface over episodic, semantic, and procedural memory.
-
-Orchestrates the three memory layers, deciding what to store where and
-providing a unified ``recall()`` interface used by Perception and Reflection
-nodes.
-"""
 
 from __future__ import annotations
 
@@ -28,7 +22,6 @@ class _TurnCompletion(Protocol):
 
 @dataclass
 class RecallResult:
-    """Unified recall result combining all memory layers."""
 
     episodic_context: str = ""
     """Recent experience summaries from episodic memory."""
@@ -41,7 +34,6 @@ class RecallResult:
 
 
 class MemoryManager:
-    """Unified memory orchestrator across all three layers."""
 
     def __init__(
         self,
@@ -60,7 +52,6 @@ class MemoryManager:
 
     @property
     def episodic(self) -> Any:
-        """Episodic memory (session-scoped experiences)."""
         if self._episodic is None:
             from isaac.memory.episodic import get_episodic_memory
 
@@ -69,7 +60,6 @@ class MemoryManager:
 
     @property
     def semantic(self) -> Any:
-        """Semantic memory (knowledge graph)."""
         if self._semantic is None:
             from isaac.memory.semantic import SemanticMemory
 
@@ -79,7 +69,6 @@ class MemoryManager:
 
     @property
     def procedural(self) -> Any:
-        """Procedural memory (versioned skill library)."""
         if self._procedural is None:
             from isaac.memory.procedural import ProceduralMemory
 
@@ -88,7 +77,6 @@ class MemoryManager:
 
     @property
     def kg(self) -> Any:
-        """World-model knowledge graph (NetworkX + SQLite)."""
         if self._kg is None:
             from isaac.memory.world_model_kg import WorldModelKG
 
@@ -97,7 +85,6 @@ class MemoryManager:
         return self._kg
 
     def recall(self, query: str, k: int = 5, session_id: str = "") -> RecallResult:
-        """Query all memory layers and return unified context."""
         result = RecallResult()
 
         try:
@@ -114,7 +101,6 @@ class MemoryManager:
                     f.to_dict() if hasattr(f, "to_dict") else f for f in facts_semantic
                 )
 
-            # Fallback/additive word exact match query
             words = query.lower().split()
             for word in words[:3]:
                 facts = self.semantic.query_facts(subject=word)
@@ -172,7 +158,6 @@ class MemoryManager:
         node: str = "",
         iteration: int = 0,
     ) -> None:
-        """Store an episode in episodic memory."""
         from isaac.memory.episodic import Episode
 
         self.episodic.record(
@@ -195,11 +180,9 @@ class MemoryManager:
         confidence: float = 1.0,
         source: str = "",
     ) -> None:
-        """Store a fact in semantic memory."""
         self.semantic.add_fact(subject, predicate, object, confidence, source)
 
     def sync_kg_from_world_model(self, world_model: Any) -> None:
-        """Sync the WorldModelKG from the flat WorldModel dataclass."""
         try:
             self.kg.sync_from_world_model(world_model)
         except Exception:
@@ -207,7 +190,6 @@ class MemoryManager:
 
     @staticmethod
     def consolidate(*, completed_turn: _TurnCompletion | None = None) -> None:
-        """Record a checked completed turn, or run the existing semantic pass."""
         if completed_turn is not None:
             _record_completed_turn(completed_turn)
             return
@@ -219,7 +201,6 @@ class MemoryManager:
             logger.warning("MemoryManager: consolidation failed.", exc_info=True)
 
     def close(self) -> None:
-        """Close all memory layer connections."""
         if self._semantic is not None:
             self._semantic.close()
 
@@ -238,7 +219,6 @@ def _record_completed_turn(completion: _TurnCompletion) -> None:
         try:
             settings = get_settings()
             path = settings.memory_db_path.strip() or settings.isaac_home / "long_term_memory.db"
-            # Retry outside SQLite so waits never bypass the turn's cancellation check.
             with LongTermMemory(path, timeout=0) as memory:
                 memory.record_turn(
                     settings.memory_consolidation_interval,
@@ -267,7 +247,6 @@ _manager: MemoryManager | None = None
 
 
 def get_memory_manager() -> MemoryManager:
-    """Return the session-scoped memory manager singleton."""
     global _manager
     if _manager is None:
         _manager = MemoryManager()
@@ -275,7 +254,6 @@ def get_memory_manager() -> MemoryManager:
 
 
 def reset_memory_manager() -> None:
-    """Reset the singleton (used in tests)."""
     global _manager
     if _manager is not None:
         _manager.close()

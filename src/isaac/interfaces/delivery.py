@@ -1,4 +1,3 @@
-"""Delivery of background-job results to operator channels."""
 
 from __future__ import annotations
 
@@ -13,7 +12,6 @@ logger = logging.getLogger(__name__)
 
 
 def deliver(target: str, text: str) -> None:
-    """Deliver *text* to *target*."""
     kind, _, arg = target.strip().partition(":")
     kind = kind.lower()
     if kind == "telegram":

@@ -1,4 +1,3 @@
-"""Tests for the I/O Sanitizer."""
 
 from __future__ import annotations
 

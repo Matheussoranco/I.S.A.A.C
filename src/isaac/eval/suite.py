@@ -1,22 +1,3 @@
-"""Task-suite loading for the evaluation harness.
-
-A suite is a JSONL file — one task per line::
-
-    {"id": "math-001", "category": "reasoning",
-     "prompt": "What is 17 * 24? Reply with just the number.",
-     "checks": [{"type": "numeric", "value": 408}]}
-
-Fields
-------
-id            unique task identifier (required)
-prompt        the task given to the agent (required)
-checks        list of checker specs (required, see :mod:`isaac.eval.checkers`)
-category      free-form grouping label for per-category scores
-runner        "agent" (default) or "team" (specialist orchestrator)
-tools         restrict the agent to these tool names (agent runner only)
-files         {relative_path: content} seeded into the workspace before the run
-max_iterations / timeout_seconds   per-task loop caps
-"""
 
 from __future__ import annotations
 
@@ -28,26 +9,24 @@ from pathlib import Path
 
 @dataclass
 class EvalTask:
-    """One scoreable task in a suite."""
 
     id: str
     prompt: str
     checks: list[dict] = field(default_factory=list)
     category: str = "general"
-    runner: str = "agent"  # "agent" | "team"
+    runner: str = "agent"
     tools: list[str] | None = None
     files: dict[str, str] = field(default_factory=dict)
     file_paths: dict[str, str] = field(default_factory=dict)
     """Binary attachments: {workspace-relative dest: absolute source path}.
     Copied (not inlined) into the workspace before the run — used by dataset
     adapters (e.g. GAIA) whose tasks ship xlsx/pdf/png/mp3 files."""
-    workspace: Path | None = None  # Runtime-only isolated workspace; excluded from suite hash.
+    workspace: Path | None = None
     max_iterations: int = 12
     timeout_seconds: float = 300.0
 
 
 def load_suite(path: str | Path) -> list[EvalTask]:
-    """Load a JSONL task suite, validating ids are present and unique."""
     p = Path(path)
     tasks: list[EvalTask] = []
     seen: set[str] = set()
@@ -84,8 +63,6 @@ def load_suite(path: str | Path) -> list[EvalTask]:
 
 
 def suite_hash(tasks: list[EvalTask]) -> str:
-    """Stable content hash of a suite — recorded with every run so a score is
-    only comparable to runs of the *identical* task set."""
     entries = []
     for t in sorted(tasks, key=lambda t: t.id):
         entry: dict = {
@@ -94,8 +71,6 @@ def suite_hash(tasks: list[EvalTask]) -> str:
             "checks": t.checks,
             "files": t.files,
         }
-        # Key added only when present so suites without binary attachments
-        # (e.g. golden_v1, whose hash is already published) keep their hash.
         if t.file_paths:
             entry["file_paths"] = sorted(t.file_paths)
         entries.append(entry)

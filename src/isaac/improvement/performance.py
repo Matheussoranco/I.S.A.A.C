@@ -1,17 +1,3 @@
-"""Performance tracker — SQLite-backed metrics store.
-
-Records every node invocation and every skill execution so the
-:pymod:`isaac.improvement.engine` can identify systematic failure modes,
-slow nodes, and underperforming skills.
-
-Schema
-------
-``node_runs``    — one row per cognitive-graph node execution.
-``skill_runs``   — one row per skill invocation.
-``prompt_runs``  — one row per prompt-variant invocation (for evolution).
-
-All columns are append-only.  Aggregations are computed on demand.
-"""
 
 from __future__ import annotations
 
@@ -86,7 +72,6 @@ class SkillStats:
 
 
 class PerformanceTracker:
-    """Append-only metrics store backed by SQLite."""
 
     def __init__(self, db_path: Path | str | None = None) -> None:
         if db_path is None:
@@ -168,7 +153,6 @@ class PerformanceTracker:
             self._conn.commit()
 
     def node_stats(self, node: str | None = None, since_ts: float = 0.0) -> list[NodeStats]:
-        """Return aggregated stats per node (optionally filtered)."""
         with self._lock:
             base_query = (
                 "SELECT node, COUNT(*) as runs, "
@@ -184,7 +168,6 @@ class PerformanceTracker:
 
             out: list[NodeStats] = []
             for r_node, runs, sr, avg_d in rows:
-                # P95 — quantile via Python (SQLite has no native percentile)
                 durations = [
                     row[0]
                     for row in self._conn.execute(
@@ -194,7 +177,6 @@ class PerformanceTracker:
                 ]
                 p95 = _percentile(durations, 0.95) if durations else 0.0
 
-                # Top 3 errors
                 err_rows = self._conn.execute(
                     "SELECT error, COUNT(*) c FROM node_runs "
                     "WHERE node=? AND ts>=? AND success=0 AND error<>'' "
@@ -237,7 +219,6 @@ class PerformanceTracker:
     def skill_stats_by_type(
         self, since_ts: float = 0.0, alpha: float = 1.0, beta: float = 1.0
     ) -> dict[str, dict[str, float]]:
-        """Return hierarchical Bayesian win-rates per (skill, task_type)."""
         with self._lock:
             rows = self._conn.execute(
                 "SELECT skill_name, task_type, COUNT(*) runs, SUM(success) wins "
@@ -259,7 +240,6 @@ class PerformanceTracker:
         return result
 
     def task_type_summary(self, since_ts: float = 0.0) -> dict[str, dict]:
-        """Return summary statistics per task type across all skills."""
         with self._lock:
             rows = self._conn.execute(
                 "SELECT task_type, COUNT(*) runs, AVG(success) sr, "
@@ -275,7 +255,6 @@ class PerformanceTracker:
         }
 
     def prompt_leaderboard(self, prompt_id: str) -> list[tuple[str, float, int]]:
-        """Return ``[(variant, score, runs), ...]`` for a prompt."""
         with self._lock:
             rows = self._conn.execute(
                 "SELECT variant, AVG(score) score, COUNT(*) runs "
@@ -318,7 +297,6 @@ def get_tracker() -> PerformanceTracker:
 
 
 def reset_tracker() -> None:
-    """Reset the singleton (used in tests)."""
     global _tracker
     if _tracker is not None:
         _tracker.close()

@@ -1,9 +1,3 @@
-"""Anthropic Claude cloud provider — opt-in.
-
-``model`` is intentionally required: I.S.A.A.C. defaults to a local backend
-(see :pymod:`isaac.llm.providers.ollama`), so nothing here should ever be
-able to pick a billable model on its own.
-"""
 
 from __future__ import annotations
 

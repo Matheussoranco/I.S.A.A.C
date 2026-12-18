@@ -38,7 +38,7 @@ function authHeaders(extra = {}) {
 if (location.search.includes("token=")) {
   try {
     history.replaceState(null, "", location.pathname + location.hash);
-  } catch (_) { /* ignore history restrictions */ }
+  } catch (_) {  }
 }
 
 function connect() {
@@ -65,7 +65,7 @@ async function loadStatus() {
     ui.providerSelect.value = status.provider;
     ui.modelInput.value = status.model;
     updateProviderNote();
-  } catch (_) { /* WebSocket status remains authoritative. */ }
+  } catch (_) {  }
 }
 
 function setStatus(text, online = true) {

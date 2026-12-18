@@ -1,13 +1,3 @@
-"""Curator — periodic auditor for the skill library.
-
-Mirrors the Hermes curator: surfaces stale and failing skills and proposes
-improvements.  Heuristic rules always run; when an LLM is provided it is asked
-once per flagged skill for a one-line reason (and, for ``improve``, a
-unified-diff patch).  A flaky LLM degrades gracefully to the heuristic output.
-
-The Curator only *recommends* — deprecations are opt-in via ``apply()`` and
-improve patches are written to disk for human review, never auto-applied.
-"""
 
 from __future__ import annotations
 
@@ -38,10 +28,10 @@ PATCH_INSTRUCTION = (
 @dataclass
 class CuratorRecommendation:
     skill_name: str
-    action: str  # improve | rename | merge | deprecate | keep
+    action: str
     reason: str
     suggested_patch: str | None = None
-    confidence: float = 0.0  # in [0, 1]
+    confidence: float = 0.0
 
     def __post_init__(self) -> None:
         if self.action not in {"improve", "rename", "merge", "deprecate", "keep"}:
@@ -51,7 +41,6 @@ class CuratorRecommendation:
 
 
 def patches_dir() -> Path:
-    """Directory where suggested improvement patches are written."""
     from isaac.config.settings import get_settings
 
     path = get_settings().isaac_home / "curator" / "patches"
@@ -60,7 +49,6 @@ def patches_dir() -> Path:
 
 
 class Curator:
-    """Audit skills in ProceduralMemory and propose actions."""
 
     def __init__(self, llm: Any = None, procedural: Any = None) -> None:
         self.llm = llm
@@ -95,7 +83,6 @@ class Curator:
                 success_rate = float(_get(record, "success_rate", 0.0) or 0.0)
             if last_run_at is None:
                 last_run_at = _parse_ts(_get(record, "updated_at", None))
-            # Explicit stat overrides (synthetic/monkeypatched records).
             override_uses = _get(record, "uses", None)
             if override_uses is not None:
                 uses = int(override_uses)
@@ -190,7 +177,6 @@ class Curator:
             return rec
 
     def audit_all(self) -> list[CuratorRecommendation]:
-        """Audit every active skill and return recommendations."""
         proc = self._procedural
         if hasattr(proc, "list_active"):
             names = list(proc.list_active())
@@ -225,8 +211,6 @@ class Curator:
         min_confidence: float = 0.7,
         dry_run: bool = True,
     ) -> dict[str, int]:
-        """Apply safe actions.  ``improve`` patches are always written to disk
-        for human review and never applied automatically."""
         summary: dict[str, int] = {"improve": 0, "rename": 0, "merge": 0, "deprecate": 0, "keep": 0}
         for rec in recommendations:
             if rec.confidence < min_confidence:

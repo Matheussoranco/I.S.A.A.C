@@ -1,13 +1,3 @@
-"""World Model Knowledge Graph — NetworkX DiGraph overlay on the WorldModel.
-
-Extends the flat WorldModel dataclass with a rich knowledge graph that
-tracks entities, relations, and observations as nodes/edges.  This lets
-the Planner perform graph queries (shortest path, subgraph extraction,
-community detection) when reasoning about complex tasks.
-
-The KG is built incrementally by Perception and Explorer nodes and
-queried by the Planner and Reflection nodes.
-"""
 
 from __future__ import annotations
 
@@ -27,7 +17,6 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class KGNode:
-    """A node in the world-model knowledge graph."""
 
     id: str
     label: str
@@ -38,7 +27,6 @@ class KGNode:
 
 @dataclass
 class KGEdge:
-    """A directed edge in the knowledge graph."""
 
     source: str
     target: str
@@ -48,7 +36,6 @@ class KGEdge:
 
 
 class WorldModelKG:
-    """Knowledge-graph layer on top of the flat :class:`WorldModel`."""
 
     def __init__(self, persist_dir: Path | None = None) -> None:
         self._graph = nx.MultiDiGraph()
@@ -61,13 +48,11 @@ class WorldModelKG:
             self._load_from_db()
 
     def add_node(self, node: KGNode) -> None:
-        """Add or update a node."""
         properties = {k: v for k, v in node.properties.items() if k not in {"label", "kind"}}
         self._graph.add_node(node.id, label=node.label, kind=node.kind, **properties)
         self._persist_node(node)
 
     def add_edge(self, edge: KGEdge) -> None:
-        """Add or update a directed edge, keyed by relation."""
         properties = {k: v for k, v in edge.properties.items() if k not in {"relation", "weight"}}
         self._graph.add_edge(
             edge.source,
@@ -80,19 +65,16 @@ class WorldModelKG:
         self._persist_edge(edge)
 
     def remove_node(self, node_id: str) -> None:
-        """Remove a node and all its edges."""
         if node_id in self._graph:
             self._graph.remove_node(node_id)
             self._delete_node_db(node_id)
 
     def get_node(self, node_id: str) -> dict[str, Any] | None:
-        """Return node attributes or ``None``."""
         if node_id in self._graph:
             return dict(self._graph.nodes[node_id])
         return None
 
     def neighbours(self, node_id: str, direction: str = "both") -> list[str]:
-        """Return neighbour IDs."""
         if node_id not in self._graph:
             return []
         if direction == "out":
@@ -105,22 +87,18 @@ class WorldModelKG:
             )
 
     def subgraph(self, node_ids: list[str]) -> nx.MultiDiGraph:
-        """Return the induced subgraph for the given nodes."""
         return nx.MultiDiGraph(self._graph.subgraph(node_ids))
 
     def shortest_path(self, source: str, target: str) -> list[str]:
-        """Shortest path between two nodes, or empty list if unreachable."""
         try:
             return nx.shortest_path(self._graph, source, target)
         except (nx.NetworkXNoPath, nx.NodeNotFound):
             return []
 
     def find_by_kind(self, kind: str) -> list[str]:
-        """Return all node IDs of a given kind."""
         return [n for n, d in self._graph.nodes(data=True) if d.get("kind") == kind]
 
     def to_context_string(self, max_nodes: int = 50) -> str:
-        """Serialise the KG into a compact text block for LLM prompts."""
         lines: list[str] = []
         nodes_list = list(self._graph.nodes(data=True))[:max_nodes]
         for node_id, data in nodes_list:
@@ -146,7 +124,6 @@ class WorldModelKG:
         return self._graph.number_of_edges()
 
     def sync_from_world_model(self, wm: WorldModel) -> None:
-        """Import data from the flat WorldModel into the KG."""
         for path, summary in wm.files.items():
             self.add_node(
                 KGNode(id=f"file:{path}", label=path, kind="file", properties={"summary": summary})
@@ -264,7 +241,6 @@ _instance: WorldModelKG | None = None
 
 
 def get_world_model_kg() -> WorldModelKG:
-    """Return the singleton WorldModelKG instance."""
     global _instance
     if _instance is None:
         try:
@@ -278,6 +254,5 @@ def get_world_model_kg() -> WorldModelKG:
 
 
 def reset_world_model_kg() -> None:
-    """Reset singleton — for testing."""
     global _instance
     _instance = None

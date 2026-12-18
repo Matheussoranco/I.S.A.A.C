@@ -1,30 +1,3 @@
-"""Audit Log — append-only, tamper-evident security event log and task replay (T10, #83).
-
-Every security-relevant event is written to ``~/.isaac/audit/audit.jsonl``
-as a single JSON line with a SHA-256 chain hash linking each entry to the
-previous one.  A monotonically updated ``checkpoint.json`` (plus the legacy
-``prev_hash`` sidecar and optional external ``ISAAC_AUDIT_ANCHOR_PATH``)
-records the last entry count and hash so both in-place edits and **tail
-truncation / log wiping** are detected by :meth:`AuditLog.verify_chain` and
-:meth:`AuditLog.verify_integrity` (T-21).
-
-Externally effective actions across all execution paths (agent loop, cron,
-computer use, connectors, MCP) are logged via :func:`record_action` with
-exact secret-redacted arguments, effect classification, approval actor and
-digest, and outcome so every action can be reconstructed and replayed per
-task (S4 / T-22).
-
-Categories
-----------
-* ``auth``      — login / token / session events
-* ``tool``      — tool / connector / UI / script invocations and approvals
-* ``approval``  — approval requests / grants / rejections
-* ``guard``     — prompt injection guard results
-* ``sandbox``   — sandbox creation / destruction / violations
-* ``constitution`` — constitutional action reviews
-* ``security``  — other security policy events
-* ``system``    — startup / shutdown / config changes
-"""
 
 from __future__ import annotations
 
@@ -94,13 +67,11 @@ _ACTIVE_TASK_ID: contextvars.ContextVar[str] = contextvars.ContextVar(
 
 
 def current_audit_task_id() -> str:
-    """Return the currently bound audit task ID (empty string if unbound)."""
     return _ACTIVE_TASK_ID.get()
 
 
 @contextlib.contextmanager
 def audit_task_context(task_id: str, *, preserve_outer: bool = True) -> Iterator[str]:
-    """Bind *task_id* as the active audit task ID for nested execution paths."""
     existing = _ACTIVE_TASK_ID.get()
     effective = (
         existing if (preserve_outer and existing) else (task_id or f"task-{uuid.uuid4().hex[:12]}")
@@ -155,13 +126,11 @@ def _compute_action_digest(tool: str, args: dict[str, Any]) -> str:
 
 
 def _decode_entry(data: dict[str, Any]) -> AuditEntry:
-    # Records written before hash versioning use the original actor-less hash.
     return AuditEntry(**{**data, "hash_version": data.get("hash_version", 1)})
 
 
 @dataclass
 class AuditEntry:
-    """A single audit log entry."""
 
     timestamp: str
     category: AuditCategory
@@ -170,13 +139,9 @@ class AuditEntry:
     details: dict[str, Any] = field(default_factory=dict)
     prev_hash: str = ""
     entry_hash: str = ""
-    # Version 1 entries predate actor binding (kept verifiable on read).
-    # All newly-created entries default to version 2, which binds actor
-    # into the hash chain.
     hash_version: int = 2
 
     def compute_hash(self) -> str:
-        """Compute the versioned SHA-256 integrity hash for this entry."""
         details_json = json.dumps(self.details, sort_keys=True)
         if self.hash_version >= 2:
             payload = (
@@ -192,7 +157,6 @@ class AuditEntry:
 
 @dataclass(frozen=True)
 class AuditVerificationResult:
-    """Detailed result of verifying the audit chain and truncation anchors."""
 
     valid: bool
     count: int
@@ -209,7 +173,6 @@ class AuditVerificationResult:
 
 @dataclass(frozen=True)
 class ReconstructedAction:
-    """One externally auditable action rebuilt from an :class:`AuditEntry`."""
 
     timestamp: str
     task_id: str
@@ -236,7 +199,6 @@ class ReconstructedAction:
 
     @property
     def is_reconstructible(self) -> bool:
-        """True when all fields required to rebuild what happened (S4) are present."""
         return bool(
             self.timestamp
             and self.task_id
@@ -257,7 +219,6 @@ class ReconstructedAction:
 
 @dataclass(frozen=True)
 class TaskReplay:
-    """Complete chronological audit reconstruction for a single task."""
 
     task_id: str
     integrity: AuditVerificationResult
@@ -283,7 +244,6 @@ class TaskReplay:
 
 
 def format_task_replay(replay: TaskReplay) -> str:
-    """Render a :class:`TaskReplay` as a human-readable chronological timeline."""
     integrity_label = (
         f"VERIFIED ({replay.integrity.count} chain entries)"
         if replay.integrity.valid
@@ -367,10 +327,6 @@ def _write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
 
 
 class AuditLog:
-    """Append-only, hash-chained audit log with tail-truncation detection.
-
-    Thread-safe and multi-process safe via file locking.
-    """
 
     def __init__(
         self,
@@ -489,9 +445,6 @@ class AuditLog:
                     ),
                 )
 
-        # Fallback: legacy prev_hash sidecar catches truncation when checkpoint.json is absent.
-        # When checkpoint.json exists, skip prev_hash so a crash between checkpoint.json and
-        # prev_hash writes never locks the audit log.
         if not has_checkpoint and self._prev_hash_path.exists():
             try:
                 sidecar = self._prev_hash_path.read_text(encoding="utf-8").strip()
@@ -615,13 +568,6 @@ class AuditLog:
         return None, hashes
 
     def _resume_chain(self) -> None:
-        """Read the last line of the log to get the previous hash and verify/heal anchors.
-
-        Fast-paths when ``checkpoint.json`` (and external anchor, if any) already
-        matches the tail hash.  If a crash left the log ahead of an anchor,
-        verifies the full chain and re-anchors cleanly.  Never resets to genesis
-        on corruption or tail truncation — fail-closed.
-        """
         if not self._log_path.exists():
             anchor_err = self._check_anchors_against([])
             if anchor_err is not None:
@@ -669,12 +615,9 @@ class AuditLog:
             if cp is not None and cp["last_hash"] == last.entry_hash and ext_matches:
                 self._prev_hash = last.entry_hash
                 self._entry_count = int(cp["entry_count"])
-                # Heal prev_hash if a crash happened between checkpoint.json and prev_hash.
                 self._write_anchors()
                 return
 
-            # Anchors are missing or behind the log (crash window or legacy file):
-            # walk and verify the chain, check anchors, and re-anchor if valid.
             scan_err, hashes = self._scan_verified_hashes()
             if scan_err is not None:
                 raise ValueError(scan_err.detail)
@@ -717,10 +660,8 @@ class AuditLog:
         actor: str = "system",
         details: dict[str, Any] | None = None,
     ) -> AuditEntry:
-        """Append an entry to the audit log."""
         from isaac.security.secret_broker import scrub, scrub_obj
 
-        # T09: the audit log records references to credentials, never their values.
         entry = AuditEntry(
             timestamp=datetime.now(UTC).isoformat(),
             category=category,
@@ -731,7 +672,6 @@ class AuditLog:
         )
 
         with self._lock, process_file_lock(self._lock_path):
-            # Another instance/process may have appended since our last write.
             self._resume_chain()
             entry.prev_hash = self._prev_hash
             entry.entry_hash = entry.compute_hash()
@@ -769,7 +709,6 @@ class AuditLog:
         task_id: str = "",
         run_id: str = "",
     ) -> AuditEntry:
-        """Append a structured, secret-redacted action record for S4 reconstruction."""
         effective_task_id = (
             task_id or current_audit_task_id() or run_id or f"task-{uuid.uuid4().hex[:12]}"
         )
@@ -813,7 +752,6 @@ class AuditLog:
         )
 
     def verify_integrity(self) -> AuditVerificationResult:
-        """Verify full hash-chain integrity, trailing record completeness, and tail anchors."""
         scan_err, hashes = self._scan_verified_hashes()
         if scan_err is not None:
             return scan_err
@@ -824,12 +762,10 @@ class AuditLog:
         return AuditVerificationResult(valid=True, count=len(hashes), actual_hash=actual_hash)
 
     def verify_chain(self) -> tuple[bool, int]:
-        """Verify the chain integrity of the entire log (including tail truncation)."""
         res = self.verify_integrity()
         return res.valid, res.count
 
     def iter_entries(self) -> list[AuditEntry]:
-        """Read all entries in chronological order."""
         if not self._log_path.exists():
             return []
         entries: list[AuditEntry] = []
@@ -844,7 +780,6 @@ class AuditLog:
         return entries
 
     def recent(self, n: int = 20) -> list[AuditEntry]:
-        """Return the last *n* entries."""
         if n <= 0 or not self._log_path.exists():
             return []
 
@@ -866,7 +801,6 @@ class AuditLog:
         *,
         externally_effective_only: bool = False,
     ) -> list[ReconstructedAction]:
-        """Rebuild structured action records from the audit log."""
         rebuilt: list[ReconstructedAction] = []
         for entry in self.iter_entries():
             d = entry.details
@@ -905,7 +839,6 @@ class AuditLog:
         return rebuilt
 
     def list_tasks(self, limit: int = 50) -> list[dict[str, Any]]:
-        """List tasks present in the action audit log with summary counts."""
         by_task: dict[str, dict[str, Any]] = {}
         for act in self.reconstruct_actions():
             row = by_task.get(act.task_id)
@@ -934,7 +867,6 @@ class AuditLog:
         return rows
 
     def replay_task(self, task_id: str) -> TaskReplay:
-        """Build a chronological, integrity-checked replay for *task_id*."""
         integrity = self.verify_integrity()
         actions = tuple(self.reconstruct_actions(task_id=task_id))
         return TaskReplay(task_id=task_id, integrity=integrity, actions=actions)
@@ -959,7 +891,6 @@ def _resolve_default_audit_paths() -> tuple[Path, Path | None]:
 
 
 def get_audit_log() -> AuditLog:
-    """Return the singleton AuditLog instance (re-scoped if ISAAC_HOME changes)."""
     global _instance, _instance_dir, _instance_anchor
     log_dir, anchor = _resolve_default_audit_paths()
     if _instance is None or _instance_dir != log_dir or _instance_anchor != anchor:
@@ -970,7 +901,6 @@ def get_audit_log() -> AuditLog:
 
 
 def reset_audit_log() -> None:
-    """Reset singleton — for testing."""
     global _instance, _instance_dir, _instance_anchor
     _instance = None
     _instance_dir = None
@@ -984,7 +914,6 @@ def audit(
     actor: str = "system",
     details: dict[str, Any] | None = None,
 ) -> AuditEntry:
-    """Module-level shortcut for logging an audit event."""
     return get_audit_log().log(category, action, actor=actor, details=details)
 
 
@@ -1003,11 +932,6 @@ def record_action_intent(
     task_id: str = "",
     run_id: str = "",
 ) -> AuditEntry:
-    """Fail-closed pre-execution audit intent for externally effective actions (S4).
-
-    Raises if the audit log is corrupt, locked, or unwritable so callers can
-    block the externally effective action before any side effect occurs.
-    """
     return get_audit_log().record_action(
         tool=tool,
         effect=effect,
@@ -1045,7 +969,6 @@ def record_action(
     task_id: str = "",
     run_id: str = "",
 ) -> AuditEntry | None:
-    """Record a reconstructible action in the active :class:`AuditLog`."""
     try:
         return get_audit_log().record_action(
             tool=tool,

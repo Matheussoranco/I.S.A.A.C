@@ -1,4 +1,3 @@
-"""Tests for the TTS provider matrix and output-format handling."""
 
 from __future__ import annotations
 

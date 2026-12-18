@@ -1,13 +1,3 @@
-"""Generic OpenAI-compatible HTTP provider.
-
-Targets any server that speaks the OpenAI Chat Completions API:
-
-* LM Studio
-* vLLM
-* TGI (with the ``--openai`` adapter)
-* LiteLLM proxy
-* Together.ai / DeepInfra / Groq / Mistral (cloud, OpenAI-compatible)
-"""
 
 from __future__ import annotations
 
@@ -26,7 +16,6 @@ def build(
     vision: bool = False,
     **extra: Any,
 ) -> BaseChatModel:
-    """Build a ChatOpenAI client against any OpenAI-compatible endpoint."""
     from langchain_openai import ChatOpenAI
 
     base = base_url.rstrip("/")

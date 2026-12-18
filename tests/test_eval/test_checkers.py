@@ -1,4 +1,3 @@
-"""Tests for the programmatic answer checkers."""
 
 from __future__ import annotations
 

@@ -1,4 +1,3 @@
-"""Per-instance session token authentication for the local web/desktop UI."""
 
 from __future__ import annotations
 
@@ -12,18 +11,15 @@ SESSION_COOKIE_NAME = "isaac_session"
 
 
 def generate_session_token() -> str:
-    """Return a high-entropy random token for one UI server instance."""
     return secrets.token_urlsafe(32)
 
 
 def expected_session_token(connection: HTTPConnection) -> str:
-    """Read the active session token bound to the FastAPI application."""
     raw = getattr(connection.app.state, "session_token", "")
     return raw.strip() if isinstance(raw, str) else ""
 
 
 def token_matches(provided: str, expected: str) -> bool:
-    """Constant-time comparison that fails closed on empty tokens."""
     if not provided or not expected:
         return False
     return secrets.compare_digest(provided.encode("utf-8"), expected.encode("utf-8"))
@@ -37,7 +33,6 @@ def _bearer_token(connection: HTTPConnection) -> str:
 
 
 def extract_http_token(request: Request) -> str:
-    """Extract a session token from ``X-Isaac-Token`` or ``Authorization: Bearer``."""
     header = request.headers.get(SESSION_TOKEN_HEADER, "").strip()
     if header:
         return header
@@ -45,7 +40,6 @@ def extract_http_token(request: Request) -> str:
 
 
 def extract_ws_token(websocket: WebSocket) -> str:
-    """Extract a WebSocket session token from headers or the ``token`` query param."""
     header = websocket.headers.get(SESSION_TOKEN_HEADER, "").strip()
     if header:
         return header
@@ -56,17 +50,14 @@ def extract_ws_token(websocket: WebSocket) -> str:
 
 
 def has_valid_http_token(request: Request) -> bool:
-    """Return True when the HTTP request presents the active session token."""
     return token_matches(extract_http_token(request), expected_session_token(request))
 
 
 def has_valid_ws_token(websocket: WebSocket) -> bool:
-    """Return True when the WebSocket handshake presents the active session token."""
     return token_matches(extract_ws_token(websocket), expected_session_token(websocket))
 
 
 def has_valid_session_cookie(request: Request) -> bool:
-    """Return True when the browser holds the HttpOnly SameSite=Strict UI cookie."""
     return token_matches(
         request.cookies.get(SESSION_COOKIE_NAME, "").strip(),
         expected_session_token(request),
@@ -74,7 +65,6 @@ def has_valid_session_cookie(request: Request) -> bool:
 
 
 async def require_session_token(request: Request) -> str:
-    """FastAPI dependency enforcing per-instance session-token auth (fail-closed)."""
     token = extract_http_token(request)
     expected = expected_session_token(request)
     if not token_matches(token, expected):

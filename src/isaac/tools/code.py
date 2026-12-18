@@ -1,9 +1,3 @@
-"""Code Tool — Wrapper around the existing Synthesis + Sandbox pipeline.
-
-This tool accepts a task description, generates code via the Synthesis
-node, and executes it via the Sandbox node.  It is a convenience
-wrapper for the LLM-driven code generation → execution loop.
-"""
 
 from __future__ import annotations
 
@@ -19,7 +13,6 @@ logger = logging.getLogger(__name__)
 
 
 class CodeTool(IsaacTool):
-    """Generate and execute code via the Synthesis → Sandbox pipeline."""
 
     name = "code"
     effect = Effect.READ
@@ -47,7 +40,6 @@ class CodeTool(IsaacTool):
     }
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        """Generate code and run it in the sandbox."""
         code: str = kwargs.get("code", "")
         task: str = kwargs.get("task", "")
         try:
@@ -55,7 +47,6 @@ class CodeTool(IsaacTool):
         except (TypeError, ValueError, OverflowError):
             return ToolResult(success=False, error="Invalid timeout: expected seconds as int.")
 
-        # If code is provided directly, skip generation
         if not code and not task:
             return ToolResult(
                 success=False,

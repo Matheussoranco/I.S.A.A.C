@@ -1,30 +1,3 @@
-"""Specialist selector — turns MetaLearner win-rates into routing pressure.
-
-Until 1.5.0 the :class:`~isaac.specialists.orchestrator.Orchestrator` *wrote*
-every outcome to the :class:`~isaac.meta.learner.MetaLearner` and then never
-read it back: specialist choice was whatever the planner LLM happened to name.
-This module closes that loop (roadmap WS6).
-
-Scoring
--------
-A raw win-rate is a terrible ranking signal at low sample counts — one lucky
-run makes a specialist look perfect, and one unlucky run makes it look useless.
-Scores are therefore **Bayesian-smoothed** against a Beta prior::
-
-    score = (wins + prior_mean * prior_strength) / (runs + prior_strength)
-
-with an **optimistic** ``prior_mean`` (0.7 by default).  Two consequences that
-matter:
-
-* A never-tried specialist scores ``prior_mean`` — *above* anything with a
-  mediocre record — so exploration is never starved by a cold start.
-* A specialist needs a sustained bad record, not one bad run, to be demoted.
-
-Nothing here is mandatory: :func:`SpecialistSelector.rank` is a *stable* sort,
-so with an empty history every ordering is returned exactly as it came in and
-the selector is a no-op.  That property is what makes the ON/OFF ablation in
-:mod:`isaac.eval.ablation` a fair comparison.
-"""
 
 from __future__ import annotations
 
@@ -35,24 +8,16 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-#: ``task_type`` under which per-specialist outcomes are recorded.  Kept
-#: distinct from the orchestration-level ``"orchestration"`` rows so the two
-#: never contaminate each other's win-rates.
 SPECIALIST_TASK_TYPE = "specialist"
 
-#: Default Beta prior.  Optimistic on purpose — see the module docstring.
 DEFAULT_PRIOR_MEAN = 0.7
 DEFAULT_PRIOR_STRENGTH = 3.0
 
-#: A specialist must have at least this many recorded runs before its score is
-#: allowed to *demote* it below the prior.  Below this it is treated as
-#: "still exploring" and pinned to the prior.
 DEFAULT_MIN_RUNS = 2
 
 
 @dataclass(frozen=True)
 class SpecialistScore:
-    """One specialist's track record and its smoothed selection score."""
 
     name: str
     wins: int = 0
@@ -66,19 +31,16 @@ class SpecialistScore:
 
     @property
     def raw_win_rate(self) -> float:
-        """Unsmoothed wins/runs — reporting only, never used for ranking."""
         return self.wins / self.runs if self.runs else 0.0
 
     @property
     def score(self) -> float:
-        """Bayesian-smoothed win-rate used for ranking."""
         return (self.wins + self.prior_mean * self.prior_strength) / (
             self.runs + self.prior_strength
         )
 
     @property
     def is_cold(self) -> bool:
-        """True while the record is too thin to trust."""
         return self.runs < DEFAULT_MIN_RUNS
 
     def to_dict(self) -> dict[str, Any]:
@@ -94,7 +56,6 @@ class SpecialistScore:
 
 
 class SpecialistSelector:
-    """Read MetaLearner history and rank specialists by smoothed win-rate."""
 
     def __init__(
         self,
@@ -104,7 +65,6 @@ class SpecialistSelector:
         prior_strength: float = DEFAULT_PRIOR_STRENGTH,
         task_type: str = SPECIALIST_TASK_TYPE,
     ) -> None:
-        """Initialise the selector."""
         self._learner = learner
         self.prior_mean = max(0.0, min(1.0, prior_mean))
         self.prior_strength = max(0.0, prior_strength)
@@ -140,7 +100,6 @@ class SpecialistSelector:
         return out
 
     def scores(self, names: Sequence[str]) -> dict[str, SpecialistScore]:
-        """Return a :class:`SpecialistScore` for every name in *names*."""
         history = self._history()
         out: dict[str, SpecialistScore] = {}
         for raw in names:
@@ -156,22 +115,14 @@ class SpecialistSelector:
         return out
 
     def rank(self, names: Sequence[str]) -> list[str]:
-        """Return *names* ordered best-first by smoothed win-rate."""
         scored = self.scores(names)
         return sorted(names, key=lambda n: -scored[str(n)].score)
 
     def best(self, names: Sequence[str], default: str = "generalist") -> str:
-        """Return the highest-scoring name, or *default* when *names* is empty."""
         ranked = self.rank(names)
         return str(ranked[0]) if ranked else default
 
     def annotate_roster(self, roster: Sequence[dict]) -> list[dict]:
-        """Order roster cards best-first and attach a ``track_record`` field.
-
-        The orchestrator hands the annotated roster to the planner LLM, so the
-        accumulated evidence reaches the actual selection decision instead of
-        sitting unread in SQLite.
-        """
         cards = [dict(c) for c in roster]
         names = [str(c.get("name", "")) for c in cards]
         scored = self.scores(names)
@@ -195,7 +146,6 @@ class SpecialistSelector:
         duration_ms: float = 0.0,
         session_id: str = "",
     ) -> None:
-        """Record one specialist outcome (best-effort; never raises)."""
         learner = self._get_learner()
         if learner is None:
             return
@@ -212,13 +162,11 @@ class SpecialistSelector:
             logger.debug("Failed to record specialist outcome", exc_info=True)
 
     def summary(self, names: Sequence[str] | None = None) -> list[dict[str, Any]]:
-        """Return score dicts for *names* (or everything with history)."""
         if names is None:
             names = sorted(self._history())
         return [s.to_dict() for s in self.rank_scores(names)]
 
     def rank_scores(self, names: Sequence[str]) -> list[SpecialistScore]:
-        """Like :meth:`rank` but returns the full score objects."""
         scored = self.scores(names)
         return sorted((scored[str(n)] for n in names), key=lambda s: -s.score)
 
@@ -227,7 +175,6 @@ _selector: SpecialistSelector | None = None
 
 
 def get_selector() -> SpecialistSelector:
-    """Return the process-wide :class:`SpecialistSelector`."""
     global _selector
     if _selector is None:
         _selector = SpecialistSelector()
@@ -235,18 +182,11 @@ def get_selector() -> SpecialistSelector:
 
 
 def reset_selector() -> None:
-    """Drop the cached selector — used by tests and the ablation harness."""
     global _selector
     _selector = None
 
 
 def selection_enabled() -> bool:
-    """Whether MetaLearner-guided specialist selection is switched on.
-
-    Reads ``ISAAC_META_SPECIALIST_SELECTION``; defaults to the value shipped in
-    :class:`~isaac.config.settings.Settings`.  Kept as a function (not a
-    module constant) so the ablation harness can flip it at runtime.
-    """
     try:
         from isaac.config.settings import get_settings
 

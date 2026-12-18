@@ -1,4 +1,3 @@
-"""Tests for the cheap verifiers used by best-of-N."""
 
 from __future__ import annotations
 
@@ -88,8 +87,6 @@ class TestSchemaVerifier:
         assert schema_verifier(self.SCHEMA)("nope") == 0.0
 
     def test_missing_required_key_is_rejected(self) -> None:
-        # Whether jsonschema is installed or not, a missing required key must
-        # not score a full pass.
         assert schema_verifier(self.SCHEMA)('{"other": 1}') < 1.0
 
 
@@ -104,7 +101,6 @@ class TestNumericRange:
         assert numeric_range_verifier(0, 10)("no digits here") == 0.0
 
     def test_uses_the_last_number_in_chain_of_thought(self) -> None:
-        # "2 + 3 = 5" — the result is the final figure, not the operands.
         assert numeric_range_verifier(4, 6)("2 + 3 = 5") == 1.0
 
     def test_handles_thousands_separators(self) -> None:

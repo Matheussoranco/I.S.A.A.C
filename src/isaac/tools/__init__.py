@@ -1,8 +1,3 @@
-"""Isaac tools — secure toolbox for agent capabilities.
-
-Import this module to auto-register all built-in tools with the
-global :class:`ToolRegistry`.
-"""
 
 from __future__ import annotations
 
@@ -42,7 +37,6 @@ logger = logging.getLogger(__name__)
 
 
 def register_all_tools() -> ToolRegistry:
-    """Instantiate and register every built-in tool."""
     registry = get_tool_registry()
     for tool_cls in (
         BrowserTool,
@@ -59,7 +53,6 @@ def register_all_tools() -> ToolRegistry:
         ComputerViewTool,
         ComputerDescribeTool,
         ComputerControlTool,
-        # Host-reach tools (operate on the real machine; gated by risk/constitution)
         ShellTool,
         SystemInfoTool,
         FsListTool,

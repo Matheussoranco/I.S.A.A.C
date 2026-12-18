@@ -1,4 +1,3 @@
-"""Tests for the Skill Abstraction node."""
 
 from __future__ import annotations
 
@@ -30,8 +29,6 @@ class TestSkillAbstractionNode:
             success_count=1,
         )
         state["plan"] = [PlanStep(id="s1", description="done", status="done")]
-        # The concrete run that succeeded printed 4: that, not the model, is
-        # the expected value of the independent behavior test (T05).
         state["execution_logs"] = [ExecutionResult(stdout="4\n", exit_code=0)]
 
         mock = MockLLM(
@@ -56,7 +53,7 @@ class TestSkillAbstractionNode:
             _configure(mock_settings, tmp_path)
             result = skill_abstraction_node(state)
 
-        assert result["skill_candidate"] is None  # cleared
+        assert result["skill_candidate"] is None
         skill_file = tmp_path / "add_two.py"
         assert skill_file.exists()
         assert "def add" in skill_file.read_text()
@@ -65,16 +62,12 @@ class TestSkillAbstractionNode:
         assert index["skills"]["add_two"]["status"] == "stable"
 
     def test_broken_generalisation_is_not_committed(self, tmp_path: Path) -> None:
-        """The 1.5.0 gate: if the LLM's generalisation does not run, nothing
-        reaches the library — the node must not leave a broken .py behind."""
         state = make_initial_state()
         state["skill_candidate"] = SkillCandidate(
             name="add_two", code="print(2+2)", task_context="add numbers", success_count=1
         )
         state["plan"] = [PlanStep(id="s1", description="done", status="done")]
 
-        # A plausible-looking generalisation that references a name which only
-        # existed in the original task's scope — the classic failure mode.
         mock = MockLLM("```python\ndef add(a, b):\n    return a + b\n\n\nTOTAL = helper()\n```")
         with (
             patch("isaac.llm.provider.get_llm", return_value=mock),
@@ -85,7 +78,7 @@ class TestSkillAbstractionNode:
             _configure(mock_settings, tmp_path)
             result = skill_abstraction_node(state)
 
-        assert result["skill_candidate"] is None  # slot still cleared
+        assert result["skill_candidate"] is None
         assert not (tmp_path / "add_two.py").exists()
         index = json.loads((tmp_path / "_index.json").read_text())
         assert index["skills"] == {}
@@ -198,5 +191,4 @@ class TestSkillAbstractionNode:
             _configure(ms, tmp_path)
             skill_abstraction_node(state)
 
-        # The candidate object is mutated in-place before commit
         assert "playwright" in candidate.tags

@@ -1,11 +1,3 @@
-"""Procedural Memory — enhanced Skill Library with versioning and tracking.
-
-Extends the base SkillLibrary with:
-* Version tracking for skills
-* Success rate tracking
-* Deprecation support
-* Semantic search by embedding via ChromaDB
-"""
 
 from __future__ import annotations
 
@@ -24,7 +16,6 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class SkillVersion:
-    """A versioned snapshot of a skill."""
 
     version: int
     code: str
@@ -35,7 +26,6 @@ class SkillVersion:
 
     @property
     def success_rate(self) -> float:
-        """Success rate as a fraction (0.0–1.0)."""
         total = self.success_count + self.failure_count
         if total == 0:
             return 0.0
@@ -44,7 +34,6 @@ class SkillVersion:
 
 @dataclass
 class SkillRecord:
-    """Extended skill metadata with versioning."""
 
     name: str
     current_version: int = 1
@@ -57,7 +46,6 @@ class SkillRecord:
 
 
 class ProceduralMemory:
-    """Enhanced Skill Library with versioning, tracking, and semantic search."""
 
     def __init__(self, skills_dir: Path | None = None) -> None:
         from isaac.config.settings import settings
@@ -113,7 +101,7 @@ class ProceduralMemory:
                 "versions": [
                     {
                         "version": v.version,
-                        "code": v.code[:500],  # Truncate for storage
+                        "code": v.code[:500],
                         "timestamp": v.timestamp,
                         "success_count": v.success_count,
                         "failure_count": v.failure_count,
@@ -133,7 +121,6 @@ class ProceduralMemory:
         )
 
     def commit(self, candidate: SkillCandidate) -> PromotionOutcome:
-        """Commit a skill candidate with version tracking."""
         outcome = self._base_lib.commit(candidate)
         if not outcome.promoted:
             return outcome
@@ -180,7 +167,6 @@ class ProceduralMemory:
         return outcome
 
     def record_invocation(self, name: str, success: bool) -> None:
-        """Record a skill invocation and update success rate."""
         if name not in self._records:
             return
 
@@ -197,7 +183,6 @@ class ProceduralMemory:
         self._save_records()
 
     def deprecate(self, name: str) -> None:
-        """Mark a skill as deprecated."""
         if name in self._records:
             self._records[name].deprecated = True
             if self._records[name].versions:
@@ -206,7 +191,6 @@ class ProceduralMemory:
             logger.info("ProceduralMemory: deprecated skill '%s'.", name)
 
     def restore(self, name: str) -> None:
-        """Clear the deprecated flag, making the skill active again."""
         record = self._records.get(name)
         if record is None:
             return
@@ -217,29 +201,23 @@ class ProceduralMemory:
         logger.info("ProceduralMemory: restored skill '%s'.", name)
 
     def get_record(self, name: str) -> SkillRecord | None:
-        """Get the full version record for a skill."""
         return self._records.get(name)
 
     def get_success_rate(self, name: str) -> float:
-        """Get the current success rate for a skill."""
         record = self._records.get(name)
         if record is None or not record.versions:
             return 0.0
         return record.versions[-1].success_rate
 
     def list_active(self) -> list[str]:
-        """List all non-deprecated skill names."""
         return [name for name, record in self._records.items() if not record.deprecated]
 
     def list_all(self) -> list[str]:
-        """List every tracked skill name (deprecated ones included)."""
         return sorted(self._records)
 
     def search(self, query: str, top_k: int = 5) -> list[str]:
-        """Semantic search via the base library's ChromaDB integration."""
         return self._base_lib.search(query, top_k)
 
     @property
     def base_library(self) -> SkillLibrary:
-        """Access the underlying SkillLibrary."""
         return self._base_lib

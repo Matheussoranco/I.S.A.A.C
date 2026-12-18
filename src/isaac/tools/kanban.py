@@ -1,9 +1,3 @@
-"""Kanban agent tools — let in-graph agents collaborate on the shared board.
-
-Registered via :func:`register_all_tools` alongside the other built-ins.
-All tools operate on the default shared :class:`KanbanBoard` (SQLite at
-``~/.isaac/kanban.db``) unless ``ISAAC_KANBAN_DB`` points elsewhere.
-"""
 
 from __future__ import annotations
 
@@ -52,7 +46,6 @@ def _render_task(t: Any, board: Any) -> str:
 
 
 class KanbanShowTool(IsaacTool):
-    """Show the board (or one task) to the agent."""
 
     name = "kanban_show"
     effect = Effect.READ
@@ -95,7 +88,6 @@ class KanbanShowTool(IsaacTool):
 
 
 class KanbanCreateTool(IsaacTool):
-    """Create a new card on the board."""
 
     name = "kanban_create"
     effect = Effect.REVERSIBLE
@@ -145,7 +137,6 @@ class KanbanCreateTool(IsaacTool):
 
 
 class KanbanCompleteTool(IsaacTool):
-    """Mark a task complete."""
 
     name = "kanban_complete"
     effect = Effect.REVERSIBLE
@@ -175,7 +166,6 @@ class KanbanCompleteTool(IsaacTool):
 
 
 class KanbanBlockTool(IsaacTool):
-    """Mark a task blocked."""
 
     name = "kanban_block"
     effect = Effect.REVERSIBLE
@@ -208,7 +198,6 @@ class KanbanBlockTool(IsaacTool):
 
 
 class KanbanHeartbeatTool(IsaacTool):
-    """Refresh the running claim's heartbeat."""
 
     name = "kanban_heartbeat"
     effect = Effect.REVERSIBLE
@@ -239,7 +228,6 @@ class KanbanHeartbeatTool(IsaacTool):
 
 
 class KanbanCommentTool(IsaacTool):
-    """Attach a comment to a task."""
 
     name = "kanban_comment"
     effect = Effect.REVERSIBLE
@@ -271,7 +259,6 @@ class KanbanCommentTool(IsaacTool):
 
 
 class KanbanLinkTool(IsaacTool):
-    """Declare a dependency between tasks."""
 
     name = "kanban_link"
     effect = Effect.REVERSIBLE

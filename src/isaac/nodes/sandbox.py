@@ -1,9 +1,3 @@
-"""Sandbox Node — executes code in Docker and populates execution_logs.
-
-This node contains **zero** LLM calls.  Its only job is to delegate the
-``code_buffer`` to the :class:`~isaac.sandbox.executor.CodeExecutor` and
-record the raw output.
-"""
 
 from __future__ import annotations
 
@@ -18,7 +12,6 @@ logger = logging.getLogger(__name__)
 
 
 def sandbox_node(state: IsaacState) -> dict[str, Any]:
-    """LangGraph node: Sandbox."""
     code = state.get("code_buffer", "")
     if not code.strip():
         logger.warning("Sandbox: empty code_buffer — skipping execution.")
@@ -36,7 +29,6 @@ def sandbox_node(state: IsaacState) -> dict[str, Any]:
             "current_phase": "sandbox",
         }
 
-    # Constitutional safety review — block hard violations before docker exec.
     try:
         from isaac.security.constitution import review
 

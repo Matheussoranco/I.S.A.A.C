@@ -1,8 +1,3 @@
-"""WebFetchConnector — fetch and extract readable text from a URL.
-
-Uses httpx for HTTP requests and BeautifulSoup for content extraction.
-Strips scripts, styles, and returns clean readable text (max 10k chars).
-"""
 
 from __future__ import annotations
 
@@ -18,7 +13,6 @@ logger = logging.getLogger(__name__)
 
 
 class WebFetchConnector(BaseConnector):
-    """Fetch a web page and extract its readable text content."""
 
     name = "web_fetch"
     description = "Fetch a URL and extract its readable text content (max 10k chars)."
@@ -83,7 +77,6 @@ class WebFetchConnector(BaseConnector):
         return bytes(body)
 
     def run(self, **kwargs: Any) -> dict[str, Any]:
-        """Fetch a web page."""
         url: str = kwargs.get("url", "")
         extract_text: bool = kwargs.get("extract_text", True)
 
@@ -146,7 +139,6 @@ class WebFetchConnector(BaseConnector):
             result["title"] = title
             result["text"] = clean_text
         except ImportError:
-            # No BS4 — return raw text
             result["title"] = ""
             result["text"] = body[: self._MAX_TEXT_LENGTH]
 

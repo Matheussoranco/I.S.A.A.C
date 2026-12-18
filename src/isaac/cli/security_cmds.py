@@ -1,4 +1,3 @@
-"""Audit, capability tokens, connectors, and sandbox CLI commands."""
 
 from __future__ import annotations
 
@@ -8,7 +7,6 @@ from isaac.cli.common import setup_logging as _setup_logging
 
 
 def register(app: typer.Typer) -> None:
-    """Register commands on the root Typer *app*."""
 
     @app.command()
     def audit(
@@ -24,7 +22,6 @@ def register(app: typer.Typer) -> None:
         ),
         as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
     ) -> None:
-        """View, verify, or replay the tamper-evident audit log (T10, #83)."""
         _setup_logging()
         import json
 
@@ -97,7 +94,6 @@ def register(app: typer.Typer) -> None:
         ttl: int = typer.Option(24, "--ttl", help="TTL in hours for issue."),
         uses: int = typer.Option(1, "--uses", help="How many calls the token approves."),
     ) -> None:
-        """Manage capability tokens."""
         _setup_logging()
         from isaac.security.capabilities import get_token_store
 
@@ -115,8 +111,6 @@ def register(app: typer.Typer) -> None:
                     f"expires={t.expires_at}"
                 )
         elif action == "issue":
-            # ADR 0004: an operator token stands in for a human approval, so it must
-            # name one tool, be use-limited and expire.
             if not tool_name or tool_name == "*":
                 typer.echo("Provide --tool with one exact tool name (wildcards are refused).")
                 raise typer.Exit(1)
@@ -143,7 +137,6 @@ def register(app: typer.Typer) -> None:
 
     @app.command()
     def connectors() -> None:
-        """List all registered connectors and their availability."""
         _setup_logging()
         from isaac.skills.connectors.registry import get_registry
 
@@ -163,13 +156,6 @@ def register(app: typer.Typer) -> None:
         code: str = typer.Argument("", help="Python source to execute (for 'run')."),
         timeout: int = typer.Option(0, "--timeout", help="Override timeout in seconds."),
     ) -> None:
-        """Check the Docker sandbox, or run code inside it.
-
-        Example::
-
-            isaac sandbox status
-            isaac sandbox run "print(sum(range(10)))"
-        """
         _setup_logging()
         from isaac.config.settings import get_settings
 
@@ -218,8 +204,6 @@ def register(app: typer.Typer) -> None:
             from isaac.sandbox.executor import CodeExecutor
             from isaac.sandbox.security import default_policy
 
-            # SecurityPolicy is a frozen dataclass — assigning to it raises
-            # FrozenInstanceError, so --timeout has to rebuild it.
             policy = default_policy()
             if timeout > 0:
                 policy = replace(policy, timeout_seconds=timeout)

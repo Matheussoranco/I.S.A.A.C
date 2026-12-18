@@ -48,17 +48,12 @@ def test_dependencies(board):
     t1 = board.create_task("Task 1")
     t2 = board.create_task("Task 2", depends_on=[t1.id])
 
-    # t2 should be in backlog (or ready if promoted, but initial is backlog)
-    # check if list_ready sees it
     ready = board.list_ready()
-    # t1 is ready, t2 is not (depends on t1)
     assert any(task.id == t1.id for task in ready)
     assert not any(task.id == t2.id for task in ready)
 
-    # Complete t1
     board.complete_task(t1.id)
 
-    # Now t2 should be ready
     ready = board.list_ready()
     assert any(task.id == t2.id for task in ready)
 

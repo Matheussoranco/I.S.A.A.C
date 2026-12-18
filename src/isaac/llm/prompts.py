@@ -1,24 +1,3 @@
-"""Structured prompt templates for each cognitive node.
-
-Each function returns a list of ``BaseMessage`` objects ready to be passed to
-the LLM.  Templates are kept as plain f-strings for transparency — no hidden
-macro expansion.
-
-Computer-Use additions
-----------------------
-* ``perception_multimodal_prompt`` — handles both text and screenshot input
-* ``planner_ui_prompt``            — instructs UI-step generation with mode field
-* ``synthesis_ui_prompt``          — produces UIAction JSON from screenshot + step
-* ``synthesis_hybrid_prompt``      — produces Playwright Python script
-* ``computer_use_prompt``          — vision loop: screenshot + pending actions → next action
-* ``reflection_ui_prompt``         — compare before/after screenshots for success/fail
-* ``skill_abstraction_ui_prompt``  — generalise UIAction trace into Playwright function
-
-ARC-AGI additions
------------------
-* ``arc_synthesis_prompt``         — chain-of-thought ARC program synthesis with prior context
-* ``arc_planner_prompt``           — ARC-specific planning with analogy context
-"""
 
 from __future__ import annotations
 
@@ -39,7 +18,6 @@ if TYPE_CHECKING:
     )
 
 
-# Soul preamble — injected into every system message
 
 
 def _soul_preamble() -> str:
@@ -55,7 +33,6 @@ def _sys(role_content: str) -> SystemMessage:
     return SystemMessage(content=_soul_preamble() + role_content)
 
 
-# System personas (role-specific content; soul preamble added lazily via _sys)
 
 _PERCEPTION_CONTENT = (
     "You are the Perception module of I.S.A.A.C., a neuro-symbolic autonomous agent. "
@@ -171,7 +148,6 @@ def perception_prompt(
     world_model: WorldModel,
     context: str = "",
 ) -> list[BaseMessage]:
-    """Build the prompt for the Perception node (text-only input)."""
     context_block = f"## Relevant memory\n{context}\n\n" if context else ""
     return [
         _sys(_PERCEPTION_CONTENT),
@@ -197,7 +173,6 @@ def perception_multimodal_prompt(
     screenshot_b64: str,
     context: str = "",
 ) -> list[BaseMessage]:
-    """Build a multimodal prompt for Perception when a screenshot is provided."""
     context_block = f"## Relevant memory\n{context}\n\n" if context else ""
     text_block = (
         f"## User request\n{user_text}\n\n"
@@ -237,15 +212,6 @@ def planner_prompt(
     episodic_context: str = "",
     completed_descriptions: list[str] | None = None,
 ) -> list[BaseMessage]:
-    """Build the prompt for the Planner node.
-
-    Steps now include a ``mode`` field: 'code', 'ui', or 'hybrid'.
-    Episodic context (if available) gives the LLM visibility into recent
-    successes and failures so it can avoid repeating mistakes.
-
-    ``completed_descriptions`` surfaces already-finished step descriptions so
-    the LLM knows what work has been done and only plans the *remaining* work.
-    """
     error_summaries = [{"node": e.node, "message": e.message, "attempt": e.attempt} for e in errors]
     gui_context = ""
     if world_model.gui_state:
@@ -286,7 +252,6 @@ def synthesis_prompt(
     hypothesis: str,
     available_skills: list[str],
 ) -> list[BaseMessage]:
-    """Build the prompt for the Synthesis node."""
     return [
         _sys(_SYNTHESIS_CONTENT),
         HumanMessage(
@@ -313,7 +278,6 @@ def reflection_prompt(
     exit_code: int,
     step_description: str,
 ) -> list[BaseMessage]:
-    """Build the prompt for the Reflection node."""
     return [
         _sys(_REFLECTION_CONTENT),
         HumanMessage(
@@ -339,7 +303,6 @@ def skill_abstraction_prompt(
     concrete_code: str,
     task_context: str,
 ) -> list[BaseMessage]:
-    """Build the prompt for the Skill Abstraction node (code mode)."""
     return [
         _sys(_SKILL_ABSTRACTION_CONTENT),
         HumanMessage(
@@ -362,7 +325,6 @@ def synthesis_ui_prompt(
     gui_state: GUIState,
     screenshot_b64: str,
 ) -> list[BaseMessage]:
-    """Build a multimodal prompt for Synthesis in 'ui' mode."""
     elements_summary = [
         {"label": e.label, "role": e.role, "bbox": list(e.bbox), "text": e.text}
         for e in gui_state.elements
@@ -395,7 +357,6 @@ def synthesis_hybrid_prompt(
     screenshot_b64: str,
     available_skills: list[str],
 ) -> list[BaseMessage]:
-    """Build a multimodal prompt for Synthesis in 'hybrid' mode (Playwright script)."""
     text_block = (
         f"## Step to accomplish\n{step.description}\n\n"
         f"## Active window\n{gui_state.active_window_title}\n"
@@ -423,10 +384,9 @@ def computer_use_prompt(
     gui_state: GUIState,
     ui_cycle: int,
 ) -> list[BaseMessage]:
-    """Build the per-cycle prompt for the ComputerUse node."""
     pending_summary = [
         {"type": a.type, "description": a.description}
-        for a in pending_actions[:5]  # show at most 5 queued
+        for a in pending_actions[:5]
     ]
     text_block = (
         f"## Step goal\n{step_description}\n\n"
@@ -458,7 +418,6 @@ def reflection_ui_prompt(
     screenshot_after_b64: str,
     error: str,
 ) -> list[BaseMessage]:
-    """Build a multimodal reflection prompt for Computer-Use steps."""
     action_dict = {
         "type": action.type,
         "x": action.x,
@@ -500,7 +459,6 @@ def skill_abstraction_ui_prompt(
     screenshot_before_b64: str,
     screenshot_after_b64: str,
 ) -> list[BaseMessage]:
-    """Build a multimodal prompt for UI skill abstraction."""
     trace_dicts = [
         {
             "type": a.type,
@@ -538,7 +496,6 @@ def skill_abstraction_ui_prompt(
     return [_sys(_SKILL_ABSTRACTION_UI_CONTENT), HumanMessage(content=content)]
 
 
-# ARC-AGI prompt builders (neuro-symbolic, Chollet-aligned)
 
 
 _ARC_SYNTHESIS_CONTENT = (
@@ -593,7 +550,6 @@ def arc_synthesis_prompt(
     prior_observations: list[str],
     failed_attempts: list[str] | None = None,
 ) -> list[BaseMessage]:
-    """Build an ARC-specific synthesis prompt with chain-of-thought structure."""
     examples_text = "\n".join(
         f"### Training Example {i + 1}\nInput:\n{ex.get('input_str', '')}\n"
         f"Output:\n{ex.get('output_str', '')}\n"
@@ -632,7 +588,6 @@ def arc_planner_prompt(
     errors: list[ErrorEntry],
     available_skills: list[str],
 ) -> list[BaseMessage]:
-    """Build an ARC-specific planner prompt with analogy context."""
     error_summaries = [
         {"node": e.node, "message": e.message[:200], "attempt": e.attempt} for e in errors
     ]

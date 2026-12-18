@@ -1,4 +1,3 @@
-"""Tests for the SandboxManager (Docker SDK mocked)."""
 
 from __future__ import annotations
 

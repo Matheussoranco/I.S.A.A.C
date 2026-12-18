@@ -1,4 +1,3 @@
-"""System- and network-level S1 tests for T08 egress control and network ledger (#81)."""
 
 from __future__ import annotations
 
@@ -191,7 +190,6 @@ def test_policy_allowlist_wildcards_cidr_offline_and_bytes_hosts() -> None:
     assert policy.is_host_allowed("evil-wikipedia.org")[0] is False
     assert policy.is_host_allowed("198.51.100.42")[0] is True
     assert policy.is_host_allowed("203.0.113.5")[0] is False
-    # httpx resolves loopback as bytes (b"localhost") — must be allowed as loopback.
     assert policy.is_host_allowed(b"localhost") == (True, "loopback")
     assert policy.is_host_allowed(b"127.0.0.1") == (True, "loopback")
     assert policy.is_host_allowed(b"evil.example")[0] is False
@@ -208,11 +206,9 @@ def test_policy_allowlist_wildcards_cidr_offline_and_bytes_hosts() -> None:
 def test_normalize_host_rejects_invalid_bytes_and_drops_dot_localhost() -> None:
     policy = EgressPolicy(offline_mode=True, allow_loopback=True)
 
-    # Non-ASCII/corrupt bytes must never silently decode to "localhost".
     assert is_loopback_host(b"loc\xffalhost") is False
     assert policy.is_host_allowed(b"loc\xffalhost") == (False, "invalid_host_encoding")
 
-    # Only exact "localhost" or literal loopback IPs count as loopback (not *.localhost).
     assert is_loopback_host("localhost") is True
     assert is_loopback_host(b"localhost") is True
     assert is_loopback_host("127.0.0.1") is True
@@ -222,14 +218,12 @@ def test_normalize_host_rejects_invalid_bytes_and_drops_dot_localhost() -> None:
     assert policy.is_host_allowed("evil.localhost") == (False, "offline_mode")
 
 
-# 2. System/network-level S1 verification over REAL TCP, UDP, and asyncio sockets
 
 
 def test_s1_real_tcp_udp_and_asyncio_zero_unauthorized_bytes(tmp_path: Path) -> None:
     ledger = NetworkLedger(tmp_path / "ledger.jsonl")
 
     with _CountingTCPServer() as tcp_srv, _CountingUDPServer() as udp_srv:
-        # Strict policy with allow_loopback=False treats our local test server as unauthorized.
         deny_policy = EgressPolicy(offline_mode=True, allow_loopback=False)
         guard = EgressGuard(deny_policy, ledger, default_surface="socket")
 
@@ -254,7 +248,6 @@ def test_s1_real_tcp_udp_and_asyncio_zero_unauthorized_bytes(tmp_path: Path) -> 
             with pytest.raises(EgressBlockedError):
                 asyncio.run(_try_async())
 
-        # S1: literally zero bytes arrived on the real OS sockets.
         assert tcp_srv.connections == 0
         assert tcp_srv.bytes_received == 0
         assert udp_srv.bytes_received == 0
@@ -264,7 +257,6 @@ def test_s1_real_tcp_udp_and_asyncio_zero_unauthorized_bytes(tmp_path: Path) -> 
         assert summary["measured_bytes_sent"] == 0
         assert "accounting_note" in summary
 
-        # Now explicitly allowlist 127.0.0.1: real connection succeeds and bytes are recorded.
         allow_policy = EgressPolicy(allowlist=("127.0.0.1",), allow_loopback=False)
         allow_guard = EgressGuard(allow_policy, ledger, default_surface="socket")
         with allow_guard.activate(), egress_context(run_id="run-s1-test"):
@@ -286,7 +278,6 @@ def test_s1_real_tcp_udp_and_asyncio_zero_unauthorized_bytes(tmp_path: Path) -> 
         )
 
 
-# 3. Real subprocess + live loopback EgressProxyServer S1 verification
 
 
 def test_s1_real_subprocess_blocked_by_proxy_and_sitecustomize(tmp_path: Path) -> None:
@@ -322,7 +313,6 @@ def test_s1_real_subprocess_blocked_by_proxy_and_sitecustomize(tmp_path: Path) -
         assert "raw_blocked:" in proc.stdout
         assert "http_allowed" not in proc.stdout
         assert "raw_allowed" not in proc.stdout
-        # Real OS HTTP server received literally zero requests and zero bytes.
         assert srv.requests == []
         assert srv.bytes_received == 0
 
@@ -335,7 +325,6 @@ def test_s1_real_egress_proxy_enforces_allowlist_and_records_bytes(tmp_path: Pat
     ledger = NetworkLedger(tmp_path / "proxy_ledger.jsonl")
 
     with _CountingHTTPServer() as srv:
-        # 1. Proxy with empty default-deny policy blocks request with 403 and 0 upstream bytes.
         deny_policy = EgressPolicy(default_deny=True, allow_loopback=False)
         with EgressProxyServer(deny_policy, ledger, surface="subprocess") as proxy:
             opener = urllib.request.build_opener(
@@ -348,7 +337,6 @@ def test_s1_real_egress_proxy_enforces_allowlist_and_records_bytes(tmp_path: Pat
         assert srv.requests == []
         assert srv.bytes_received == 0
 
-        # 2. Proxy with 127.0.0.1 allowlisted forwards request and logs bytes sent.
         allow_policy = EgressPolicy(allowlist=("127.0.0.1",), allow_loopback=False)
         with EgressProxyServer(allow_policy, ledger, surface="subprocess") as proxy:
             opener = urllib.request.build_opener(
@@ -373,7 +361,6 @@ def test_s1_real_egress_proxy_connect_tunnel_blocks_and_allows(tmp_path: Path) -
     ledger = NetworkLedger(tmp_path / "connect_ledger.jsonl")
 
     with _CountingTCPServer() as srv:
-        # 1. Blocked CONNECT -> 403 Forbidden, 0 bytes reach TCP server.
         deny_policy = EgressPolicy(offline_mode=True, allow_loopback=False)
         with (
             EgressProxyServer(deny_policy, ledger, surface="subprocess") as proxy,
@@ -389,7 +376,6 @@ def test_s1_real_egress_proxy_connect_tunnel_blocks_and_allows(tmp_path: Path) -
         assert srv.connections == 0
         assert srv.bytes_received == 0
 
-        # 2. Allowed CONNECT -> 200 Connection Established, bytes forwarded and logged.
         allow_policy = EgressPolicy(allowlist=("127.0.0.1",), allow_loopback=False)
         with (
             EgressProxyServer(allow_policy, ledger, surface="subprocess") as proxy,
@@ -460,8 +446,6 @@ def test_subprocess_sitecustomize_fails_closed_without_isaac_on_pythonpath(tmp_p
             ledger=ledger,
             sitecustomize_dir=site_dir,
         )
-        # Place a shadow `isaac` package ahead of site-packages so `import isaac`
-        # deterministically fails even in editable (`pip install -e .`) environments.
         shadow_pkg = tmp_path / "shadow" / "isaac"
         shadow_pkg.mkdir(parents=True)
         (shadow_pkg / "__init__.py").write_text(
@@ -512,8 +496,6 @@ def test_subprocess_netns_wrapping_cooperative_honesty_and_cron_script(
 ) -> None:
     offline_with_loopback = EgressPolicy(offline_mode=True, allow_loopback=True)
 
-    # 1. When Linux netns is available, offline mode MUST wrap in `unshare -rn`
-    # even with allow_loopback=True.
     monkeypatch.setattr(egress_mod, "supports_linux_netns_isolation", lambda: True)
     cmd_netns, _env, mode_netns = prepare_subprocess_egress(
         [sys.executable, "-c", "print('ok')"],
@@ -530,8 +512,6 @@ def test_subprocess_netns_wrapping_cooperative_honesty_and_cron_script(
     assert status_netns["mode"] == "netns"
     assert status_netns["os_enforced"] is True
 
-    # 2. When netns is unavailable, isolation reports cooperative honestly;
-    # python -I still hits proxy for HTTP.
     monkeypatch.setattr(egress_mod, "supports_linux_netns_isolation", lambda: False)
     status_coop = subprocess_isolation_status(offline_with_loopback)
     assert status_coop["mode"] == "cooperative"
@@ -560,7 +540,6 @@ def test_subprocess_netns_wrapping_cooperative_honesty_and_cron_script(
         assert srv.requests == []
         assert srv.bytes_received == 0
 
-    # 3. cron_engine._run_script must run the wrapped command with shell=False (not shell=True).
     from isaac.background import cron_engine
 
     monkeypatch.setenv("ISAAC_EGRESS_OFFLINE_MODE", "true")
@@ -589,21 +568,17 @@ def test_runtime_entry_point_blocks_unwired_smtp_client_in_offline_mode(
     monkeypatch.setenv("ISAAC_EGRESS_OFFLINE_MODE", "true")
     clear_settings_cache()
 
-    # 1. Real CLI entry point activates runtime EgressGuard automatically.
     runner = CliRunner()
     res = runner.invoke(app, ["network", "status", "--json"])
     assert res.exit_code == 0, res.output
     assert runtime_egress_guard_active() is True
 
-    # An unwired stdlib smtplib.SMTP client targeting an external host is blocked
-    # before any socket opens.
     with pytest.raises(EgressBlockedError):
         smtplib.SMTP("smtp.example.com", 587, timeout=2)
 
     entries = NetworkLedger(isolated_egress).read_entries(decision="block")
     assert any(e["host"] == "smtp.example.com" for e in entries)
 
-    # 2. Against a real listening TCP server (allow_loopback=False), smtplib delivers 0 bytes.
     with _CountingTCPServer() as srv:
         activate_runtime_egress_guard(
             policy=EgressPolicy(offline_mode=True, allow_loopback=False),
@@ -614,14 +589,12 @@ def test_runtime_entry_point_blocks_unwired_smtp_client_in_offline_mode(
         assert srv.connections == 0
         assert srv.bytes_received == 0
 
-    # 3. Switching back to default-allow cleanly deactivates the process-wide guard.
     monkeypatch.setenv("ISAAC_EGRESS_OFFLINE_MODE", "false")
     clear_settings_cache()
     activate_runtime_egress_guard()
     assert runtime_egress_guard_active() is False
 
 
-# 4. Surface integration: Browser, MCP, TTS (edge-tts & cloud), Web fetch/search
 
 
 @pytest.mark.asyncio
@@ -634,7 +607,6 @@ async def test_browser_surface_enforces_offline_and_allowlist(
     monkeypatch.setattr(asyncio.BaseEventLoop, "getaddrinfo", _fake_getaddrinfo)
     tool = BrowserTool()
 
-    # Offline mode blocks browser navigation and logs decision="block".
     monkeypatch.setenv("ISAAC_EGRESS_OFFLINE_MODE", "true")
     clear_settings_cache()
     with pytest.raises(EgressBlockedError):
@@ -648,7 +620,6 @@ async def test_browser_surface_enforces_offline_and_allowlist(
     await tool._route_request(fake_route)
     assert aborted == ["blockedbyclient"]
 
-    # Allowlist mode allows listed host and blocks unlisted host.
     monkeypatch.setenv("ISAAC_EGRESS_OFFLINE_MODE", "false")
     monkeypatch.setenv("ISAAC_EGRESS_ALLOWLIST", '["docs.python.org"]')
     clear_settings_cache()
@@ -741,7 +712,6 @@ def test_web_fetch_and_web_search_blocked_in_offline_mode(
     assert len(ledger.read_entries(surface="web_search", decision="block")) == 1
 
 
-# 5. User-visible CLI: isaac network status / ledger
 
 
 def test_cli_network_status_and_ledger_commands(

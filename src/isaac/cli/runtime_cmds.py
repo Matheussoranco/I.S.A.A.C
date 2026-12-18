@@ -1,4 +1,3 @@
-"""Core runtime, UI, server, model, and diagnostic CLI commands."""
 
 from __future__ import annotations
 
@@ -10,18 +9,15 @@ from isaac.cli.common import setup_logging as _setup_logging
 
 
 def register(app: typer.Typer) -> None:
-    """Register commands on the root Typer *app*."""
 
     @app.command()
     def run(
         verbose: bool = typer.Option(False, "--verbose", "-v", help="Enable debug logging."),
         classic: bool = typer.Option(False, "--classic", help="Use the classic plain-text REPL."),
     ) -> None:
-        """Start the interactive cognitive loop (REPL)."""
         _setup_logging(verbose)
 
         if classic:
-            # Legacy plain-text REPL
             from isaac.background.heartbeat import start_scheduler, stop_scheduler
             from isaac.core.graph import build_and_run
             from isaac.tools import register_all_tools
@@ -54,16 +50,6 @@ def register(app: typer.Typer) -> None:
         ),
         verbose: bool = typer.Option(False, "--verbose", "-v", help="Enable debug logging."),
     ) -> None:
-        """Run the autonomous tool-use agent on a single task (Claude-Code style).
-
-        The agent is given the full built-in toolbox — web search, a persistent
-        browser, a Python runner, and a sandboxed file workspace — and iterates
-        (call tool → observe → decide) until it produces a final answer.
-
-        Example::
-
-            isaac agent "Find the current stable Python version and save it to version.txt"
-        """
         _setup_logging(verbose)
 
         try:
@@ -114,9 +100,6 @@ def register(app: typer.Typer) -> None:
         register_all_tools()
         only = [t.strip() for t in tools_csv.split(",") if t.strip()] or None
 
-        # Human-in-the-loop approval when a terminal is attached. ``--auto-approve``
-        # waives only read/reversible approvals (the policy does that); irreversible
-        # calls still reach this prompt, which shows the exact arguments (T06, #79).
         def _ask_approval(name: str, args: Any, risk: Any) -> bool:
             from isaac.security.approval import format_approval_request
 
@@ -154,8 +137,6 @@ def register(app: typer.Typer) -> None:
             typer.echo("\n=== RESULT ===")
             typer.echo(result.output or "(no output)")
 
-        # Surface tool-call reliability only when something actually went wrong;
-        # on a clean run this line is noise.
         health = result.health
         if health.malformed:
             _echo(
@@ -179,7 +160,6 @@ def register(app: typer.Typer) -> None:
         no_open: bool = typer.Option(False, "--no-open", help="Do not open a browser tab."),
         verbose: bool = typer.Option(False, "--verbose", "-v"),
     ) -> None:
-        """Start the graphical chat, activity, and live-browser interface."""
         _setup_logging(verbose)
         try:
             import uvicorn
@@ -224,7 +204,6 @@ def register(app: typer.Typer) -> None:
     def desktop_command(
         verbose: bool = typer.Option(False, "--verbose", "-v"),
     ) -> None:
-        """Start I.S.A.A.C. in a native desktop window."""
         _setup_logging(verbose)
         from isaac.interfaces.desktop_app import run_desktop_app
 
@@ -239,7 +218,6 @@ def register(app: typer.Typer) -> None:
     def serve(
         verbose: bool = typer.Option(False, "--verbose", "-v"),
     ) -> None:
-        """Start the Telegram gateway + heartbeat scheduler (daemon mode)."""
         _setup_logging(verbose)
         import asyncio
 
@@ -262,11 +240,6 @@ def register(app: typer.Typer) -> None:
     def mcp_serve(
         verbose: bool = typer.Option(False, "--verbose", "-v", help="Enable debug logging."),
     ) -> None:
-        """Run the MCP stdio server — expose I.S.A.A.C. as a Claude tool provider.
-
-        Add to Claude Code via:
-            claude mcp add isaac -- isaac mcp-serve
-        """
         _setup_logging(verbose)
         from isaac.mcp.server import run_server
 
@@ -302,8 +275,6 @@ def register(app: typer.Typer) -> None:
             agent = build_default_agent(max_iterations=max_iters, auto_approve=auto_approve)
             result = agent.run(q, attachments=info["attachments"])
         except Exception as exc:
-            # No LLM configured (no Ollama model / no API key): still useful —
-            # show the local parse plus how to enable the agent.
             typer.echo(info["text"][:8000])
             typer.echo(f"\n[agent unavailable: {exc}]")
             typer.echo("Tip: pull a local model (ollama pull nemotron-3-nano:4b) or set")
@@ -323,14 +294,6 @@ def register(app: typer.Typer) -> None:
             False, "--download-memory-model", help="Download the memory search model (83 MB)."
         ),
     ) -> None:
-        """Preflight check: Python, settings, Ollama, Docker, and optional extras.
-
-        Exits non-zero only when a *core* requirement is broken; missing
-        optional capabilities are reported as warnings with the fix.
-        With ``--strict``, unknown ``ISAAC_*`` variables (probable typos —
-        e.g. ``ISAAC_TIMEOUT`` instead of ``ISAAC_SANDBOX_TIMEOUT_SECONDS``)
-        are reported as failures.
-        """
         _setup_logging()
         from isaac.doctor import has_failures, run_checks
 
@@ -349,12 +312,6 @@ def register(app: typer.Typer) -> None:
 
     @app.command(name="providers")
     def providers_cmd() -> None:
-        """List available providers and detect locally-installed models.
-
-        Named ``providers`` rather than ``models``: since 1.4.0 ``isaac models``
-        is the preset ladder, and registering both under one name silently
-        shadowed whichever lost the race.
-        """
         _setup_logging()
         from isaac.config.settings import settings
         from isaac.llm.providers import LOCAL_PROVIDERS, PROVIDERS
@@ -381,18 +338,6 @@ def register(app: typer.Typer) -> None:
         name: str = typer.Argument("", help="Preset name for 'show' / 'use'."),
         json_only: bool = typer.Option(False, "--json", help="Machine-readable output."),
     ) -> None:
-        """Inspect and apply the good/better/best model presets.
-
-        Each preset pins a model *and* the loop settings that model needs — a
-        4B model wants constrained decoding and self-consistency; a frontier
-        model is only slowed down by them.
-
-        Example::
-
-            isaac models list
-            isaac models show good
-            isaac models use better
-        """
         import json as _json
 
         from isaac.llm.presets import (
@@ -442,8 +387,6 @@ def register(app: typer.Typer) -> None:
                     typer.echo(f"  {key}={value}")
                 return
 
-            # 'use' — presets are per-process, so print the .env block rather
-            # than pretend a child process inherits this one's environment.
             typer.echo(f"# Add to your .env to activate the '{preset.name}' preset:")
             for key, value in preset.as_env().items():
                 typer.echo(f"{key}={value}")

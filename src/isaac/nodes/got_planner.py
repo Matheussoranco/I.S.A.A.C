@@ -1,14 +1,3 @@
-"""Graph-of-Thought (GoT) Planner — DAG-based plan decomposition and execution.
-
-Extends the sequential :class:`PlanStep` list into a proper DAG where:
-- Steps can have multiple dependencies (fan-in).
-- Steps can have multiple dependents (fan-out).
-- Parallel-ready steps are activated simultaneously.
-- Critical-path analysis guides resource allocation.
-
-The GoT planner wraps the LLM planner output into a ``PlanDAG`` and
-exposes helper queries used by the graph builder and transitions.
-"""
 
 from __future__ import annotations
 
@@ -24,7 +13,6 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class PlanDAG:
-    """DAG representation of a multi-step plan."""
 
     steps: list[PlanStep] = field(default_factory=list)
 
@@ -74,13 +62,11 @@ class PlanDAG:
             logger.warning("PlanDAG: removed cyclic dependency '%s' → '%s'.", source, target)
 
     def refresh(self) -> None:
-        """Re-sync internal graph after step status mutations."""
         for step in self.steps:
             if step.id in self._graph:
                 self._graph.nodes[step.id]["status"] = step.status
 
     def ready_steps(self) -> list[PlanStep]:
-        """Return all steps whose dependencies are satisfied and status is pending."""
         ready: list[PlanStep] = []
         for step in self.steps:
             if step.status != "pending":
@@ -95,7 +81,6 @@ class PlanDAG:
         return ready
 
     def activate_ready(self, limit: int | None = None) -> list[PlanStep]:
-        """Mark ready steps as ``"active"`` and return them."""
         ready = self.ready_steps()
         if limit is not None:
             ready = ready[: max(limit, 0)]
@@ -106,7 +91,6 @@ class PlanDAG:
         return ready
 
     def topological_order(self) -> list[str]:
-        """Return step IDs in topological order (respecting dependencies)."""
         try:
             return list(nx.topological_sort(self._graph))
         except nx.NetworkXUnfeasible:
@@ -114,19 +98,16 @@ class PlanDAG:
             return [s.id for s in self.steps]
 
     def critical_path(self) -> list[str]:
-        """Return the longest path through the DAG (critical path)."""
         try:
             return nx.dag_longest_path(self._graph)
         except nx.NetworkXUnfeasible:
             return [s.id for s in self.steps]
 
     def parallelism_level(self) -> int:
-        """Maximum number of steps that can execute concurrently (max anti-chain width)."""
         ready = self.ready_steps()
         return max(len(ready), 1)
 
     def is_complete(self) -> bool:
-        """All steps are done or failed."""
         return all(s.status in ("done", "failed") for s in self.steps)
 
     def pending_count(self) -> int:
@@ -136,20 +117,17 @@ class PlanDAG:
         return sum(1 for s in self.steps if s.status == "active")
 
     def get_step(self, step_id: str) -> PlanStep | None:
-        """Lookup a step by id."""
         for s in self.steps:
             if s.id == step_id:
                 return s
         return None
 
     def dependents(self, step_id: str) -> list[str]:
-        """Return IDs of steps that depend on ``step_id``."""
         if step_id in self._graph:
             return list(self._graph.successors(step_id))
         return []
 
     def to_context_string(self) -> str:
-        """Serialise the plan DAG into a compact text block for LLM prompts."""
         lines = [f"Plan DAG ({len(self.steps)} steps):"]
         for step_id in self.topological_order():
             step = self.get_step(step_id)
@@ -163,5 +141,4 @@ class PlanDAG:
 
 
 def build_plan_dag(steps: list[PlanStep]) -> PlanDAG:
-    """Convenience factory for creating a PlanDAG from step list."""
     return PlanDAG(steps=steps)

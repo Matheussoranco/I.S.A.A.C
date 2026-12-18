@@ -1,23 +1,3 @@
-"""Discord Gateway — bidirectional operator interface via discord.py (optional dep).
-
-Install with ``pip install discord.py``.
-
-Environment
------------
-DISCORD_BOT_TOKEN     — required; bot token from the Discord developer portal.
-DISCORD_ALLOWED_USERS — required comma-separated allowlist of Discord user IDs
-                        (also reads ``ISAAC_DISCORD_ALLOWED_USERS``). Fail-closed:
-                        when empty or unset, all incoming messages are rejected.
-DISCORD_CHANNEL_IDS   — optional comma-separated allowlist of channel IDs the
-                        bot responds in (in addition to DMs and @mentions, still
-                        restricted to ``DISCORD_ALLOWED_USERS``).
-
-Behaviour
----------
-* Bots (including itself) are ignored.
-* Only users in ``DISCORD_ALLOWED_USERS`` may interact (fail-closed).
-* Responds to authorised users in DMs, on @mention, or in ``DISCORD_CHANNEL_IDS``.
-"""
 
 from __future__ import annotations
 
@@ -32,7 +12,6 @@ logger = logging.getLogger(__name__)
 
 @Gateway.register("discord")
 class DiscordGateway(Gateway):
-    """Discord gateway built on discord.py (lazily imported)."""
 
     def __init__(
         self,
@@ -71,7 +50,6 @@ class DiscordGateway(Gateway):
         return "discord"
 
     async def send_message(self, channel_id: str, text: str) -> None:
-        """Send a message to a Discord channel (discord.py is lazy-loaded)."""
         import discord  # noqa: F401 — ensures the optional dep is present
 
         if self._client is None:
@@ -79,7 +57,6 @@ class DiscordGateway(Gateway):
         channel = self._client.get_channel(int(channel_id))
         if channel is None:
             channel = await self._client.fetch_channel(int(channel_id))
-        # Discord messages are capped at 2000 chars.
         for chunk in [text[i : i + 1999] for i in range(0, len(text), 1999)] or [""]:
             await channel.send(chunk)
 
@@ -102,7 +79,6 @@ class DiscordGateway(Gateway):
         return str(message.channel.id) in self._channel_ids
 
     async def start(self) -> None:
-        """Connect to Discord and run the event loop until stopped."""
         from isaac.security.egress import activate_runtime_egress_guard
 
         activate_runtime_egress_guard()
@@ -163,7 +139,6 @@ class DiscordGateway(Gateway):
             self._client = None
 
     async def stop(self) -> None:
-        """Gracefully disconnect from Discord."""
         self._running = False
         if self._client is not None:
             try:

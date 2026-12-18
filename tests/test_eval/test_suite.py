@@ -1,4 +1,3 @@
-"""Tests for suite loading and hashing."""
 
 from __future__ import annotations
 

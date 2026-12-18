@@ -1,4 +1,3 @@
-"""Tests for the Sandbox node (mocked Docker)."""
 
 from __future__ import annotations
 

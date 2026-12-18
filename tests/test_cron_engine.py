@@ -1,4 +1,3 @@
-"""Tests for the Cron Engine module."""
 
 from __future__ import annotations
 
@@ -132,7 +131,7 @@ class TestCronIsDue:
         task = CronTask(schedule="* * * * *", last_run="")
         try:
             result = _is_due(task)
-            assert result  # Never ran => due
+            assert result
         except ImportError:
             pytest.skip("croniter not installed")
 

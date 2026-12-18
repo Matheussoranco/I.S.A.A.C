@@ -1,4 +1,3 @@
-"""Real-desktop tools are bounded, observable, and approval-gated."""
 
 from __future__ import annotations
 

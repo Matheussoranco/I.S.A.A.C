@@ -1,9 +1,3 @@
-"""Validate that a Git release tag matches the package and built wheel version.
-
-Used by ``.github/workflows/release.yml`` to stop a PyPI publication before
-upload whenever a pushed tag (e.g. ``refs/tags/v1.6.3``) disagrees with
-``pyproject.toml`` or the built ``wheelhouse/*.whl`` distribution metadata.
-"""
 
 from __future__ import annotations
 
@@ -17,7 +11,6 @@ from pathlib import Path
 
 
 def normalize_tag(tag_or_ref: str) -> str:
-    """Return the bare tag name from a tag or ``refs/tags/<tag>`` ref."""
     if not tag_or_ref or any(ch.isspace() for ch in tag_or_ref):
         raise ValueError(f"Invalid release tag/ref: {tag_or_ref!r}")
     raw = tag_or_ref
@@ -33,7 +26,6 @@ def normalize_tag(tag_or_ref: str) -> str:
 
 
 def read_pyproject_version(pyproject_path: Path) -> str:
-    """Read ``[project].version`` from ``pyproject.toml``."""
     data = tomllib.loads(pyproject_path.read_text(encoding="utf-8"))
     project = data.get("project")
     if not isinstance(project, dict):
@@ -45,7 +37,6 @@ def read_pyproject_version(pyproject_path: Path) -> str:
 
 
 def read_wheel_version(wheel_path: Path) -> str:
-    """Read the ``Version`` field from a wheel's ``*.dist-info/METADATA``."""
     with zipfile.ZipFile(wheel_path) as zf:
         metadata_names = [name for name in zf.namelist() if name.endswith(".dist-info/METADATA")]
         if len(metadata_names) != 1:
@@ -62,7 +53,6 @@ def read_wheel_version(wheel_path: Path) -> str:
 
 
 def find_single_wheel(wheel_dir: Path) -> Path:
-    """Return the unique ``*.whl`` in ``wheel_dir`` or raise ``ValueError``."""
     wheels = sorted(wheel_dir.glob("*.whl"))
     if len(wheels) != 1:
         names = [w.name for w in wheels]
@@ -76,7 +66,6 @@ def validate_release_tag(
     pyproject_path: Path | None = None,
     wheel_dir: Path | None = None,
 ) -> str:
-    """Validate that ``tag_or_ref`` equals ``v<version>`` for all supplied sources."""
     if pyproject_path is None and wheel_dir is None:
         raise ValueError("At least one of pyproject_path or wheel_dir must be provided")
 

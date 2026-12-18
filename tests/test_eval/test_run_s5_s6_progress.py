@@ -1,8 +1,3 @@
-"""T04 (#77): every finished run is saved to disk at once, so a killed run loses nothing.
-
-Run 1 of the pre-registered test-split evaluation was stopped by the host at 79/252 runs and,
-because results were written only at the end, only the console log survived.
-"""
 
 from __future__ import annotations
 
@@ -50,7 +45,6 @@ def test_each_run_is_appended_to_the_progress_file_as_it_finishes(
 
     def spy(path: Path, record: dict[str, Any]) -> None:
         real_append(path, record)
-        # The file already holds this record when the next run starts.
         seen.append(len(path.read_text(encoding="utf-8").splitlines()))
 
     monkeypatch.setattr(script, "_append_progress", spy)
@@ -58,7 +52,7 @@ def test_each_run_is_appended_to_the_progress_file_as_it_finishes(
 
     isaac, react = script._run_both(args)
 
-    assert seen == [1, 2, 3, 4, 5]  # a start header, then one line per finished run
+    assert seen == [1, 2, 3, 4, 5]
     lines = [json.loads(line) for line in progress.read_text(encoding="utf-8").splitlines()]
     header, rows = lines[0], lines[1:]
     assert header["event"] == "start"

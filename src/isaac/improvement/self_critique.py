@@ -1,10 +1,3 @@
-"""Self-critique — periodic meta-reflection on overall agent performance.
-
-The agent points its strong model at its own performance dataset and
-asks: *what is failing, and what should change?*  The output is a
-plain-text "improvement note" appended to long-term memory and surfaced
-to the user when they run ``isaac improve --report``.
-"""
 
 from __future__ import annotations
 
@@ -47,7 +40,6 @@ ACTION: <one specific recommendation>
 
 
 def build_critique() -> CritiqueReport:
-    """Generate one self-critique cycle and return the result."""
     from isaac.improvement.performance import get_tracker
 
     tracker = get_tracker()
@@ -118,7 +110,6 @@ def build_critique() -> CritiqueReport:
         improvement_note=action or text,
     )
 
-    # Mirror to long-term memory for the next planning cycle
     try:
         from isaac.memory.long_term import get_long_term_memory
 

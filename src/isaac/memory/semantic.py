@@ -1,11 +1,3 @@
-"""Semantic Memory — knowledge graph backed by NetworkX + SQLite.
-
-Stores factual knowledge as a directed graph of (subject, predicate, object)
-triples with confidence scores, timestamps, and provenance.  Supports
-transitive inference for reasoning without LLM calls.
-
-Persistence: SQLite at ``~/.isaac/memory/semantic.db``.
-"""
 
 from __future__ import annotations
 
@@ -31,7 +23,6 @@ def _fact_id(subject: str, predicate: str, object: str) -> str:
 
 @dataclass
 class Fact:
-    """A single knowledge triple."""
 
     subject: str
     predicate: str
@@ -42,7 +33,6 @@ class Fact:
     vector_id: str = ""
 
     def to_dict(self) -> dict[str, Any]:
-        """Serialise to a plain dictionary."""
         return {
             "subject": self.subject,
             "predicate": self.predicate,
@@ -55,7 +45,6 @@ class Fact:
 
 
 class SemanticMemory:
-    """Knowledge graph backed by NetworkX with SQLite persistence."""
 
     def __init__(self, db_path: Path | None = None) -> None:
         if db_path is None:
@@ -67,7 +56,6 @@ class SemanticMemory:
         self._graph: nx.MultiDiGraph = nx.MultiDiGraph()
         self._conn: sqlite3.Connection | None = None
 
-        # ChromaDB — optional; if unavailable we fall back to exact-match only
         self._chroma_client: Any = None
         self._chroma_collection: Any = None
         try:
@@ -87,7 +75,6 @@ class SemanticMemory:
 
         self._init_db()
         self._load_from_db()
-        # Facts saved before the model was installed are not indexed yet.
         collection = self._chroma_collection
         if collection is not None and collection.count() < self._graph.number_of_edges():
             self._index_facts([(s, p, o) for s, o, p in self._graph.edges(keys=True)])
@@ -137,10 +124,8 @@ class SemanticMemory:
         confidence: float = 1.0,
         source: str = "",
     ) -> None:
-        """Add or update a fact in the knowledge graph."""
         from isaac.security.secret_broker import scrub
 
-        # T09: memory never stores a configured secret.
         subject, predicate, object, source = (
             scrub(subject),
             scrub(predicate),
@@ -185,7 +170,6 @@ class SemanticMemory:
             logger.warning("SemanticMemory: facts saved without an embedding: %s", exc)
 
     def search_similar_facts(self, query: str, top_k: int = 5) -> list[Fact]:
-        """Search for facts semantically similar to the given query."""
         if self._chroma_collection is None:
             logger.debug("Chroma collection not initialized — semantic search unavailable.")
             return []
@@ -215,7 +199,6 @@ class SemanticMemory:
         predicate: str | None = None,
         object: str | None = None,
     ) -> list[Fact]:
-        """Query facts matching the given filters."""
         results: list[Fact] = []
         for u, v, edge_pred, data in self._graph.edges(keys=True, data=True):
             if subject is not None and u != subject:
@@ -237,7 +220,6 @@ class SemanticMemory:
         return results
 
     def get_fact(self, subject: str, predicate: str, object: str) -> Fact | None:
-        """Return a single fact by exact triple, or ``None``."""
         data = self._graph.get_edge_data(subject, object, key=predicate)
         if data is None:
             return None
@@ -251,7 +233,6 @@ class SemanticMemory:
         )
 
     def all_facts(self) -> list[Fact]:
-        """Return every stored fact."""
         return self.query_facts()
 
     def infer_transitive(
@@ -260,7 +241,6 @@ class SemanticMemory:
         predicate: str,
         depth: int = 3,
     ) -> list[Fact]:
-        """Infer transitive relationships up to ``depth`` hops."""
         results: list[Fact] = []
         visited: set[str] = set()
         queue: list[tuple[str, int]] = [(subject, 0)]
@@ -288,7 +268,6 @@ class SemanticMemory:
         return results
 
     def get_entity_context(self, entity: str) -> list[Fact]:
-        """Get all facts related to an entity (as subject or object)."""
         results: list[Fact] = []
 
         for _u, v, key, data in self._graph.out_edges(entity, keys=True, data=True):
@@ -314,7 +293,6 @@ class SemanticMemory:
         return results
 
     def contradicts(self, subject: str, predicate: str, object: str) -> bool:
-        """Check if a new fact contradicts existing knowledge."""
         existing = self.query_facts(subject=subject, predicate=predicate)
         return any(fact.object != object and fact.confidence >= 0.8 for fact in existing)
 
@@ -325,12 +303,6 @@ class SemanticMemory:
         prune_below: float = 0.15,
         exclude: set[tuple[str, str, str]] | None = None,
     ) -> int:
-        """Decay confidence of stale facts and prune those below ``prune_below``.
-
-        Facts in ``exclude`` (``(subject, predicate, object)`` triples touched
-        during this pass) keep their confidence.  Changes are persisted to
-        SQLite and ChromaDB.  Returns the number of pruned facts.
-        """
         excluded = exclude or set()
         updates: list[tuple[float, str, str, str]] = []
         deletions: list[tuple[str, str, str]] = []
@@ -372,7 +344,6 @@ class SemanticMemory:
         return len(deletions)
 
     def to_context_string(self, max_facts: int = 50) -> str:
-        """Compact string representation for LLM prompts."""
         facts = self.all_facts()[:max_facts]
         if not facts:
             return "No knowledge available."
@@ -382,7 +353,6 @@ class SemanticMemory:
         )
 
     def graph_snapshot(self) -> dict[str, Any]:
-        """Return nodes and predicate-keyed edges for dashboards and tooling."""
         return {
             "nodes": [str(node) for node in self._graph.nodes],
             "edges": [
@@ -393,16 +363,13 @@ class SemanticMemory:
 
     @property
     def size(self) -> int:
-        """Number of facts in the knowledge graph."""
         return self._graph.number_of_edges()
 
     @property
     def entity_count(self) -> int:
-        """Number of unique entities."""
         return self._graph.number_of_nodes()
 
     def close(self) -> None:
-        """Close the SQLite connection."""
         if self._conn is not None:
             self._conn.close()
             self._conn = None
@@ -412,7 +379,6 @@ _semantic_memory: SemanticMemory | None = None
 
 
 def get_semantic_memory() -> SemanticMemory:
-    """Return the session-scoped semantic memory singleton."""
     global _semantic_memory
     if _semantic_memory is None:
         _semantic_memory = SemanticMemory()
@@ -420,7 +386,6 @@ def get_semantic_memory() -> SemanticMemory:
 
 
 def reset_semantic_memory() -> None:
-    """Reset the singleton (used in tests)."""
     global _semantic_memory
     if _semantic_memory is not None:
         _semantic_memory.close()

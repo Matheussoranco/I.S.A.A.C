@@ -1,8 +1,3 @@
-"""Email Tool — IMAP / SMTP with optional OAuth2.
-
-Send operations carry risk_level 4 and always require approval.
-Content of outgoing messages is passed through the Guard node.
-"""
 
 from __future__ import annotations
 
@@ -117,7 +112,6 @@ def _send_smtp(cfg: dict[str, Any], to_addr: str, subject: str, body: str) -> No
 
 
 class EmailReadTool(IsaacTool):
-    """Read emails via IMAP."""
 
     name = "email_read"
     effect = Effect.READ
@@ -134,7 +128,6 @@ class EmailReadTool(IsaacTool):
     }
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        """Fetch recent emails."""
         cfg = _email_settings()
         if not cfg.get("imap_host") or not cfg.get("imap_user"):
             return ToolResult(
@@ -161,7 +154,6 @@ class EmailReadTool(IsaacTool):
 
 
 class EmailSendTool(IsaacTool):
-    """Send an email via SMTP.  Risk 4 — always requires approval."""
 
     name = "email_send"
     effect = Effect.IRREVERSIBLE
@@ -180,7 +172,6 @@ class EmailSendTool(IsaacTool):
     }
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        """Send an email."""
         cfg = _email_settings()
         if not cfg.get("smtp_host") or not cfg.get("smtp_user"):
             return ToolResult(
@@ -213,12 +204,6 @@ class EmailSendTool(IsaacTool):
             return ToolResult(success=False, error=str(exc))
 
     async def _guard_screen(self, text: str) -> str:
-        """Run outgoing text through the prompt-injection guard.
-
-        If the guard flags suspicious content the text is returned unchanged
-        but a warning is logged.  The guard is best-effort — import errors
-        are silently ignored.
-        """
         try:
             from isaac.nodes.guard import PromptInjectionGuard
 

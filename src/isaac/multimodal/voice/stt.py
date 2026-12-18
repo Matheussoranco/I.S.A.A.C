@@ -1,8 +1,3 @@
-"""Speech-to-Text (STT) management.
-
-Local faster-whisper by default; cloud providers are only added when
-explicitly requested via ``cloud_priority`` (never as a silent fallback).
-"""
 
 import logging
 from pathlib import Path
@@ -17,13 +12,11 @@ logger = logging.getLogger(__name__)
 
 
 class STTProvider(Protocol):
-    """Interface for an STT provider."""
 
     def transcribe(self, audio_path: Path) -> str: ...
 
 
 class LocalWhisperProvider:
-    """Local STT using faster-whisper."""
 
     def __init__(
         self,
@@ -47,7 +40,6 @@ class LocalWhisperProvider:
 
 
 class OpenAISTTProvider:
-    """Cloud STT through the OpenAI audio-transcriptions endpoint."""
 
     def __init__(self, api_key: str, model: str = "whisper-1") -> None:
         if not api_key:
@@ -64,7 +56,6 @@ class OpenAISTTProvider:
 
 
 class STTManager:
-    """Manages a priority chain of STT providers."""
 
     def __init__(
         self,
@@ -100,7 +91,6 @@ class STTManager:
         return None
 
     def transcribe(self, audio_path: str | Path) -> str:
-        """Transcribe audio using the first available provider in the chain."""
         audio_path = Path(audio_path)
         if not audio_path.exists():
             raise FileNotFoundError(f"Audio file not found: {audio_path}")
@@ -129,7 +119,6 @@ _stt_manager: STTManager | None = None
 
 
 def get_stt() -> STTManager:
-    """Singleton-like getter for STT manager, honoring the voice settings."""
     global _stt_manager
     if _stt_manager is None:
         from isaac.config.settings import get_settings
@@ -147,7 +136,6 @@ def get_stt() -> STTManager:
 
 
 def is_stt_available() -> bool:
-    """Check whether at least one real STT backend is configured."""
     from isaac.config.settings import get_settings
 
     if not get_settings().voice_enabled:

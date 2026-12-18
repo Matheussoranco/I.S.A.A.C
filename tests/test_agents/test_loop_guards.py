@@ -1,4 +1,3 @@
-"""Tests for the Phase 1.3 (Hermes-mirror) loop guards in AgentLoop."""
 
 from __future__ import annotations
 
@@ -13,7 +12,6 @@ from tests.test_agents.test_agent_loop import FakeLLM, _tool_call
 
 
 class StaticTool(IsaacTool):
-    """Always succeeds with the same output — never makes progress."""
 
     name = "static"
     effect = Effect.READ
@@ -52,9 +50,6 @@ class DistinctTool(IsaacTool):
 
 class TestNoProgressGuard:
     def test_no_progress_streak_triggers_on_static_output(self) -> None:
-        # Every call uses fresh args (so the repeat-bounce never fires) but the
-        # tool always returns the identical output -> no iteration makes
-        # progress -> bail at the no-progress limit (default 5).
         tool = StaticTool()
         llm = FakeLLM(
             [
@@ -69,7 +64,7 @@ class TestNoProgressGuard:
 
         assert result.stopped_reason == "no_progress"
         assert result.no_progress_streak >= 5
-        assert result.iterations == 6  # first iteration made progress, then 5 stale
+        assert result.iterations == 6
         assert tool.calls == 6
         assert result.success is False
 
@@ -102,10 +97,8 @@ class TestRepeatCallBounce:
         result = AgentLoop([tool], llm=llm, max_iterations=20).run("repeat")
 
         assert result.stopped_reason == "final"
-        # Only the first two identical calls executed; the third was bounced.
         assert tool.calls == 2
         assert result.tool_call_count == 2
-        # The steering observation was fed back to the model.
         steering = [
             m
             for m in result.messages

@@ -1,8 +1,3 @@
-"""Tests for the ``isaac doctor`` preflight checks.
-
-Ollama reachability is stubbed by the autouse ``stub_ollama`` fixture, so
-these run offline even though Ollama is the default provider.
-"""
 
 from __future__ import annotations
 

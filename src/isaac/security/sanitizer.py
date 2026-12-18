@@ -1,17 +1,3 @@
-"""I/O Sanitization — clean all text crossing the agent boundary.
-
-Provides functions to sanitize:
-- **Input**: user messages, tool outputs, external API responses.
-- **Output**: LLM-generated text before it reaches tools, emails, files.
-
-Defences
---------
-1. Strip ANSI escape sequences.
-2. Neutralise Markdown/HTML injection vectors.
-3. Enforce maximum length limits.
-4. Remove null bytes and other control characters.
-5. Validate and sanitize file paths against traversal attacks.
-"""
 
 from __future__ import annotations
 
@@ -44,8 +30,8 @@ _HTML_TAG_RE = re.compile(r"</?[a-zA-Z][^>]*>")
 
 _TRAVERSAL_RE = re.compile(r"(?:^|[/\\])\.\.(?:[/\\]|$)")
 
-MAX_INPUT_LENGTH = 100_000  # 100 KB
-MAX_OUTPUT_LENGTH = 200_000  # 200 KB
+MAX_INPUT_LENGTH = 100_000
+MAX_OUTPUT_LENGTH = 200_000
 MAX_PATH_LENGTH = 500
 
 
@@ -57,11 +43,9 @@ def sanitize_text(
     strip_html: bool = False,
     strip_control: bool = True,
 ) -> str:
-    """Sanitize a text string by removing dangerous sequences."""
     if not text:
         return ""
 
-    # Bound the work before running any regex over attacker-controlled input.
     if len(text) > max_length:
         text = text[:max_length]
         logger.debug("Text truncated to %d chars.", max_length)
@@ -81,12 +65,10 @@ def sanitize_text(
 
 
 def sanitize_input(text: str) -> str:
-    """Sanitize user / external input before processing."""
     return sanitize_text(text, max_length=MAX_INPUT_LENGTH)
 
 
 def sanitize_output(text: str) -> str:
-    """Sanitize LLM output before sending to external systems."""
     return sanitize_text(
         text,
         max_length=MAX_OUTPUT_LENGTH,
@@ -100,7 +82,6 @@ def sanitize_path(
     root: Path | None = None,
     allow_absolute: bool = False,
 ) -> Path | None:
-    """Sanitize a file path string."""
     if not path_str:
         return None
 
@@ -134,7 +115,6 @@ def sanitize_path(
 
 
 def sanitize_json_value(value: Any, *, max_depth: int = 10, _depth: int = 0) -> Any:
-    """Recursively sanitize values in a JSON-like structure."""
     if _depth > max_depth:
         return "<depth_limit>"
 

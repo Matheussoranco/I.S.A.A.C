@@ -1,4 +1,3 @@
-"""Approval-gated, read-only host commands with a fail-closed safety review."""
 
 from __future__ import annotations
 
@@ -17,8 +16,6 @@ logger = logging.getLogger(__name__)
 _MAX_STDOUT = 12_000
 _MAX_STDERR = 4_000
 
-#: Minimal env inherited by child shells.  Everything else — in particular
-#: secrets — is stripped unless ``ISAAC_SHELL_PASS_SECRETS=true`` opts in.
 _SAFE_ENV_KEYS = frozenset(
     {
         "PATH",
@@ -40,7 +37,6 @@ _SAFE_ENV_KEYS = frozenset(
     }
 )
 
-#: Secret markers — stripped from the child env unless explicitly opted in.
 _SECRET_SUBSTRINGS = ("TOKEN", "KEY", "PASSWORD", "SECRET", "CREDENTIALS")
 _SECRET_PREFIXES = (
     "OPENAI_",
@@ -53,12 +49,6 @@ _SECRET_PREFIXES = (
 
 
 def build_child_env(pass_secrets: bool = False) -> dict[str, str]:
-    """Build a minimal child env (secrets-safe by default).
-
-    Never logs values — only key counts.  With ``pass_secrets=False``
-    (default) any key matching :data:`_SECRET_PREFIXES` /
-    :data:`_SECRET_SUBSTRINGS` is dropped.
-    """
     env: dict[str, str] = {k: v for k, v in os.environ.items() if k in _SAFE_ENV_KEYS}
     if pass_secrets:
         for k, v in os.environ.items():
@@ -73,17 +63,14 @@ def build_child_env(pass_secrets: bool = False) -> dict[str, str]:
         if uk.startswith(_SECRET_PREFIXES) or any(s in uk for s in _SECRET_SUBSTRINGS):
             dropped += 1
             continue
-        # Non-secret, non-allow-listed vars are also dropped (minimal env).
     if dropped:
         logger.debug("Stripped %d secret env var(s) from child shell env", dropped)
-    # Ensure PATH exists so allow-listed binaries resolve.
     if "PATH" not in env and os.environ.get("PATH"):
         env["PATH"] = os.environ["PATH"]
     return env
 
 
 class ShellTool(IsaacTool):
-    """Execute a shell command on the host machine (constitution-gated)."""
 
     name = "shell"
     effect = Effect.READ
@@ -93,7 +80,7 @@ class ShellTool(IsaacTool):
         "and grep literal-text file. No external programs, scripts, pipes or chains. "
         "Use file tools for changes and the Docker code tool for computation."
     )
-    risk_level = 4  # __init_subclass__ auto-sets requires_approval = True
+    risk_level = 4
     sandbox_required = False
     parameters = {
         "type": "object",
@@ -134,7 +121,6 @@ class ShellTool(IsaacTool):
         except (ValueError, TypeError, OverflowError):
             return ToolResult(success=False, error="Invalid timeout: expected seconds as int.")
 
-        # Gate 1: constitutional review (fail-closed)
         try:
             decision = self._review_or_raise(command, cwd)
         except PermissionError as exc:
@@ -151,10 +137,9 @@ class ShellTool(IsaacTool):
                 metadata={"constitution": decision.to_dict()},
             )
 
-        # Gate 2: path_policy review for file paths in command
         try:
             parts = shlex.split(command)
-            for part in parts[1:]:  # Skip the command itself
+            for part in parts[1:]:
                 p = Path(part)
                 if (p.is_absolute() or part.startswith(("~/", "./", "../"))) and is_sensitive_path(
                     p.expanduser()
@@ -165,17 +150,14 @@ class ShellTool(IsaacTool):
                         metadata={"path_policy": {"path": part, "blocked": True}},
                     )
         except Exception:
-            pass  # Best effort; constitution gate is primary
+            pass
 
-        # Gate 3: execution mode (restricted only)
         return self._run_allowlisted(command, cwd, timeout, pass_secrets)
 
     def _review_or_raise(self, command: str, cwd: str | None) -> Any:
         try:
             from isaac.security.constitution import review
 
-            # use_llm=False keeps the tool fast and fully offline; the symbolic
-            # deny-list already covers the catastrophic cases.
             return review("shell", command, context={"cwd": cwd or os.getcwd()}, use_llm=False)
         except Exception as exc:
             logger.error("Constitution review unavailable — blocking shell execution: %s", exc)

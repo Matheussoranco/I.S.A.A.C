@@ -1,4 +1,3 @@
-"""Tests for the tiered LLM provider."""
 
 from __future__ import annotations
 
@@ -105,7 +104,7 @@ class TestGetLLMTiers:
             get_llm("fast")
 
         call_kwargs = mock_chat_cls.call_args[1]
-        assert call_kwargs["model"] == "gpt-4o"  # fallback to default
+        assert call_kwargs["model"] == "gpt-4o"
 
     def test_temperature_inherits_when_negative(self) -> None:
         from isaac.llm.provider import get_llm

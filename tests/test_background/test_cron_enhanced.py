@@ -12,7 +12,7 @@ def test_nl_parsing():
     assert schedule_from_nl("every 2h") == "0 */2 * * *"
     assert (
         schedule_from_nl("already 0 0 * * *") == "already 0 0 * * *"
-    )  # should return as-is if it doesn't match NL
+    )
 
 
 def test_cron_task_overrides():
@@ -46,12 +46,7 @@ def test_context_chaining_config():
 def test_lock_mechanism(mock_release, mock_acquire):
     CronTask(id="lock-test", name="Lock Test", command="echo 1", approved=True)
 
-    # Simulate lock acquisition failure
     mock_acquire.return_value = False
-    # We need to test the daemon loop logic that uses the lock,
-    # but we can verify _acquire_lock and _release_lock are available and used.
-    assert mock_acquire.called is False  # Not called yet
+    assert mock_acquire.called is False
 
-    # This test is a stub for the actual daemon loop integration test
-    # which would require running the loop in a thread.
     pass

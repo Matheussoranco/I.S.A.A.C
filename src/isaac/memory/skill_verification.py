@@ -13,7 +13,6 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-#: Marker the harness prints so its verdict can be found in noisy stdout.
 _RESULT_MARKER = "__ISAAC_SKILL_VERIFY__"
 
 _HARNESS = """
@@ -212,10 +211,9 @@ print("{marker}" + json.dumps(_RESULT))
 
 @dataclass
 class Check:
-    """One verification step's verdict."""
 
     name: str
-    status: str  # "passed" | "failed" | "skipped"
+    status: str
     detail: str = ""
 
     @property
@@ -228,7 +226,6 @@ class Check:
 
 @dataclass
 class VerificationOutcome:
-    """Result of verifying one skill candidate."""
 
     skill_name: str
     verified: bool
@@ -236,9 +233,6 @@ class VerificationOutcome:
     checks: list[Check] = field(default_factory=list)
     callables: list[str] = field(default_factory=list)
     duration_ms: float = 0.0
-    #: Strongest evidence obtained: "behaviour" (independent behavior tests
-    #: passed), "self_test" (only the skill's own doctest/selftest/example
-    #: passed), "import" (it merely loaded), or "static" (UI skills).
     evidence: str = "none"
 
     def to_dict(self) -> dict[str, Any]:
@@ -254,15 +248,9 @@ class VerificationOutcome:
 
 
 class SkillVerifier:
-    """Re-execute a generated skill and decide whether it may be promoted."""
 
-    #: Checks whose expected values come from outside the generated code.
-    #: Only these can make a skill stable (T05, #78).
     INDEPENDENT = ("behavior_test",)
-    #: Checks the generated code wrote for itself. They still reject a skill
-    #: when they fail, but passing them proves only self-consistency.
     SELF_REPORTED = ("doctest", "selftest", "example")
-    #: Kept for callers that predate T05; same as SELF_REPORTED + INDEPENDENT.
     BEHAVIOURAL = SELF_REPORTED + INDEPENDENT
 
     def __init__(
@@ -294,11 +282,9 @@ class SkillVerifier:
         if self._require_sandbox is not None:
             return bool(self._require_sandbox)
         s = self._settings()
-        # Missing/broken configuration must retain the isolation boundary.
         return bool(getattr(s, "skill_verification_require_sandbox", True))
 
     def verify(self, candidate: Any) -> VerificationOutcome:
-        """Verify *candidate* and return the outcome (never raises)."""
         start = time.monotonic()
         name = str(getattr(candidate, "name", "") or "").strip() or "<unnamed>"
         code = str(getattr(candidate, "code", "") or "")
@@ -320,7 +306,6 @@ class SkillVerifier:
         if not code.strip():
             return done(False, "empty skill body", [Check("syntax", "failed", "no code")])
 
-        # 1. Static: does it parse, and does it define anything reusable? ---
         try:
             tree = ast.parse(code)
         except SyntaxError as exc:
@@ -338,7 +323,6 @@ class SkillVerifier:
             return done(False, "defines no reusable function or class", checks)
         checks.append(Check("callable", "passed", ", ".join(defined)))
 
-        # 2. UI/Playwright skills cannot be replayed offline -----------------
         if skill_type == "ui":
             checks.append(Check("import", "skipped", "UI skill — replay needs a live browser"))
             return done(
@@ -357,7 +341,6 @@ class SkillVerifier:
                 checks,
             )
 
-        # 3. Dynamic: run it -------------------------------------------------
         try:
             example = _example_args(candidate)
             tests = _behavior_tests(candidate)
@@ -401,8 +384,6 @@ class SkillVerifier:
             (root / "skill_under_test.py").write_text(code, encoding="utf-8")
             if tests:
                 (root / "behavior_tests.json").write_text(json.dumps(tests), encoding="utf-8")
-            # The hardened image's entrypoint executes /input/task.py. Keeping
-            # that contract avoids bypassing its startup boundary.
             harness_path = root / "task.py"
             harness_path.write_text(harness, encoding="utf-8")
             make_container_readable(root)
@@ -429,7 +410,7 @@ class SkillVerifier:
                     reason=f"verification run exceeded {self.timeout}s",
                     checks=[Check("import", "failed", f"timeout after {self.timeout}s")],
                 )
-            except Exception as exc:  # Docker and process startup both fail closed
+            except Exception as exc:
                 return VerificationOutcome(
                     skill_name="",
                     verified=False,
@@ -541,13 +522,6 @@ def _example_args(candidate: Any) -> dict | None:
 
 
 def _behavior_tests(candidate: Any) -> list[dict[str, Any]]:
-    """Return the candidate's well-formed, JSON-serialisable behavior tests.
-
-    A case needs ``args`` (a dict) and at least one expectation: ``expected``
-    (return value), ``expected_stdout``, or ``expected_files`` / ``absent_files``
-    (final state of a scratch directory seeded from ``files``). Malformed cases
-    are dropped here, so they can never count as evidence.
-    """
     expectations = ("expected", "expected_stdout", "expected_files", "absent_files")
     raw = getattr(candidate, "behavior_tests", None) or []
     cases: list[dict[str, Any]] = []
@@ -583,7 +557,6 @@ _verifier_lock = Lock()
 
 
 def get_verifier() -> SkillVerifier:
-    """Return the process-wide :class:`SkillVerifier`."""
     global _verifier
     with _verifier_lock:
         if _verifier is None:
@@ -592,7 +565,6 @@ def get_verifier() -> SkillVerifier:
 
 
 def verification_enabled() -> bool:
-    """Whether the promotion gate is switched on (``ISAAC_SKILL_VERIFICATION_ENABLED``)."""
     try:
         from isaac.config.settings import get_settings
 

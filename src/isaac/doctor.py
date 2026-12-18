@@ -1,15 +1,3 @@
-"""Preflight environment checks — ``isaac doctor``.
-
-Verifies that the pieces I.S.A.A.C. needs (or can optionally use) are present
-and reachable, and prints an actionable fix for everything that is not.  The
-checks are deliberately dependency-light and never raise: a broken environment
-is exactly when this command must still work.
-
-Statuses:
-    ok    — works
-    warn  — optional capability missing/unreachable; agent degrades gracefully
-    fail  — core requirement broken; the agent will not run correctly
-"""
 
 from __future__ import annotations
 
@@ -19,7 +7,6 @@ import sys
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
-#: optional import -> capability it unlocks
 _OPTIONAL_DEPS = {
     "playwright": "browser tool (pip install playwright)",
     "faster_whisper": "voice input (pip install faster-whisper sounddevice soundfile)",
@@ -31,10 +18,9 @@ _OPTIONAL_DEPS = {
 
 @dataclass
 class CheckResult:
-    """One preflight check outcome."""
 
     name: str
-    status: str  # "ok" | "warn" | "fail"
+    status: str
     detail: str
 
 
@@ -241,7 +227,6 @@ def _check_memory_model() -> CheckResult:
 
 
 def _check_connectors() -> list[CheckResult]:
-    """Document each connector's ``requires_env`` (presence only, never values)."""
     try:
         from isaac.skills.connectors.registry import get_registry
     except Exception as exc:
@@ -297,7 +282,6 @@ def _check_strict_config() -> CheckResult:
 
 
 def run_checks(*, strict: bool = False) -> list[CheckResult]:
-    """Run every preflight check and return the results (never raises)."""
     results = [
         _check_python(),
         _check_settings(),

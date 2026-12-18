@@ -1,12 +1,3 @@
-"""Connector Registry — auto-discover, manage, and audit connectors.
-
-Provides :func:`get_registry` which lazily imports every
-:class:`~isaac.skills.connectors.base.BaseConnector` subclass from the
-``isaac.skills.connectors`` package, checks availability, and exposes
-them as a dict keyed by connector name.
-
-Audit logging goes to ``~/.isaac/connector_audit.log``.
-"""
 
 from __future__ import annotations
 
@@ -36,7 +27,6 @@ def _audit_path() -> Path:
 
 
 def audit_connector(connector_name: str, action: str, detail: str = "") -> None:
-    """Append a timestamped entry to the connector audit log."""
     try:
         path = _audit_path()
         ts = datetime.now(UTC).isoformat()
@@ -72,7 +62,6 @@ def _discover_connectors() -> dict[str, BaseConnector]:
 
 
 def get_registry() -> dict[str, BaseConnector]:
-    """Return the connector registry (lazily discovered)."""
     global _registry
     if _registry is None:
         _registry = _discover_connectors()
@@ -80,18 +69,15 @@ def get_registry() -> dict[str, BaseConnector]:
 
 
 def reset_registry() -> None:
-    """Force re-discovery on next :func:`get_registry` call."""
     global _registry
     _registry = None
 
 
 def get_available_connectors() -> dict[str, BaseConnector]:
-    """Return only connectors whose env requirements are satisfied."""
     return {k: v for k, v in get_registry().items() if v.is_available()}
 
 
 def list_connector_schemas() -> list[dict[str, Any]]:
-    """Return JSON-serialisable schemas for all registered connectors."""
     return [c.to_schema() for c in get_registry().values()]
 
 
@@ -115,7 +101,6 @@ def run_connector(
     capability_token: str = "",
     **kwargs: Any,
 ) -> dict[str, Any]:
-    """Run a connector by name with structured, reconstructible audit logging."""
     import json
     import time
 
@@ -141,9 +126,6 @@ def run_connector(
     started = time.monotonic()
     token_actor = "capability_token"
 
-    # Connector calls reach the host outside AgentLoop, so authorization is
-    # consumed here rather than trusting every caller to remember a policy
-    # check.  Unknown/unavailable connectors return their clearer errors first.
     try:
         from isaac.security.capabilities import get_token_store
 
@@ -193,7 +175,6 @@ def run_connector(
 
     audit_connector(name, "invoke", str(kwargs)[:200])
     try:
-        # T09: connector output reaches the model and memory; scrub credentials first.
         result = scrub_obj(connector.run(**kwargs))
         audit_connector(name, "success", str(result)[:200])
         is_error = isinstance(result, dict) and bool(result.get("error"))

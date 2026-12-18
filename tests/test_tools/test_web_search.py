@@ -1,4 +1,3 @@
-"""Web search retries empty answers and does not report them as results."""
 
 from __future__ import annotations
 

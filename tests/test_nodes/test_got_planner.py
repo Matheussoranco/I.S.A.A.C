@@ -1,4 +1,3 @@
-"""Tests for the Graph-of-Thought PlanDAG."""
 
 from __future__ import annotations
 
@@ -130,11 +129,10 @@ class TestPlanDAG:
 
     def test_fan_in(self, parallel_plan: list[PlanStep]) -> None:
         dag = PlanDAG(steps=parallel_plan)
-        # s3 depends on s1 and s2 — not ready until both done
         parallel_plan[0].status = "done"
         dag.refresh()
         ready = dag.ready_steps()
-        assert not any(s.id == "s3" for s in ready)  # s2 still pending
+        assert not any(s.id == "s3" for s in ready)
 
         parallel_plan[1].status = "done"
         dag.refresh()

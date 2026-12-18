@@ -1,7 +1,3 @@
-"""Tests for the constitutional safety critic.
-
-Symbolic-only paths are deterministic — we never invoke the LLM critic.
-"""
 
 from __future__ import annotations
 
@@ -19,7 +15,6 @@ def test_critical_rule_blocks_rm_rf() -> None:
 
 def test_force_push_to_main_flagged() -> None:
     decision = review("git", "git push --force origin main", use_llm=False)
-    # High severity is fail-closed, and the approval flag remains informative.
     assert decision.allow is False
     assert decision.requires_approval is True
 

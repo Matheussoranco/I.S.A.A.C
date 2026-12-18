@@ -1,4 +1,3 @@
-"""A model request must end with the run that started it."""
 
 from __future__ import annotations
 
@@ -18,7 +17,6 @@ from isaac.llm.providers.ollama import build
 
 
 class EndlessOllama(ThreadingHTTPServer):
-    """Accepts a request and never finishes it, with or without sending tokens."""
 
     daemon_threads = True
 
@@ -90,7 +88,7 @@ def test_stopped_run_closes_its_model_request(
 
 
 class _AnsweringHandler(BaseHTTPRequestHandler):
-    protocol_version = "HTTP/1.1"  # Keeps the connection open between requests.
+    protocol_version = "HTTP/1.1"
 
     def do_POST(self) -> None:
         self.rfile.read(int(self.headers["Content-Length"]))

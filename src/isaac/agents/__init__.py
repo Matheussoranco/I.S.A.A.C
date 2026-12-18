@@ -1,4 +1,3 @@
-"""Multi-agent orchestration — tool-use agent loop + Claude sub-agents."""
 
 from isaac.agents.agent_loop import (
     AgentLoop,

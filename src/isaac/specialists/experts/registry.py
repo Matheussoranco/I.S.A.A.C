@@ -1,9 +1,3 @@
-"""Expert registry — singleton holding all available experts.
-
-Experts self-register at import-time via :func:`register_default_experts`,
-which is called lazily the first time :func:`get_registry` is invoked.
-External code can register custom experts via ``get_registry().register(...)``.
-"""
 
 from __future__ import annotations
 
@@ -17,7 +11,6 @@ logger = logging.getLogger(__name__)
 
 
 class ExpertRegistry:
-    """Thread-safe registry of :class:`Expert` instances."""
 
     def __init__(self) -> None:
         self._experts: dict[str, Expert] = {}
@@ -52,9 +45,6 @@ _init_lock = threading.Lock()
 
 
 def register_default_experts(registry: ExpertRegistry) -> None:
-    """Register the bundled experts. Each import is wrapped in try/except so
-    that an optional dependency (sympy, networkx, z3) doesn't kill the whole
-    registry."""
     try:
         from isaac.specialists.experts.language import LanguageExpert
 
@@ -79,7 +69,6 @@ def register_default_experts(registry: ExpertRegistry) -> None:
 
 
 def get_registry() -> ExpertRegistry:
-    """Return the global registry, initialising it on first call."""
     global _instance
     if _instance is None:
         with _init_lock:
@@ -90,7 +79,6 @@ def get_registry() -> ExpertRegistry:
 
 
 def reset_registry() -> None:
-    """Reset the singleton — for testing only."""
     global _instance
     _instance = None
 

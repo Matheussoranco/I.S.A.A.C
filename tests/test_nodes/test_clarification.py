@@ -1,4 +1,3 @@
-"""Tests for the clarification node and its graph wiring."""
 
 from __future__ import annotations
 
@@ -56,7 +55,6 @@ def test_clarification_node_passes_through_when_unambiguous() -> None:
         "instead of cookies, and update the corresponding tests.",
         perception_confidence=0.95,
     )
-    # Stub MoE margin to be wide so the routing signal doesn't trigger
     with patch("isaac.nodes.clarification._moe_margin", return_value=0.9):
         update = clarification_node(state)
     assert update["needs_clarification"] is False

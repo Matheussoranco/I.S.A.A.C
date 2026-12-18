@@ -1,12 +1,3 @@
-"""Proactive Heartbeat Scheduler — periodic self-initiated actions.
-
-Uses APScheduler to run background jobs:
-- **Heartbeat**: periodic status check + Telegram notification.
-- **TASKS.md scan**: parse ``~/.isaac/TASKS.md`` and surface due items.
-- **Memory consolidation**: periodic compression / dedup of episodic memory.
-
-The scheduler is started once by the CLI or ``__main__`` entry point.
-"""
 
 from __future__ import annotations
 
@@ -50,11 +41,6 @@ def _save_prompts(prompts: list[dict[str, Any]], *, isaac_home: Path | None = No
 
 
 def register_heartbeat_prompt(prompt: str, *, isaac_home: Path | None = None) -> dict[str, Any]:
-    """Register a recurring push-prompt for idle sessions (``/heartbeat``).
-
-    The *prompt* text is re-issued to the agent each time the heartbeat
-    job fires and the session is otherwise idle.
-    """
     prompts = _load_prompts(isaac_home=isaac_home)
     entry = {"prompt": prompt, "registered_at": datetime.now(UTC).isoformat()}
     prompts.append(entry)
@@ -64,7 +50,6 @@ def register_heartbeat_prompt(prompt: str, *, isaac_home: Path | None = None) ->
 
 
 def unregister_heartbeat_prompt(index: int, *, isaac_home: Path | None = None) -> bool:
-    """Remove a registered heartbeat prompt by 0-based index."""
     prompts = _load_prompts(isaac_home=isaac_home)
     if not (0 <= index < len(prompts)):
         return False
@@ -75,7 +60,6 @@ def unregister_heartbeat_prompt(index: int, *, isaac_home: Path | None = None) -
 
 
 def list_heartbeat_prompts(*, isaac_home: Path | None = None) -> list[dict[str, Any]]:
-    """Return all registered heartbeat prompts (pending heartbeats)."""
     return _load_prompts(isaac_home=isaac_home)
 
 
@@ -117,7 +101,6 @@ def _profile_heartbeat_config() -> tuple[int, list[str]]:
 
 
 def os_environ(name: str) -> str:
-    """Indirection over ``os.environ.get`` for easy patching in tests."""
     import os
 
     return os.environ.get(name, "")
@@ -139,7 +122,6 @@ def _get_settings() -> Any:
 
 
 def heartbeat_job() -> None:
-    """Periodic heartbeat — logs status and notifies operator."""
     now = datetime.now(UTC).isoformat(timespec="seconds")
     message = f"💓 Heartbeat at {now} — I.S.A.A.C. is running."
 
@@ -154,7 +136,6 @@ def heartbeat_job() -> None:
 
 
 def tasks_scan_job() -> None:
-    """Parse ``TASKS.md`` and surface due/overdue items via Telegram."""
     settings = _get_settings()
     tasks_path = settings.isaac_home / "TASKS.md"
 
@@ -189,7 +170,6 @@ def tasks_scan_job() -> None:
 
 
 def memory_consolidation_job() -> None:
-    """Periodic memory maintenance — deduplicate / compress episodic entries."""
     try:
         from isaac.memory.manager import get_memory_manager
 
@@ -203,7 +183,6 @@ def memory_consolidation_job() -> None:
 
 
 def improvement_job() -> None:
-    """Periodic self-improvement cycle — only runs when explicitly enabled."""
     try:
         from isaac.improvement import run_improvement_cycle
 
@@ -282,11 +261,6 @@ def reminders_job(*, isaac_home: Path | None = None) -> None:
 
 @_synchronized
 def start_scheduler() -> None:
-    """Start the APScheduler background scheduler.
-
-    Jobs are registered based on the ``heartbeat_interval_minutes``
-    setting.  Safe to call multiple times — only one scheduler runs.
-    """
     global _scheduler
 
     if _scheduler is not None:
@@ -358,7 +332,6 @@ def start_scheduler() -> None:
 
 @_synchronized
 def stop_scheduler() -> None:
-    """Shutdown the scheduler gracefully."""
     global _scheduler
     if _scheduler is not None:
         with contextlib.suppress(Exception):
@@ -374,7 +347,6 @@ def register_callback(
     interval_seconds: int = 900,
     name: str = "",
 ) -> bool:
-    """Attach an arbitrary callable to the running scheduler."""
     global _scheduler
     if _scheduler is None:
         try:
@@ -399,11 +371,9 @@ def register_callback(
     return True
 
 
-# Phase 4.3: recurring push-prompts for idle sessions + heartbeat daemon
 
 
 def heartbeat_push_job(*, isaac_home: Path | None = None) -> None:
-    """Fire registered `/heartbeat` prompts into idle sessions."""
     registered = [
         entry.get("prompt", "") for entry in list_heartbeat_prompts(isaac_home=isaac_home)
     ]
@@ -413,7 +383,6 @@ def heartbeat_push_job(*, isaac_home: Path | None = None) -> None:
         logger.debug("Heartbeat tick: no prompts registered.")
         return
 
-    # Include due persistent goals so heartbeat actions stay aligned.
     try:
         from isaac.background.goals import due_goals_context
 
@@ -439,7 +408,6 @@ def heartbeat_push_job(*, isaac_home: Path | None = None) -> None:
 
 
 def register_recurring_prompts(*, isaac_home: Path | None = None) -> list[dict[str, Any]]:
-    """Register config-driven ``heartbeat.prompt_json`` entries."""
     _, config_prompts = _profile_heartbeat_config()
     existing = list_heartbeat_prompts(isaac_home=isaac_home)
     existing_texts = {e.get("prompt", "") for e in existing}
@@ -451,12 +419,6 @@ def register_recurring_prompts(*, isaac_home: Path | None = None) -> list[dict[s
 
 @_synchronized
 def start_heartbeat_daemon(poll_seconds: int | None = None) -> bool:
-    """Start a lightweight heartbeat daemon thread.
-
-    Unlike :func:`start_scheduler` (which needs APScheduler), this uses a
-    plain daemon thread so heartbeat prompts still fire when APScheduler
-    is not installed.  Safe to call multiple times.
-    """
     global _heartbeat_daemon_thread
     if _heartbeat_daemon_thread is not None and _heartbeat_daemon_thread.is_alive():
         logger.debug("Heartbeat daemon already running.")
@@ -489,7 +451,6 @@ def start_heartbeat_daemon(poll_seconds: int | None = None) -> bool:
 
 @_synchronized
 def stop_heartbeat_daemon() -> None:
-    """Signal the heartbeat daemon thread to stop."""
     global _heartbeat_daemon_thread
     _heartbeat_stop.set()
     if _heartbeat_daemon_thread is not None:
@@ -499,5 +460,4 @@ def stop_heartbeat_daemon() -> None:
 
 
 def is_heartbeat_daemon_running() -> bool:
-    """Return True if the heartbeat daemon thread is alive."""
     return _heartbeat_daemon_thread is not None and _heartbeat_daemon_thread.is_alive()

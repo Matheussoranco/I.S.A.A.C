@@ -1,4 +1,3 @@
-"""Tests for the symbolic MathExpert."""
 
 from __future__ import annotations
 

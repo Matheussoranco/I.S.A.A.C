@@ -1,4 +1,3 @@
-"""Tests for the IsaacState schema and sub-schemas."""
 
 from __future__ import annotations
 

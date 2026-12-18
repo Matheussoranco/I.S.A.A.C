@@ -1,22 +1,3 @@
-"""Claude Sub-Agent — spawn specialised Anthropic API agents for parallel subtasks.
-
-Each sub-agent is a focused Claude instance with a role-specific system prompt.
-Results are structured and can be aggregated by the ParallelSynthesis node or
-called directly from MCP (isaac_spawn_subagent tool).
-
-Roles
------
-researcher  — web search + knowledge synthesis
-coder       — code generation + debugging
-analyst     — data analysis + reasoning
-planner     — task decomposition + dependency mapping
-critic      — code review + error identification
-
-Usage
------
-    agent = ClaudeSubAgent(role="researcher")
-    result = agent.run("Find the 3 best Python libraries for PDF parsing", context="...")
-"""
 
 from __future__ import annotations
 
@@ -52,8 +33,6 @@ _ROLE_PROMPTS: dict[str, str] = {
     ),
 }
 
-# Tools each role may use when running in agentic (tool-use) mode.  A role with
-# an empty list runs as a pure-reasoning sub-agent (no tools).
 _ROLE_TOOLS: dict[str, list[str]] = {
     "researcher": ["web_search", "browser", "file_write"],
     "coder": ["code", "file_read", "file_write", "file_list"],
@@ -64,7 +43,6 @@ _ROLE_TOOLS: dict[str, list[str]] = {
 
 
 class ClaudeSubAgent:
-    """A focused Claude API agent for a specific role."""
 
     def __init__(
         self, role: Role = "coder", model: str | None = None, tier: str = "strong"
@@ -74,14 +52,6 @@ class ClaudeSubAgent:
         self.tier = tier
 
     def run(self, subtask: str, context: str = "", max_tokens: int = 2048) -> dict[str, Any]:
-        """Execute the subtask with a single LLM call and return a structured result.
-
-        Local-first: the chat model is resolved through
-        :func:`isaac.llm.provider.get_llm`, which honours the configured local
-        backend (Ollama / llama.cpp / OpenAI-compatible) before any cloud
-        fallback.  There is **no** hard dependency on the Anthropic SDK — set
-        ``ISAAC_LLM_PROVIDER=anthropic`` (with a key) to route to Claude.
-        """
         start = time.monotonic()
         system_prompt = _ROLE_PROMPTS.get(self.role, _ROLE_PROMPTS["coder"])
 
@@ -95,7 +65,6 @@ class ClaudeSubAgent:
             from isaac.agents.agent_loop import _content_text
 
             llm = self._resolve_chat_model()
-            # Some providers reject bind kwargs; ignore if so.
             with contextlib.suppress(Exception):  # pragma: no cover
                 llm = llm.bind(max_tokens=max_tokens)
 
@@ -141,7 +110,6 @@ class ClaudeSubAgent:
         max_iterations: int = 8,
         tools: list[str] | None = None,
     ) -> dict[str, Any]:
-        """Execute the subtask as a full tool-use agent for this role."""
         start = time.monotonic()
         from isaac.agents.agent_loop import build_default_agent
 
@@ -204,7 +172,6 @@ def _message_text(message: Any) -> str:
 
 
 class ParallelSubAgentPool:
-    """Run multiple sub-agents concurrently using ThreadPoolExecutor."""
 
     def __init__(self, max_workers: int = 4) -> None:
         if max_workers < 1:
@@ -225,7 +192,6 @@ class ParallelSubAgentPool:
         }
 
     def run_all(self, tasks: list[dict[str, Any]], agentic: bool = False) -> list[dict[str, Any]]:
-        """Execute a list of {subtask, role, context} dicts in parallel."""
         import concurrent.futures
 
         def _run_one(task: Any) -> dict[str, Any]:

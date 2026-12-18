@@ -1,4 +1,3 @@
-"""Tests for tool-argument JSON-Schema validation."""
 
 from __future__ import annotations
 

@@ -1,4 +1,3 @@
-"""Connector graph-node authorization and provenance regressions."""
 
 from __future__ import annotations
 

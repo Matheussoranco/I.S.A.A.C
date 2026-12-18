@@ -1,4 +1,3 @@
-"""Tests for the context window manager."""
 
 from __future__ import annotations
 
@@ -18,7 +17,7 @@ class TestEstimateTokens:
         assert _estimate_tokens([]) == 0
 
     def test_rough_heuristic(self) -> None:
-        msgs = [HumanMessage(content="hello world")]  # 11 chars → ~2 tokens
+        msgs = [HumanMessage(content="hello world")]
         tokens = _estimate_tokens(msgs)
         assert tokens >= 1
 
@@ -86,7 +85,6 @@ class TestCompressMessages:
     def test_over_threshold_compresses(self) -> None:
         msgs = [HumanMessage(content=f"msg {i}") for i in range(20)]
         result = compress_messages(msgs, max_messages=10, keep_recent=5)
-        # Should be: 1 summary + 5 recent = 6
         assert len(result) < 20
         assert len(result) == 6
         assert isinstance(result[0], SystemMessage)
@@ -97,10 +95,9 @@ class TestCompressMessages:
             HumanMessage(content=f"msg {i}") for i in range(20)
         ]
         result = compress_messages(msgs, max_messages=10, keep_recent=5)
-        # System prefix preserved + summary + 5 recent
         assert isinstance(result[0], SystemMessage)
         assert result[0].content == "You are an assistant"
-        assert isinstance(result[1], SystemMessage)  # summary
+        assert isinstance(result[1], SystemMessage)
         assert "[Context Summary]" in result[1].content
 
     def test_exact_threshold_no_change(self) -> None:
@@ -113,6 +110,5 @@ class TestCompressMessages:
             SystemMessage(content="sys"),
             HumanMessage(content="hi"),
         ]
-        # keep_recent >= non-system count → no compression
         result = compress_messages(msgs, max_messages=1, keep_recent=5)
         assert result == msgs

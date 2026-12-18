@@ -1,4 +1,3 @@
-"""Tests for the specialist registry."""
 
 from __future__ import annotations
 

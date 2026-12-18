@@ -323,7 +323,6 @@ def test_cycle_reentrancy_is_process_wide_and_releases_on_failure(maintenance):
     ],
 )
 def test_verifier_executes_async_and_empty_examples(code, schema, evidence):
-    """Self-written checks run (async too) but never verify a skill on their own (T05)."""
     candidate = SkillCandidate(name="candidate", code=code, input_schema=schema)
     result = SkillVerifier(require_sandbox=False).verify(candidate)
     assert result.verified is False

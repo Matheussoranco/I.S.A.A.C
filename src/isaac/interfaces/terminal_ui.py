@@ -1,19 +1,3 @@
-"""Rich Terminal UI — beautiful CLI rendering for I.S.A.A.C.
-
-Provides a ``TerminalUI`` helper that encapsulates all Rich console
-operations: banners, panels, spinners, streaming token output,
-code-block highlighting, and node-progress indicators.
-
-Inspired by Cline and Claude Code terminal interfaces.
-
-Enhanced with:
-- Streaming token-by-token output
-- Multimodal attachment display
-- Live browser/desktop visualization
-- Structured tool call visualization
-- Conversation history management
-- Settings panel
-"""
 
 from __future__ import annotations
 
@@ -57,42 +41,41 @@ ISAAC_THEME = Theme(
 )
 
 PHASE_ICONS: dict[str, tuple[str, str]] = {
-    "guard": ("\U0001f6e1", "Guard"),  # 🛡
-    "perception": ("\U0001f441", "Perception"),  # 👁
-    "direct_response": ("\u26a1", "Direct Response"),  # ⚡
-    "explorer": ("\U0001f50d", "Explorer"),  # 🔍
-    "planner": ("\U0001f4cb", "Planner"),  # 📋
-    "connector_execution": ("\U0001f517", "Connectors"),  # 🔗
-    "synthesis": ("\U0001f9ea", "Synthesis"),  # 🧪
-    "sandbox": ("\U0001f4e6", "Sandbox"),  # 📦
-    "computer_use": ("\U0001f5a5", "Computer Use"),  # 🖥
-    "reflection": ("\U0001f914", "Reflection"),  # 🤔
-    "skill_abstraction": ("\U0001f4be", "Skill Save"),  # 💾
-    "multimodal_input": ("\U0001f4f7", "Multimodal"),  # 📷
-    "memory_consolidation": ("\U0001f9e0", "Consolidation"),  # 🧠
+    "guard": ("\U0001f6e1", "Guard"),
+    "perception": ("\U0001f441", "Perception"),
+    "direct_response": ("\u26a1", "Direct Response"),
+    "explorer": ("\U0001f50d", "Explorer"),
+    "planner": ("\U0001f4cb", "Planner"),
+    "connector_execution": ("\U0001f517", "Connectors"),
+    "synthesis": ("\U0001f9ea", "Synthesis"),
+    "sandbox": ("\U0001f4e6", "Sandbox"),
+    "computer_use": ("\U0001f5a5", "Computer Use"),
+    "reflection": ("\U0001f914", "Reflection"),
+    "skill_abstraction": ("\U0001f4be", "Skill Save"),
+    "multimodal_input": ("\U0001f4f7", "Multimodal"),
+    "memory_consolidation": ("\U0001f9e0", "Consolidation"),
 }
 
 TOOL_ICONS: dict[str, str] = {
-    "browser": "\U0001f310",  # 🌐
-    "web_search": "\U0001f50d",  # 🔍
-    "shell": "\U0001f4bb",  # 💻
-    "code": "\U0001f4c4",  # 📄
-    "fs_read": "\U0001f4c3",  # 📃
-    "fs_write": "\U0001f4be",  # 💾
-    "fs_list": "\U0001f4c2",  # 📂
-    "computer_batch": "\U0001f5a5",  # 🖥
-    "computer_view": "\U0001f441",  # 👁
-    "computer_control": "\U0001f5b1",  # 🖱
-    "email_read": "\U0001f4e7",  # 📧
-    "email_send": "\U0001f4e8",  # 📩
-    "calendar_read": "\U0001f4c5",  # 📅
-    "calendar_write": "\U0001f4c6",  # 📆
-    "skill": "\U0001f9ea",  # 🧪
+    "browser": "\U0001f310",
+    "web_search": "\U0001f50d",
+    "shell": "\U0001f4bb",
+    "code": "\U0001f4c4",
+    "fs_read": "\U0001f4c3",
+    "fs_write": "\U0001f4be",
+    "fs_list": "\U0001f4c2",
+    "computer_batch": "\U0001f5a5",
+    "computer_view": "\U0001f441",
+    "computer_control": "\U0001f5b1",
+    "email_read": "\U0001f4e7",
+    "email_send": "\U0001f4e8",
+    "calendar_read": "\U0001f4c5",
+    "calendar_write": "\U0001f4c6",
+    "skill": "\U0001f9ea",
 }
 
 
 class TerminalUI:
-    """Encapsulates all Rich-based rendering for the I.S.A.A.C. REPL."""
 
     def __init__(self) -> None:
         self.console = Console(theme=ISAAC_THEME, highlight=False)
@@ -103,7 +86,6 @@ class TerminalUI:
         self._stream_render: Callable[[], Panel] | None = None
 
     def print_banner(self) -> None:
-        """Print the startup banner."""
         logo = Text()
         logo.append("  ___ ", style="bold cyan")
         logo.append(" ____  ", style="bold cyan")
@@ -152,30 +134,24 @@ class TerminalUI:
         self.console.print()
 
     def get_prompt_tokens(self) -> list[tuple[str, str]]:
-        """Return styled prompt tokens for prompt_toolkit."""
         return [
-            ("class:prompt_bracket", "\u276f "),  # ❯
+            ("class:prompt_bracket", "\u276f "),
         ]
 
     def start_thinking(self) -> None:
-        """Record the start timestamp for latency tracking."""
         self._start_time = time.monotonic()
 
     def print_phase(self, phase: str) -> None:
-        """Print a phase-transition indicator."""
         icon, label = PHASE_ICONS.get(phase, ("\u2022", phase.replace("_", " ").title()))
         self.console.print(f"  [isaac.dim]{icon}[/isaac.dim]  [isaac.node]{label}[/isaac.node]")
 
     def print_thinking(self) -> None:
-        """Print a lightweight 'thinking...' line."""
         self.console.print("  [isaac.dim]...[/isaac.dim]", end="")
 
     def clear_line(self) -> None:
-        """Overwrite the current line (for clearing spinners)."""
         self.console.print("\r" + " " * 60 + "\r", end="")
 
     def print_assistant_response(self, text: str) -> None:
-        """Render an assistant response inside a styled panel with Markdown."""
         elapsed = time.monotonic() - self._start_time if self._start_time else 0
         elapsed_str = f"{elapsed:.1f}s" if elapsed else ""
 
@@ -201,11 +177,9 @@ class TerminalUI:
         self.console.print()
 
     def stream_token(self, token: str) -> None:
-        """Write a single streaming token (no newline, no panel — raw output)."""
         self.console.print(token, end="", style="isaac.token", highlight=False)
 
     def start_stream(self) -> None:
-        """Begin a streaming response block."""
         self._streaming = True
         self._stream_buffer = []
         self.console.print()
@@ -214,7 +188,6 @@ class TerminalUI:
         self.console.print()
 
     def end_stream(self, elapsed: float | None = None) -> None:
-        """End a streaming response block."""
         self._streaming = False
         if elapsed is None and self._start_time:
             elapsed = time.monotonic() - self._start_time
@@ -229,9 +202,8 @@ class TerminalUI:
         stdout: str = "",
         stderr: str = "",
     ) -> None:
-        """Render sandbox execution results."""
         status_style = "isaac.success" if exit_code == 0 else "isaac.error"
-        status_icon = "\u2714" if exit_code == 0 else "\u2718"  # ✔ / ✘
+        status_icon = "\u2714" if exit_code == 0 else "\u2718"
 
         table = Table(show_header=False, box=None, padding=(0, 1))
         table.add_column(style="dim", width=12)
@@ -261,7 +233,6 @@ class TerminalUI:
         last_action_type: str,
         last_action_desc: str,
     ) -> None:
-        """Render UI-mode execution results."""
         table = Table(show_header=False, box=None, padding=(0, 1))
         table.add_column(style="dim", width=14)
         table.add_column()
@@ -286,7 +257,6 @@ class TerminalUI:
         )
 
     def print_mode_badge(self, mode: str, phase: str) -> None:
-        """Print a small mode/phase badge after execution."""
         mode_colors = {
             "direct": "green",
             "code": "blue",
@@ -299,8 +269,7 @@ class TerminalUI:
         )
 
     def print_tool_call(self, name: str, args: dict[str, Any], call_id: str = "") -> None:
-        """Print a tool call with syntax-highlighted arguments."""
-        icon = TOOL_ICONS.get(name, "\u2699")  # ⚙
+        icon = TOOL_ICONS.get(name, "\u2699")
 
         args_text = Text()
         if args:
@@ -318,8 +287,7 @@ class TerminalUI:
         self.console.print(f"  [isaac.tool]{icon} {name}[/isaac.tool] {args_text}")
 
     def print_tool_result(self, name: str, success: bool, output: str, duration_ms: float) -> None:
-        """Print a tool result with appropriate styling."""
-        status_icon = "\u2714" if success else "\u2718"  # ✔ / ✘
+        status_icon = "\u2714" if success else "\u2718"
         status_style = "isaac.success" if success else "isaac.error"
 
         display = output.strip()[:300]
@@ -339,7 +307,6 @@ class TerminalUI:
         )
 
     def print_attachments(self, attachments: list[dict]) -> None:
-        """Display attached files."""
         if not attachments:
             return
 
@@ -375,7 +342,6 @@ class TerminalUI:
         )
 
     def print_error(self, message: str) -> None:
-        """Render an error message."""
         self.console.print(
             Panel(
                 Text(message, style="red"),
@@ -387,15 +353,12 @@ class TerminalUI:
         )
 
     def print_warning(self, message: str) -> None:
-        """Render a warning message."""
         self.console.print(f"  [isaac.warning]\u26a0 {message}[/isaac.warning]")
 
     def print_info(self, message: str) -> None:
-        """Render an informational message."""
         self.console.print(f"  [isaac.info]{message}[/isaac.info]")
 
     def print_help(self) -> None:
-        """Print the slash-command help table."""
         table = Table(
             title="Commands", border_style="dim", show_header=True, header_style="bold", box=ROUNDED
         )
@@ -424,7 +387,6 @@ class TerminalUI:
         memory_ok: bool = False,
         scheduler_ok: bool = False,
     ) -> None:
-        """Print system status summary."""
         table = Table(show_header=False, box=None, padding=(0, 1))
         table.add_column(style="dim", width=14)
         table.add_column()
@@ -443,15 +405,12 @@ class TerminalUI:
         )
 
     def clear(self) -> None:
-        """Clear the console."""
         self.console.clear()
 
     def print_goodbye(self) -> None:
-        """Print the exit message."""
         self.console.print("\n  [isaac.dim]Shutting down. Goodbye.[/isaac.dim]\n")
 
     def print_conversation_list(self, conversations: list[dict], active_id: str | None) -> None:
-        """Print conversation list in sidebar style."""
         table = Table(show_header=False, box=None, padding=(0, 1))
         table.add_column(style="dim", width=4)
         table.add_column()
@@ -468,7 +427,6 @@ class TerminalUI:
         )
 
     def print_settings(self, settings: dict) -> None:
-        """Print settings panel."""
         table = Table(show_header=False, box=None, padding=(0, 1))
         table.add_column(style="dim", width=20)
         table.add_column()
@@ -481,7 +439,6 @@ class TerminalUI:
         )
 
     def show_progress(self, description: str) -> Progress:
-        """Create and return a Rich Progress context manager."""
         return Progress(
             SpinnerColumn(),
             TextColumn("[progress.description]{task.description}"),
@@ -490,7 +447,6 @@ class TerminalUI:
         )
 
     def create_streaming_display(self) -> Live:
-        """Create a Live display for streaming output."""
         self._stream_buffer = []
 
         def render() -> Panel:
@@ -509,14 +465,12 @@ class TerminalUI:
         return live
 
     def update_stream(self, token: str) -> None:
-        """Update the streaming display with a new token."""
         if self._live is not None:
             self._stream_buffer.append(token)
             if self._stream_render is not None:
                 self._live.update(self._stream_render())
 
     def stop_streaming(self, elapsed: float | None = None) -> None:
-        """Stop the streaming display."""
         if self._live is not None:
             self._live.stop()
             self._live = None
@@ -525,5 +479,4 @@ class TerminalUI:
 
 
 def create_terminal_ui() -> TerminalUI:
-    """Factory function to create a TerminalUI instance."""
     return TerminalUI()

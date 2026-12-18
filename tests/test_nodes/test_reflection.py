@@ -1,4 +1,3 @@
-"""Tests for the Reflection / Critic node."""
 
 from __future__ import annotations
 
@@ -125,9 +124,9 @@ class TestReflectionNode:
         state = make_initial_state()
         state["task_mode"] = "computer_use"
         state["plan"] = [PlanStep(id="s1", description="open app", status="active", mode="ui")]
-        state["ui_results"] = []  # empty
+        state["ui_results"] = []
 
-        mock = MockLLM('{"success": true}')  # LLM won't even be called in this path
+        mock = MockLLM('{"success": true}')
         with patch("isaac.llm.provider.get_llm", return_value=mock):
             result = reflection_node(state)
 

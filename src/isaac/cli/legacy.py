@@ -1,9 +1,3 @@
-"""I.S.A.A.C. CLI — Typer-based unified entry point.
-
-Command implementations are modularized by domain under ``isaac.cli.*_cmds``.
-This module assembles the root ``app`` and preserves the canonical
-``isaac.cli.legacy`` exports (``app``, ``main``, ``run_command``).
-"""
 
 from __future__ import annotations
 
@@ -41,7 +35,6 @@ if TYPE_CHECKING or typer is not None:
 
     @app.callback()
     def _cli_startup(ctx: typer.Context) -> None:
-        """Install process-wide egress enforcement when the active policy restricts traffic."""
         if ctx.invoked_subcommand in {"config", "profile"}:
             return
         from isaac.security.egress import activate_runtime_egress_guard
@@ -70,7 +63,6 @@ if TYPE_CHECKING or typer is not None:
 
 
 def main() -> int:
-    """Entry point — delegates to Typer if available, else basic REPL."""
     import sys
 
     from isaac.config.profiles import pin_active_profile

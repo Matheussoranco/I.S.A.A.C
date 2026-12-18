@@ -1,21 +1,3 @@
-"""Memory consolidation — episodic → semantic promotion ('sleep cycle').
-
-Inspired by complementary-learning-systems theory (McClelland et al. 1995):
-short-term episodic traces are reactivated and slowly transferred into
-long-term semantic memory. The consolidation pass:
-
-1. Pulls recent episodes from :class:`EpisodicMemory`.
-2. Asks the local LLM to extract atomic ``(subject, predicate, object)``
-   facts from each episode (with a deterministic JSON schema).
-3. Deduplicates and promotes the facts into :class:`SemanticMemory`,
-   strengthening the confidence of facts that recur (Hebbian rule:
-   ``c ← c + (1−c) · η``) and decaying facts that haven't been seen
-   for a long time.
-4. Optionally prunes redundant low-confidence facts (LRU-style).
-
-The pass can be triggered manually via :func:`consolidate_now` or scheduled
-via the heartbeat scheduler with :func:`schedule_consolidation`.
-"""
 
 from __future__ import annotations
 
@@ -65,7 +47,6 @@ def consolidate_now(
     prune_below: float = 0.15,
     use_llm: bool = True,
 ) -> ConsolidationReport:
-    """Run one consolidation pass. Returns a report you can log/inspect."""
     t0 = time.perf_counter()
     report = ConsolidationReport()
 
@@ -197,7 +178,6 @@ def _extract_heuristic(episode_text: str) -> list[dict[str, Any]]:
 
 
 def schedule_consolidation(every_seconds: int = 900) -> Any:
-    """Register a heartbeat callback that runs ``consolidate_now`` periodically."""
     try:
         from isaac.background.heartbeat import register_callback
     except Exception as exc:

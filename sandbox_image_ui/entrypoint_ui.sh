@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# ---------------------------------------------------------------------------
-# I.S.A.A.C. UI Sandbox Entrypoint
-# Boots virtual display → window manager → optional VNC → runs script or idle
-# ---------------------------------------------------------------------------
 set -e
 
 export DISPLAY="${DISPLAY:-:99}"
@@ -24,7 +20,6 @@ for i in $(seq 1 10); do
     sleep 0.3
 done
 
-# 2. Start lightweight window manager (needed for window focus events)
 openbox --sm-disable &
 
 if [ "${ISAAC_VNC_ENABLED:-0}" = "1" ]; then
@@ -42,6 +37,4 @@ if [ -n "$1" ]; then
     exec python3 "$@"
 fi
 
-# 5. Keep the container alive for interactive computer-use sessions
-# (I.S.A.A.C. will exec commands via docker exec)
 wait ${XVFB_PID}

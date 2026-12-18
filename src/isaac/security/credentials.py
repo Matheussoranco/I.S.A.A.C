@@ -1,4 +1,3 @@
-"""Cloud credentials stored in the operating system's secure keyring."""
 
 from __future__ import annotations
 
@@ -9,7 +8,6 @@ _ENV_NAMES = {"openai": "OPENAI_API_KEY", "anthropic": "ANTHROPIC_API_KEY"}
 
 
 def is_usable_key(value: str) -> bool:
-    """Reject blank credentials and known placeholders."""
     value = value.strip().lower()
     return bool(value) and value not in {
         "...",
@@ -28,7 +26,6 @@ def is_usable_key(value: str) -> bool:
 
 
 def get_credential(provider: str) -> str:
-    """Resolve a provider credential from the environment, profile, or keyring."""
     from isaac.config.settings import get_settings
 
     provider = _validated_provider(provider)
@@ -50,7 +47,6 @@ def get_credential(provider: str) -> str:
 
 
 def set_credential(provider: str, value: str) -> None:
-    """Persist or remove a cloud credential in the OS keyring."""
     provider = _validated_provider(provider)
     service = _profile_service()
     try:
@@ -74,7 +70,6 @@ def set_credential(provider: str, value: str) -> None:
 
 
 def credential_available(provider: str) -> bool:
-    """Return whether a usable credential exists for the provider in the active profile."""
     return bool(get_credential(provider))
 
 

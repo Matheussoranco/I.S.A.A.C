@@ -44,7 +44,6 @@ def _editor_args() -> list[str]:
 
 
 def edit_profile_config(profile: str) -> bool:
-    """Validate an edited draft before publishing it; return whether it changed."""
     original = read_profile_yaml(profile)
     args = _editor_args()
     with tempfile.TemporaryDirectory(prefix="isaac-config-") as workspace:

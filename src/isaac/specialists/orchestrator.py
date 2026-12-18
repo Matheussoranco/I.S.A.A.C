@@ -1,35 +1,3 @@
-"""Orchestrator — the manager that decomposes a goal and dispatches it.
-
-The :class:`Orchestrator` is the *manager* mini-agent of the I.S.A.A.C.
-specialist team.  Given a single high-level *goal* it:
-
-1. **Plans** — asks a manager LLM (or an injected planner) to break the goal
-   into an ordered list of :class:`SubTask` s, each addressed to a named
-   specialist and optionally depending on earlier subtasks.
-2. **Schedules + executes** — runs subtasks whose dependencies are satisfied
-   in parallel (via a thread pool), iterating in waves until every subtask is
-   done.  Each subtask receives a digest of its dependencies' outputs as extra
-   context, so a *coder* can build on what a *researcher* found.
-3. **Synthesizes** — folds every subtask output into one cohesive final answer
-   with a single LLM call (or, for a lone subtask, returns it verbatim).
-4. **Records** the outcome to the :class:`~isaac.meta.learner.MetaLearner` — at
-   the orchestration level *and* per specialist — so the team learns which
-   specialists actually deliver.
-
-Since 1.5.0 that recorded history is also **read back**: when
-``ISAAC_META_SPECIALIST_SELECTION`` is on (or ``use_meta_selection=True`` is
-passed), the roster handed to the planner is ordered by each specialist's
-Bayesian-smoothed win-rate and annotated with its track record, and an unknown
-specialist name resolves to the best-scoring member instead of always falling
-through to the generalist.  See :mod:`isaac.meta.specialist_selector`.  The
-toggle exists so the ablation in :mod:`isaac.eval.ablation` can measure whether
-any of that helps.
-
-The orchestrator is deliberately **decoupled** from the concrete roster: the
-specialist factory and the planner are both injectable, the registry is only
-imported lazily inside methods, and no LLM or network call happens at import
-time.  This keeps the module cheap to import and trivial to test offline.
-"""
 
 from __future__ import annotations
 
@@ -58,7 +26,6 @@ EventCallback = Callable[[str, dict[str, Any]], None]
 SpecialistFactory = Callable[..., Specialist]
 Planner = Callable[[str, list[dict], str], "list[SubTask]"]
 
-#: Hard cap on the number of subtasks a plan may contain.
 MAX_SUBTASKS = 8
 
 
@@ -66,14 +33,10 @@ class _InvalidPlan(ValueError):
     pass
 
 
-# ──────────────────────────────────────────────────────────────────────────
-# Structured results
-# ──────────────────────────────────────────────────────────────────────────
 
 
 @dataclass
 class SubTask:
-    """A single planned unit of work addressed to one specialist."""
 
     id: str
     description: str
@@ -81,7 +44,6 @@ class SubTask:
     depends_on: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
-        """Return a JSON-serialisable view of this subtask."""
         return {
             "id": self.id,
             "description": self.description,
@@ -92,13 +54,11 @@ class SubTask:
 
 @dataclass
 class SubTaskResult:
-    """Pairs a :class:`SubTask` with the :class:`SpecialistResult` it produced."""
 
     subtask: SubTask
     result: SpecialistResult
 
     def to_dict(self) -> dict[str, Any]:
-        """Return a JSON-serialisable view of this subtask result."""
         return {
             "subtask": self.subtask.to_dict(),
             "result": self.result.to_dict(),
@@ -107,7 +67,6 @@ class SubTaskResult:
 
 @dataclass
 class OrchestrationResult:
-    """Structured outcome of a full :meth:`Orchestrator.run`."""
 
     goal: str
     plan: list[SubTask]
@@ -130,7 +89,6 @@ class OrchestrationResult:
         )
 
     def to_dict(self) -> dict[str, Any]:
-        """Return a JSON-serialisable view of the orchestration."""
         return {
             "goal": self.goal,
             "plan": [s.to_dict() for s in self.plan],
@@ -143,18 +101,9 @@ class OrchestrationResult:
         }
 
 
-# ──────────────────────────────────────────────────────────────────────────
-# Orchestrator
-# ──────────────────────────────────────────────────────────────────────────
 
 
 class Orchestrator:
-    """Decompose a goal and dispatch it to specialist mini-agents.
-
-    The orchestrator owns planning, dependency-aware parallel execution, and
-    synthesis.  Everything heavy is injectable so the whole pipeline can run
-    offline in tests:
-    """
 
     def __init__(
         self,
@@ -174,7 +123,6 @@ class Orchestrator:
         approval_callback: ApprovalCallback | None = None,
         specialist_max_iterations: int | None = None,
     ) -> None:
-        """Initialise the orchestrator."""
         self._llm = manager_llm
         self.max_workers = max(1, int(max_workers))
         self.auto_approve = auto_approve
@@ -205,7 +153,6 @@ class Orchestrator:
 
     @property
     def meta_selection(self) -> bool:
-        """Whether MetaLearner-guided specialist selection is active."""
         if self._use_meta_selection is not None:
             return bool(self._use_meta_selection)
         try:
@@ -223,7 +170,6 @@ class Orchestrator:
         return get_selector()
 
     def _emit(self, kind: str, data: dict[str, Any]) -> None:
-        """Invoke the event callback defensively (a bad callback never breaks a run)."""
         if self._on_event is None:
             return
         try:
@@ -232,7 +178,6 @@ class Orchestrator:
             logger.debug("on_event callback raised for kind=%s", kind, exc_info=True)
 
     def run(self, goal: str, context: str = "") -> OrchestrationResult:
-        """Plan, execute, and synthesize a response to *goal*."""
         start = time.monotonic()
         parent = _active_boundary.get()
         boundary = _RunBoundary(self.max_wall_seconds, self._should_stop, parent=parent)
@@ -345,13 +290,6 @@ class Orchestrator:
         return list_specialists()
 
     def _apply_meta_selection(self, roster: list[dict]) -> list[dict]:
-        """Order and annotate *roster* with MetaLearner win-rates.
-
-        A no-op when meta-selection is off, when the roster is empty, or when
-        no history exists (the selector's sort is stable, so an empty history
-        returns the identical ordering). Failures degrade to the raw roster —
-        learning never breaks a run.
-        """
         if not roster or not self.meta_selection:
             return roster
         try:
@@ -366,12 +304,6 @@ class Orchestrator:
         return annotated
 
     def _plan(self, goal: str, roster: list[dict], context: str) -> list[SubTask]:
-        """Built-in LLM planner: decompose *goal* into :class:`SubTask` s.
-
-        Asks the manager LLM to emit strict JSON describing the subtasks. Any
-        parse failure, an empty roster, or an empty plan falls back to a single
-        generalist subtask carrying the whole goal.
-        """
         fallback = [SubTask(id="t1", description=goal, specialist="generalist")]
         if not roster:
             return fallback
@@ -420,7 +352,6 @@ class Orchestrator:
     def _parse_plan(content: str) -> list[SubTask]:
         text = (content or "").strip()
         if text.startswith("```"):
-            # Drop the opening fence (optionally ```json) and the closing fence.
             text = text.split("\n", 1)[-1] if "\n" in text else ""
             if text.rstrip().endswith("```"):
                 text = text.rstrip()[: -len("```")]
@@ -575,12 +506,6 @@ class Orchestrator:
         context: str,
         boundary: _RunBoundary,
     ) -> SubTaskResult:
-        """Instantiate the target specialist and run a single subtask.
-
-        Builds the per-subtask context from the shared context plus a digest of
-        each completed dependency's output. Falls back to the ``generalist``
-        specialist when the requested one is unknown to the factory.
-        """
         ctx = self._build_context(subtask, completed, context)
         self._emit(
             "subtask_start",
@@ -604,13 +529,6 @@ class Orchestrator:
         return SubTaskResult(subtask=subtask, result=result)
 
     def _make_specialist(self, name: str, boundary: _RunBoundary | None = None) -> Specialist:
-        """Instantiate *name*, falling back sensibly when it is unknown.
-
-        With meta-selection on, an unresolvable name falls back to the
-        *best-scoring registered* specialist rather than unconditionally to the
-        generalist — the one place where accumulated win-rates decide the
-        routing outright instead of merely advising the planner.
-        """
         kwargs: dict[str, Any] = {
             "auto_approve": self.auto_approve,
             "on_event": self._on_event,
@@ -668,11 +586,6 @@ class Orchestrator:
         return "\n\n".join(parts)
 
     def _synthesize(self, goal: str, results: list[SubTaskResult]) -> str:
-        """Fold every subtask output into one cohesive final answer.
-
-        A single subtask is returned verbatim. Otherwise one LLM call merges the
-        outputs; on failure it falls back to concatenating them under headers.
-        """
         if not results:
             return ""
         if len(results) == 1:
@@ -722,12 +635,6 @@ class Orchestrator:
         success: bool,
         duration_ms: float,
     ) -> None:
-        """Record the outcome to the MetaLearner (best-effort).
-
-        Recording happens regardless of the ``use_meta_selection`` toggle:
-        collecting evidence is free, and the ablation needs both arms to build
-        the same history so only its *use* differs.
-        """
         if not results or any(r.result.verified_success is None for r in results):
             return
         try:
@@ -763,11 +670,7 @@ class Orchestrator:
             logger.debug("Per-specialist record failed", exc_info=True)
 
 
-# ──────────────────────────────────────────────────────────────────────────
-# Convenience
-# ──────────────────────────────────────────────────────────────────────────
 
 
 def orchestrate(goal: str, *, context: str = "", **kwargs: Any) -> OrchestrationResult:
-    """Construct an :class:`Orchestrator` and run *goal* in one call."""
     return Orchestrator(**kwargs).run(goal, context=context)

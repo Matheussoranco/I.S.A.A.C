@@ -1,22 +1,3 @@
-"""Kanban dispatcher — reclaim stale claims and dispatch ready tasks.
-
-Runs in a loop (thread or CLI one-shot) and:
-
-1. **Reclaims stale claims** — running tasks whose ``heartbeat_at`` is older
-   than ``stale_seconds`` (default 5 minutes) are reset to ``ready`` so
-   another agent can pick them up.
-2. **Promotes ready tasks** — calling :meth:`KanbanBoard.list_ready` moves
-   dependency-satisfied backlog cards to ``ready``.
-3. **Dispatches to agents** — each ready task is claimed for a profile and
-   handed to a *spawner* callable.  The default spawner launches an
-   ``isaac run --profile <name>`` subprocess with a per-task isolated
-   workspace directory under ``~/.isaac/kanban_workspaces/<task_id>/``.
-
-Multi-gateway deployment: every gateway/instance runs its own dispatcher
-against the same SQLite board; atomic claim semantics in
-:meth:`KanbanBoard.claim_task` prevent double-dispatch.  Gateway agents call
-``kanban_heartbeat`` regularly to keep claims alive.
-"""
 
 from __future__ import annotations
 
@@ -34,7 +15,7 @@ from isaac.background.kanban import KanbanBoard, Task
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_STALE_SECONDS = 300.0  # 5-minute claim timeout
+DEFAULT_STALE_SECONDS = 300.0
 
 
 def _isaac_home() -> Path:
@@ -44,7 +25,6 @@ def _isaac_home() -> Path:
 
 
 def task_workspace(task_id: str, base: Path | None = None) -> Path:
-    """Return (creating) the isolated workspace dir for a task."""
     root = base if base is not None else _isaac_home() / "kanban_workspaces"
     ws = root / task_id
     ws.mkdir(parents=True, exist_ok=True)
@@ -52,12 +32,6 @@ def task_workspace(task_id: str, base: Path | None = None) -> Path:
 
 
 def subprocess_spawner(task: Task, *, workspace: Path, profile: str) -> Any:
-    """Spawn an ``isaac run`` agent subprocess in the task's workspace.
-
-    Sets ``ISAAC_PROFILE`` so the spawned agent belongs to the owning
-    profile, ``ISAAC_KANBAN_TASK`` so it knows which card it is working,
-    and runs with ``cwd=workspace`` for per-task file isolation.
-    """
     prompt = (
         f"You are working on kanban task [{task.id}] {task.title}.\n"
         f"Description: {task.description or '(none)'}\n"
@@ -82,7 +56,6 @@ def subprocess_spawner(task: Task, *, workspace: Path, profile: str) -> Any:
 
 
 class KanbanDispatcher:
-    """Promote, reclaim, and dispatch kanban tasks to profile-owned agents."""
 
     def __init__(
         self,
@@ -117,7 +90,6 @@ class KanbanDispatcher:
             return "default"
 
     def reclaim_stale(self, now: datetime | None = None) -> list[Task]:
-        """Reset running tasks whose heartbeat went stale back to ``ready``."""
         now = now or datetime.now(UTC)
         reclaimed: list[Task] = []
         for task in self.board.list_tasks(status="running"):
@@ -156,11 +128,9 @@ class KanbanDispatcher:
         return recovered
 
     def dispatch_once(self) -> list[str]:
-        """One dispatch pass: reclaim stale, promote ready, spawn agents."""
         self.reclaim_stale()
         self._reap_processes()
         ready = self.board.list_ready()
-        # free slots: running tasks this dispatcher would own minus reaped ones
         running = [t for t in self.board.list_tasks(status="running") if self._allowed(t.assignee)]
         slots = max(0, self.max_concurrent - len(running))
         dispatched: list[str] = []
@@ -168,13 +138,13 @@ class KanbanDispatcher:
             if slots <= 0:
                 break
             if task.assignee and not self._allowed(task.assignee):
-                continue  # reserved for a profile we don't serve
+                continue
             profile = self._resolve_profile(task)
             if not self._allowed(profile):
                 continue
             try:
                 claimed = self.board.claim_task(task.id, profile)
-            except Exception as exc:  # lost the race to another gateway
+            except Exception as exc:
                 logger.debug("claim race lost on %s: %s", task.id, exc)
                 continue
             ws = task_workspace(task.id, self.workspace_root)
@@ -205,7 +175,6 @@ class KanbanDispatcher:
         interval: float = 10.0,
         stop_event: threading.Event | None = None,
     ) -> None:
-        """Dispatch loop until ``stop_event`` is set (or forever)."""
         stop = stop_event or threading.Event()
         while not stop.is_set():
             try:

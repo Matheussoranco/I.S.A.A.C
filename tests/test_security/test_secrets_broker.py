@@ -1,4 +1,3 @@
-"""T09 (#82): the secrets broker — references for the model, values only inside tools."""
 
 from __future__ import annotations
 
@@ -96,7 +95,7 @@ def test_mcp_server_credentials_are_secrets(monkeypatch) -> None:
     out = broker.scrub("a mcp-env-secret-123 b Bearer mcp-header-secret-456 c LANG=C")
     assert "mcp-env-secret-123" not in out
     assert "mcp-header-secret-456" not in out
-    assert "LANG=C" in out  # non-secret env values are left alone
+    assert "LANG=C" in out
 
 
 def test_scrub_before_get_settings_does_not_poison_mcp_secret_cache(tmp_path, monkeypatch) -> None:
@@ -108,10 +107,8 @@ def test_scrub_before_get_settings_does_not_poison_mcp_secret_cache(tmp_path, mo
     broker.refresh_known_secrets()
 
     try:
-        # First scrub runs BEFORE get_settings() and before mcp.json exists.
         assert broker.scrub("startup log line") == "startup log line"
 
-        # Now mcp.json is written and get_settings() initializes settings.
         (tmp_path / "mcp.json").write_text(
             json.dumps(
                 {
@@ -127,7 +124,6 @@ def test_scrub_before_get_settings_does_not_poison_mcp_secret_cache(tmp_path, mo
         )
         assert get_settings().isaac_home == tmp_path
 
-        # Subsequent scrub MUST discover the mcp.json secret without refresh_known_secrets().
         scrubbed = broker.scrub("leaked late-mcp-secret-987654 here")
         assert "late-mcp-secret-987654" not in scrubbed
         assert "[REDACTED:secret://mcp.ext.env.API_TOKEN]" in scrubbed
@@ -181,7 +177,7 @@ def test_scrub_is_cheap_enough_for_every_log_record(monkeypatch) -> None:
     monkeypatch.setattr(get_settings(), "email_password", "Speed-Test-Secret-1")
     broker.refresh_known_secrets()
     text = "ordinary log line with no secrets " * 30
-    broker.scrub(text)  # warm the cache
+    broker.scrub(text)
     start = time.perf_counter()
     for _ in range(500):
         broker.scrub(text)

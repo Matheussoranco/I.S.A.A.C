@@ -1,4 +1,3 @@
-"""T04 (#77): statistics behind the S5 and S6 report."""
 
 from __future__ import annotations
 
@@ -54,7 +53,6 @@ def test_paired_differences_use_only_shared_tasks_in_a_fixed_order() -> None:
 
 
 def test_sign_flip_exact_p_value() -> None:
-    # 10 positive differences: only the all-plus and all-minus flips are as extreme.
     assert sign_flip_pvalue([0.2] * 10) == pytest.approx(2 / 2**10)
     assert sign_flip_pvalue([0.0] * 10) == 1.0
 
@@ -67,7 +65,7 @@ def test_sign_flip_large_n_uses_seeded_monte_carlo() -> None:
 
 
 def test_power_analysis_matches_the_normal_approximation() -> None:
-    diffs = [0.0, 0.2, -0.2, 0.4, 0.0, 0.2] * 7  # n = 42
+    diffs = [0.0, 0.2, -0.2, 0.4, 0.0, 0.2] * 7
     result = power_analysis(diffs)
     sd = result["sd_of_differences"]
     z = 1.959963984540054 + 0.8416212335729143

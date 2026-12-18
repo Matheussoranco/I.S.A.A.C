@@ -1,4 +1,3 @@
-"""Tests for the user-built persona system (filesystem isolated via tmp_path)."""
 
 from __future__ import annotations
 
@@ -53,7 +52,6 @@ def test_activate_persona_sets_active_soul() -> None:
     pb.save_persona(pb.build_persona_from_answers({"name": "Nova", "role": "assistant"}))
     pb.activate_persona("nova")
 
-    # The active soul file on disk equals the persona.
     on_disk = json.loads(pb.active_soul_path().read_text(encoding="utf-8"))
     assert on_disk["name"] == "Nova"
     assert pb.active_persona() == "nova"

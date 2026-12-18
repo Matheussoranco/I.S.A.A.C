@@ -1,4 +1,3 @@
-"""User data stays in the configured ISAAC data directory."""
 
 from __future__ import annotations
 

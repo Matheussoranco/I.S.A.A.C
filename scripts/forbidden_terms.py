@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""Forbidden Terms Gate — CI check for prohibited marketing claims.
-
-ADR-001: No "SOTA" claims — README/docs/CLI describe "competitive local-first
-autonomous agent framework" only. CI enforces grep check.
-"""
 
 from __future__ import annotations
 
@@ -29,10 +24,7 @@ EXCLUDE_PATTERNS = [
     r"\.egg-info/",
 ]
 
-# Allow-list for specific occurrences that are explicitly permitted
-# Format: (file_pattern, line_regex, description)
 ALLOWLIST = [
-    # ROADMAP-1.0.md discusses the SOTA gate itself — meta discussion is allowed
     (r"docs/ROADMAP-1\.0\.md", r".*", "Roadmap document discusses SOTA gate policy"),
     (r"src/isaac/eval/__init__.py", r".*", "Eval module documents SOTA gate"),
     (r"src/isaac/eval/gaia\.py", r".*", "GAIA eval references SOTA gate"),
@@ -58,7 +50,6 @@ def is_allowed(path: Path, line: str) -> bool:
 
 
 def check_file(path: Path) -> list[tuple[int, str, str]]:
-    """Return list of (line_number, matched_term, line) for violations."""
     violations: list[tuple[int, str, str]] = []
     try:
         content = path.read_text(encoding="utf-8", errors="ignore")
@@ -80,7 +71,6 @@ def main() -> int:
     root = Path.cwd()
     all_violations = []
 
-    # Use git ls-files to get only tracked files (faster, excludes .gitignore)
     try:
         result = subprocess.run(
             ["git", "ls-files"], cwd=root, capture_output=True, text=True, check=True, timeout=10
@@ -93,7 +83,6 @@ def main() -> int:
         path = root / file_str
         if not path.is_file() or is_excluded(path):
             continue
-        # Only check text files
         text_suffixes = {
             ".py",
             ".md",

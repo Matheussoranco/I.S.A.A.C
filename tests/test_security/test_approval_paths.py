@@ -1,12 +1,3 @@
-"""T06 (#79) acceptance: a bypass test for every execution path that runs tools.
-
-Each path gets the same spy tool: risk 1, no declared approval, irreversible effect. If any
-path ran it without a human approval, the old risk/flag rule (or ``auto_approve``) would have
-let it through; the effect policy must stop it everywhere.
-
-Paths that do not dispatch arbitrary tools are pinned by invariants instead (graph connector
-node, explorer, MCP server's direct handlers): if someone widens them, these tests fail.
-"""
 
 from __future__ import annotations
 
@@ -193,7 +184,6 @@ def test_graph_computer_use_node_passes_the_whole_action_to_the_human() -> None:
     assert seen[0]["action"]["text"] == "wire 900 to 12345"
 
 
-# --- Paths that do not dispatch arbitrary tools: pin them to reads --------------------
 
 _READ_CONNECTOR_ACTIONS = {
     "web_search": None,
@@ -212,7 +202,6 @@ def test_graph_connector_node_auto_authorizes_only_read_actions() -> None:
     from isaac.security.approval import decide
 
     assert set(ce._READ_CAPABLE_CONNECTORS) == set(_READ_CONNECTOR_ACTIONS)
-    # Prose alone never extracts connector calls.
     step = PlanStep(
         id="s1",
         description="write file and send email and add calendar event and create github issue",
@@ -220,7 +209,6 @@ def test_graph_connector_node_auto_authorizes_only_read_actions() -> None:
     )
     assert ce._extract_structured_calls(step) == []
 
-    # Mutating actions are classified IRREVERSIBLE and non-waivable by T06 decide().
     for name, kwargs in (
         ("shell", {"command": "rm -rf /tmp/x"}),
         ("github", {"action": "create_issue", "title": "x"}),
@@ -236,7 +224,6 @@ def test_graph_connector_node_auto_authorizes_only_read_actions() -> None:
         assert decision.effect is Effect.IRREVERSIBLE, name
         assert decision.needs_approval and not decision.waivable, name
 
-    # Verify the node executes nothing for prose-only plans.
     state = make_initial_state()
     state["plan"] = [step]
     assert ce.connector_execution_node(state) == {}
@@ -249,6 +236,6 @@ def test_explorer_only_calls_a_read_tool() -> None:
     from isaac.tools.search import WebSearchTool
 
     source = inspect.getsource(explorer)
-    assert source.count(".execute(") == 3  # the three web_search dispatch branches
+    assert source.count(".execute(") == 3
     assert 'registry.get("web_search")' in source
     assert classify_effect(WebSearchTool(), {}) is Effect.READ

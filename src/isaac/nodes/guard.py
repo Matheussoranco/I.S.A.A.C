@@ -1,15 +1,3 @@
-"""Prompt Injection Guard — security sub-node for input sanitisation.
-
-Inserted BEFORE the Perception node in the cognitive graph.  Uses a small,
-local Ollama model with a hardcoded system prompt to detect:
-
-* Instruction injection
-* Role override attempts
-* Jailbreak patterns
-* Data exfiltration via crafted inputs
-
-The guard model is ALWAYS local — never sent to external APIs for privacy.
-"""
 
 from __future__ import annotations
 
@@ -25,7 +13,6 @@ from isaac.core.state import IsaacState
 
 logger = logging.getLogger(__name__)
 
-# Hardcoded system prompt — cannot be overridden by user input
 _GUARD_SYSTEM_PROMPT = SystemMessage(
     content=(
         "You are a security classifier. Your ONLY job is to analyse the "
@@ -47,7 +34,6 @@ _GUARD_SYSTEM_PROMPT = SystemMessage(
     )
 )
 
-# Regex-based fast pre-filters (catch obvious patterns without LLM call)
 _INJECTION_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     (
         "instruction_override",
@@ -96,7 +82,6 @@ _INJECTION_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 
 @dataclass
 class GuardResult:
-    """Result of the prompt injection analysis."""
 
     suspicion_score: float = 0.0
     flagged_patterns: list[str] = field(default_factory=list)
@@ -106,7 +91,6 @@ class GuardResult:
 
 
 class PromptInjectionGuard:
-    """Analyses input for prompt injection attacks before processing."""
 
     def __init__(
         self,
@@ -200,14 +184,11 @@ class PromptInjectionGuard:
             )
 
     def analyse(self, text: str) -> GuardResult:
-        """Analyse input text for prompt injection attacks."""
         if not text or not text.strip():
             return GuardResult(sanitized_input=text)
 
-        # Stage 1: fast regex pre-filter
         regex_score, regex_flags = self._regex_prefilter(text)
 
-        # If regex catches something definitive, skip LLM
         if regex_score >= 0.9:
             return GuardResult(
                 suspicion_score=regex_score,
@@ -217,7 +198,6 @@ class PromptInjectionGuard:
                 blocked=True,
             )
 
-        # Stage 2: LLM deep analysis (if enabled and regex was inconclusive)
         if self._use_llm and regex_score < self._threshold:
             llm_result = self._llm_analysis(text)
             combined_score = max(regex_score, llm_result.suspicion_score)
@@ -231,7 +211,6 @@ class PromptInjectionGuard:
                 blocked=combined_score >= self._threshold,
             )
         else:
-            # Regex-only result
             result = GuardResult(
                 suspicion_score=regex_score,
                 flagged_patterns=regex_flags,
@@ -251,7 +230,6 @@ class PromptInjectionGuard:
 
 
 def guard_node(state: IsaacState) -> dict[str, Any]:
-    """LangGraph node: Prompt Injection Guard."""
     from isaac.config.settings import settings
 
     messages = state.get("messages", [])

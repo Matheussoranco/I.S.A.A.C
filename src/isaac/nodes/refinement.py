@@ -1,19 +1,3 @@
-"""Refinement Loop — iterative improvement via Reflection ↔ Synthesis feedback.
-
-When Reflection detects a failure it can invoke a tighter inner loop
-that re-synthesises code with corrective hints from the error diagnosis,
-re-executes, and re-reflects — all within a single graph step.
-
-This avoids the overhead of a full Planner re-plan for simple bugs
-(off-by-one, missing import, wrong variable name, etc.) and only
-escalates back to the Planner when the refinement budget is exhausted.
-
-Integration
------------
-The Reflection node calls ``attempt_refinement(state, diagnosis)``
-before falling back to the Planner retry edge.  If refinement succeeds,
-the reflection returns a success update directly.
-"""
 
 from __future__ import annotations
 
@@ -29,7 +13,6 @@ from isaac.core.state import (
 
 logger = logging.getLogger(__name__)
 
-# Maximum inner-loop iterations before giving up and handing to Planner.
 _MAX_REFINEMENT_ATTEMPTS = 3
 
 
@@ -39,7 +22,6 @@ def attempt_refinement(
     *,
     max_attempts: int = _MAX_REFINEMENT_ATTEMPTS,
 ) -> dict[str, Any] | None:
-    """Try to fix the code via a tight Synthesis → Sandbox inner loop."""
     try:
         from langchain_core.messages import HumanMessage, SystemMessage
 

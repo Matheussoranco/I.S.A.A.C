@@ -1,4 +1,3 @@
-# I.S.A.A.C. Homebrew Formula
 
 class Isaac < Formula
   desc "Intelligent System for Autonomous Action and Cognition — neuro-symbolic autonomous agent"

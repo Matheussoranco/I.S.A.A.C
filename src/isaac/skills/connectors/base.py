@@ -1,8 +1,3 @@
-"""BaseConnector — abstract base class for all host-side connectors.
-
-Every connector declares its name, description, and required env vars.
-The registry uses ``is_available()`` to decide which connectors to expose.
-"""
 
 from __future__ import annotations
 
@@ -14,19 +9,12 @@ logger = logging.getLogger(__name__)
 
 
 class BaseConnector(ABC):
-    """Abstract base for host-side skill connectors."""
 
     name: str = ""
     description: str = ""
     requires_env: ClassVar[list[str]] = []
 
     def is_available(self) -> bool:
-        """Check whether all required environment variables are set.
-
-        Supports canonical ``ISAAC_`` names and deprecated legacy fallbacks
-        (see ``isaac.config.settings.env_is_set``).  Never inspects values —
-        presence only, so secrets are never logged or printed.
-        """
         try:
             from isaac.config.settings import env_is_set
         except Exception:
@@ -37,10 +25,9 @@ class BaseConnector(ABC):
 
     @abstractmethod
     def run(self, **kwargs: Any) -> dict[str, Any]:
-        """Execute the connector action."""
+        pass
 
     def to_schema(self) -> dict[str, Any]:
-        """Return a JSON-serialisable description for the LLM."""
         return {
             "name": self.name,
             "description": self.description,

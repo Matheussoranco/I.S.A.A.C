@@ -1,20 +1,3 @@
-"""Ollama-first LLM Router — intelligent model selection by task complexity.
-
-Routes tasks to the appropriate LLM based on complexity level:
-
-* ``simple`` / ``moderate`` → local Ollama lightweight model (fast, private)
-* ``complex`` / ``reasoning`` → local Ollama heavy model OR API fallback
-
-All routing decisions are logged.  The router health-checks Ollama on first
-use and falls back gracefully if unavailable.
-
-.. deprecated::
-    Prefer :mod:`isaac.llm.multimodal_router` (``get_multimodal_router``),
-    which covers the same complexity tiers plus a modality dimension.
-    This module remains as a backwards-compatible shim: :class:`LLMRouter`
-    and :func:`get_router` keep working, but new code should use the
-    multimodal router.
-"""
 
 from __future__ import annotations
 
@@ -32,7 +15,6 @@ logger = logging.getLogger(__name__)
 
 
 class TaskComplexity(StrEnum):
-    """Task complexity levels for LLM routing."""
 
     SIMPLE = "simple"
     MODERATE = "moderate"
@@ -41,12 +23,6 @@ class TaskComplexity(StrEnum):
 
 
 class LLMRouter:
-    """Route tasks to the appropriate LLM based on complexity.
-
-    Ollama-first: always prefers local models for privacy.  Falls back
-    to the configured API provider only when Ollama is unavailable or
-    the task requires a model tier beyond local capacity.
-    """
 
     _HEALTH_TTL_SECONDS: float = 60.0
     """Re-check Ollama availability at most once every 60 s."""
@@ -62,19 +38,10 @@ class LLMRouter:
         self._light_model = light_model
         self._heavy_model = heavy_model
         self._fallback_provider = fallback_provider
-        self._ollama_available: bool | None = None  # lazy check
-        # Initialise to now so any manual assignment of _ollama_available in
-        # tests (or right after construction) is treated as a fresh cache entry
-        # rather than an immediately-stale one.
+        self._ollama_available: bool | None = None
         self._last_health_check: float = time.monotonic()
 
     def _check_ollama_health(self) -> bool:
-        """Ping Ollama to verify it is running and responsive.
-
-        Result is cached for ``_HEALTH_TTL_SECONDS`` seconds so that a
-        transient restart is detected within one TTL cycle rather than
-        never (the old permanent-cache behaviour).
-        """
         now = time.monotonic()
         if (
             self._ollama_available is not None
@@ -104,7 +71,6 @@ class LLMRouter:
 
     @property
     def ollama_available(self) -> bool:
-        """Whether Ollama was reachable on the last health check."""
         return self._check_ollama_health()
 
     def _build_ollama_model(self, model_name: str) -> BaseChatModel:
@@ -120,7 +86,6 @@ class LLMRouter:
                 **request_options(),
             )
         except ImportError:
-            # Fallback to OpenAI-compatible endpoint
             from langchain_openai import ChatOpenAI
 
             return ChatOpenAI(
@@ -141,7 +106,6 @@ class LLMRouter:
         )
 
     def route(self, task_complexity: str | TaskComplexity) -> BaseChatModel:
-        """Return the appropriate LLM for the given task complexity."""
         complexity = TaskComplexity(task_complexity)
 
         if self._check_ollama_health():
@@ -152,7 +116,6 @@ class LLMRouter:
                 logger.info("Router: %s → Ollama heavy (%s)", complexity.value, self._heavy_model)
                 return self._build_ollama_model(self._heavy_model)
 
-        # Ollama unavailable — fallback
         if self._fallback_provider:
             logger.info(
                 "Router: Ollama unavailable, falling back to %s for %s task.",
@@ -174,15 +137,9 @@ class LLMRouter:
         return self._build_ollama_model(model)
 
     def route_for_guard(self) -> BaseChatModel:
-        """Return the model for the Prompt Injection Guard.
-
-        Always uses the local Ollama light model for privacy — never
-        sends guard prompts to external APIs.
-        """
         if self._check_ollama_health():
             return self._build_ollama_model(self._light_model)
 
-        # If Ollama is down, still try the local model
         logger.warning("Router: Ollama unavailable for guard — attempting anyway.")
         return self._build_ollama_model(self._light_model)
 
@@ -191,10 +148,6 @@ _router: LLMRouter | None = None
 
 
 def get_router() -> LLMRouter:
-    """Return the module-level LLM router singleton.
-
-    .. deprecated:: Use ``get_multimodal_router`` instead.
-    """
     import warnings
 
     warnings.warn(
@@ -218,6 +171,5 @@ def get_router() -> LLMRouter:
 
 
 def reset_router() -> None:
-    """Reset the singleton (used in tests)."""
     global _router
     _router = None

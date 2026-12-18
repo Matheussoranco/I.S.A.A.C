@@ -1,4 +1,3 @@
-"""WebSearchConnector: web search with no API key."""
 
 from __future__ import annotations
 
@@ -12,14 +11,12 @@ logger = logging.getLogger(__name__)
 
 
 class WebSearchConnector(BaseConnector):
-    """Search the web with public search engines."""
 
     name = "web_search"
     description = "Search the web and return titles, URLs, and snippets."
     requires_env: ClassVar[list[str]] = []
 
     def run(self, **kwargs: Any) -> dict[str, Any]:
-        """Execute a web search."""
         query: str = kwargs.get("query", "")
         max_results: int = int(kwargs.get("max_results", 5))
 

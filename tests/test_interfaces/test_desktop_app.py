@@ -1,4 +1,3 @@
-"""Native shell server lifecycle tests."""
 
 from __future__ import annotations
 

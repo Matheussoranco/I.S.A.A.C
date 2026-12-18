@@ -1,8 +1,3 @@
-"""Text-to-Speech Manager with Provider Matrix.
-
-Supports multiple backends: edge-tts (default), OpenAI, ElevenLabs, Piper,
-MiniMax, Mistral, Gemini, NeuTTS, and KittenTTS.
-"""
 
 from __future__ import annotations
 
@@ -72,7 +67,6 @@ def _convert_to_wav(source: Path, target: Path) -> Path:
 
 
 class TTSProvider(ABC):
-    """Base adapter for TTS providers."""
 
     audio_format: ClassVar[str] = "mp3"
     supported_formats: ClassVar[frozenset[str]] = frozenset({"mp3"})
@@ -83,7 +77,6 @@ class TTSProvider(ABC):
 
 
 class EdgeTTSProvider(TTSProvider):
-    """Free, streaming TTS using edge-tts (remote Microsoft service)."""
 
     async def synthesize(self, text: str, output_path: Path) -> Path:
         from isaac.security.egress import check_egress
@@ -106,7 +99,6 @@ class EdgeTTSProvider(TTSProvider):
 
 
 class OpenAIProvider(TTSProvider):
-    """OpenAI TTS API."""
 
     supported_formats = frozenset({"mp3", "opus", "aac", "flac", "wav", "pcm"})
 
@@ -145,7 +137,6 @@ class OpenAIProvider(TTSProvider):
 
 
 class ElevenLabsProvider(TTSProvider):
-    """ElevenLabs TTS API."""
 
     supported_formats = frozenset({"mp3", "wav"})
 
@@ -214,7 +205,6 @@ def _piper_voice_path(configured_voice: str, isaac_home: Path) -> Path:
 
 
 class PiperProvider(TTSProvider):
-    """Local Piper TTS."""
 
     audio_format = "wav"
     supported_formats = frozenset({"wav"})
@@ -245,7 +235,6 @@ class PiperProvider(TTSProvider):
 
 
 class TTSManager:
-    """Coordinates TTS synthesis across multiple providers."""
 
     PROVIDERS: dict[str, type[TTSProvider]] = {
         "edge": EdgeTTSProvider,
@@ -297,7 +286,6 @@ class TTSManager:
             _discard_temp(intermediate)
 
     async def speak(self, text: str) -> None:
-        """Synthesize speech and play it through the default output device."""
         from isaac.multimodal.voice.audio_io import play_wav
 
         path = await self.synthesize(text, output_path=_reserve_temp(".wav"))
@@ -322,7 +310,6 @@ class TextToSpeech:
         self._manager = TTSManager()
 
     def synthesize(self, text: str, out_path: Path | None = None) -> Path:
-        """Synchronous compatibility wrapper for legacy REPL integrations."""
         try:
             asyncio.get_running_loop()
         except RuntimeError:
@@ -335,7 +322,6 @@ def get_tts() -> TTSManager:
 
 
 def is_tts_available() -> bool:
-    """True when the voice subsystem is enabled and edge-tts is installed."""
     from isaac.config.settings import get_settings
 
     if not get_settings().voice_enabled:

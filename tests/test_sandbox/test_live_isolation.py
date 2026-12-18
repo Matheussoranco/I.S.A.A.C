@@ -1,8 +1,3 @@
-"""Run code in the real sandbox image and check the isolation the README documents.
-
-The other sandbox tests mock Docker, so they cannot tell whether the image starts.
-Skipped when Docker or the sandbox image is not available.
-"""
 
 from __future__ import annotations
 
@@ -39,7 +34,6 @@ def sandbox_image() -> str:
 
 
 def _run(image: str, code: str) -> str:
-    # Fixed limits, so the result does not depend on the user's settings.
     policy = replace(
         default_policy(), memory_limit="256m", cpu_limit=1.0, pids_limit=PIDS, network_mode="none"
     )
@@ -76,7 +70,6 @@ print(json.dumps({
 """,
     )
     seen = json.loads(out)
-    # Some kernels list inactive tunnel devices in every network namespace.
     assert not [i for i in seen.pop("network") if i.startswith(("eth", "en", "wlan"))]
     assert seen == {"uid": "65534", "capabilities": 0, "seccomp": "2", "read_only_root": True}
 

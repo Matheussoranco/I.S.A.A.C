@@ -1,4 +1,3 @@
-"""Per-run filesystem scope, propagated explicitly to worker threads."""
 
 from __future__ import annotations
 
@@ -31,17 +30,10 @@ def allowed_roots() -> list[Path]:
         return [scoped]
     from isaac.config.settings import get_settings
 
-    # Empty configuration must never widen access to the user's home.
     return [Path(p).expanduser().resolve() for p in get_settings().allowed_paths]
 
 
 def is_isaac_private(target: Path) -> bool:
-    """Whether *target* is ISAAC's own data rather than the shared workspace (T09).
-
-    ISAAC's data directories hold profile ``.env`` files, ``mcp.json`` server tokens,
-    memory, capability tokens and the audit log. Even when a user adds their home
-    directory to ``allowed_paths``, file tools may reach only the workspace inside it.
-    """
     from isaac.config.profiles import isaac_root
     from isaac.config.settings import get_settings
 
@@ -74,7 +66,6 @@ def resolve_allowed(path: str | Path) -> Path | None:
 
 
 def resolve_allowed_link(path: str | Path) -> Path | None:
-    """Validate a path without following its final symlink component."""
     from isaac.security.path_policy import is_sensitive_path
 
     try:

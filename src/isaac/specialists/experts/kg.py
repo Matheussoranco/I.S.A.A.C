@@ -1,10 +1,3 @@
-"""KGExpert — answers entity/relation queries from the WorldModelKG.
-
-The agent's working knowledge graph (built incrementally by Perception and
-Explorer) is queried for nodes, neighbours, and shortest paths. When a query
-mentions an entity that exists in the KG, this expert returns structured
-facts; otherwise it abstains.
-"""
 
 from __future__ import annotations
 
@@ -18,7 +11,6 @@ logger = logging.getLogger(__name__)
 
 
 class KGExpert(Expert):
-    """Symbolic KG-query expert."""
 
     name: ClassVar[str] = "kg"
     domains: ClassVar[tuple[str, ...]] = ("kg", "knowledge_graph", "facts")

@@ -1,9 +1,3 @@
-"""FileSystemConnector — controlled local file operations.
-
-Operates ONLY within user-configured ALLOWED_PATHS.  Every path is
-validated before execution.  Write operations create a ``.isaac_backup``
-copy first.  File deletion is never permitted.
-"""
 
 from __future__ import annotations
 
@@ -19,7 +13,6 @@ logger = logging.getLogger(__name__)
 
 
 class FileSystemConnector(BaseConnector):
-    """Read, write, list, and search files within allowed directories."""
 
     name = "filesystem"
     description = (
@@ -55,7 +48,6 @@ class FileSystemConnector(BaseConnector):
         raise PermissionError(f"Path {resolved} is outside allowed directories: {self._allowed}")
 
     def run(self, **kwargs: Any) -> dict[str, Any]:
-        """Execute a filesystem operation."""
         action: str = kwargs.get("action", "")
         path: str = kwargs.get("path", "")
 

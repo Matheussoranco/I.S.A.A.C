@@ -1,33 +1,3 @@
-"""Neurosymbolic Theorem Prover — Z3-based constraint satisfaction and code verification.
-
-Integrates Z3 SMT solver for:
-  - Constraint satisfaction (find values satisfying conditions)
-  - Code property verification (pre/post-condition checking)
-  - ARC grid constraint solving (exact pixel constraints)
-  - Hypothesis falsification (refute candidate solutions symbolically)
-
-Z3 is optional: if not installed, all calls degrade gracefully with a clear message.
-
-Usage
------
-    from isaac.reasoning.theorem_prover import TheoremProver, verify_code_property
-
-    prover = TheoremProver()
-
-    # Check if constraints are satisfiable
-    result = prover.check_sat([
-        "x > 0", "x < 10", "y == x * 2", "y < 15"
-    ], variables={"x": "Int", "y": "Int"})
-    # → {"satisfiable": True, "model": {"x": 4, "y": 8}}
-
-    # Verify a simple property
-    ok = prover.verify_property(
-        preconditions=["n >= 0"],
-        postcondition="result >= 0",
-        code_logic="result = n * n",
-        variables={"n": "Int", "result": "Int"},
-    )
-"""
 
 from __future__ import annotations
 
@@ -54,7 +24,6 @@ def _z3_available() -> bool:
 
 
 class TheoremProver:
-    """Z3-backed symbolic reasoner for constraint satisfaction and verification."""
 
     def check_sat(
         self,
@@ -62,7 +31,6 @@ class TheoremProver:
         variables: dict[str, str] | None = None,
         timeout_ms: int = 5000,
     ) -> dict[str, Any]:
-        """Check if a set of constraints is satisfiable."""
         if not _z3_available():
             return {"satisfiable": None, "model": {}, "error": "z3-solver not installed"}
 
@@ -96,7 +64,6 @@ class TheoremProver:
         if len(var_decls) > MAX_VARIABLES:
             raise ValueError("At most 1024 variables are supported")
 
-        # Create Z3 variables
         env: dict[str, Any] = {}
         for name, sort in var_decls.items():
             validate_name(name)
@@ -112,7 +79,6 @@ class TheoremProver:
             else:
                 raise ValueError(f"Unsupported variable sort: {sort}")
 
-        # Parse every constraint before solving; a rejected expression invalidates the problem.
         for index, tree in enumerate(trees):
             try:
                 solver.add(evaluate_constraint(tree, env, z3))
@@ -145,11 +111,9 @@ class TheoremProver:
         variables: dict[str, str] | None = None,
         timeout_ms: int = 5000,
     ) -> dict[str, Any]:
-        """Verify that code_logic satisfies postcondition given preconditions."""
         if not _z3_available():
             return {"verified": None, "counterexample": {}, "error": "z3-solver not installed"}
 
-        # An inconsistent model proves anything vacuously; it is not a code proof.
         premise = self.check_sat([*preconditions, code_logic], variables, timeout_ms)
         if premise["satisfiable"] is not True:
             return {
@@ -174,7 +138,6 @@ class TheoremProver:
         color_range: tuple[int, int] = (0, 9),
         timeout_ms: int = 10000,
     ) -> dict[str, Any]:
-        """Solve ARC grid constraints symbolically."""
         var_decls = {name: "Int" for name in cell_vars}
         bounds = [
             f"({name} >= {color_range[0]}) and ({name} <= {color_range[1]})" for name in cell_vars
@@ -223,7 +186,6 @@ def verify_code_property(
     property_description: str,
     timeout_ms: int = 3000,
 ) -> dict[str, Any]:
-    """High-level wrapper: ask an LLM to generate Z3 constraints then verify."""
     try:
         import json
 
@@ -263,8 +225,6 @@ def verify_code_property(
             variables=spec.get("variables"),
             timeout_ms=timeout_ms,
         )
-        # The solver proves only the generated model. No checked translation
-        # currently connects arbitrary Python code to the LLM's formalization.
         return {
             "verified": None,
             "counterexample": model_result["counterexample"],

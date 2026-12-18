@@ -1,4 +1,3 @@
-"""Memory works without its embedding model, and never downloads it unasked."""
 
 from __future__ import annotations
 

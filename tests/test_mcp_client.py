@@ -1,4 +1,3 @@
-"""The agent uses tools from a real local MCP server."""
 
 from __future__ import annotations
 

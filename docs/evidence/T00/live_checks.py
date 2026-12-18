@@ -1,8 +1,3 @@
-"""Rerun the T00 checks that call real tools. Needs the browser and mcp extras.
-
-Set ISAAC_HOME to an empty directory first:
-    ISAAC_HOME=<empty dir> python docs/evidence/T00/live_checks.py
-"""
 
 from __future__ import annotations
 
@@ -34,7 +29,6 @@ async def call(tool_name: str, **kwargs: object) -> tuple[bool, str]:
 
 
 async def web_search() -> int:
-    """Return how many of ten searches found something. Empty results report success."""
     found = 0
     for query in QUERIES * 2:
         _, text = await call("WebSearchTool", query=query)
@@ -49,10 +43,8 @@ async def main() -> int:
     home = Path(os.environ["ISAAC_HOME"])
     workspace = home / "workspace"
     workspace.mkdir(parents=True, exist_ok=True)
-    # Real files, so a refusal cannot be confused with a missing file.
     for path in (workspace / "notes.txt", workspace / "server.key", home / "outside.txt"):
         path.write_text("file content", encoding="utf-8")
-    # (name, tool, arguments, whether the call should succeed, text the answer must contain)
     checks = [
         ("file write", "FileWriteTool", {"path": "a.txt", "content": "hi"}, True, "Wrote"),
         ("file read", "FileReadTool", {"path": "a.txt"}, True, "hi"),

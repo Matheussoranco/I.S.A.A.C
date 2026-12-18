@@ -1,28 +1,3 @@
-"""LLM provider factory.
-
-Returns a ``BaseChatModel`` configured from :pymod:`isaac.config.settings`.
-The default backend is **local**: Ollama running ``nemotron-3-nano:4b``.  Cloud
-backends (OpenAI, Anthropic) and the other local ones (llama.cpp, any
-OpenAI-compatible server) are selected via the ``ISAAC_LLM_PROVIDER``
-environment variable.
-
-Tiered models
--------------
-* ``get_llm()``           — default (uses ``model_name``).
-* ``get_llm("fast")``     — cheap/fast model for Perception & Planner.
-* ``get_llm("strong")``   — powerful model for Synthesis, Reflection, Skill Abstraction.
-
-When a tier override is not configured, it falls back to the default model.
-
-Local-first failure mode
-------------------------
-Before the first Ollama-backed model is built, the factory preflights the
-daemon and the model tag (``ISAAC_OLLAMA_PREFLIGHT``, on by default).  A
-missing daemon or un-pulled model raises
-:class:`~isaac.llm.providers.ollama.OllamaUnavailableError` naming the exact
-``ollama serve`` / ``ollama pull <model>`` command — it never silently
-redirects the request to a billable cloud API.
-"""
 
 from __future__ import annotations
 
@@ -45,11 +20,6 @@ def build_llm_for_profile(
     *,
     reasoning_effort: str = "medium",
 ) -> BaseChatModel:
-    """Build an uncached chat model selected from the native app.
-
-    Secrets and endpoint URLs still come from process settings; the browser is
-    allowed to choose only the non-secret provider/model/effort profile.
-    """
     from isaac.config.settings import settings
 
     provider = provider.lower().strip()
@@ -99,11 +69,6 @@ def build_llm_for_profile(
 
 
 def _ollama_preflight(model: str) -> None:
-    """Preflight the Ollama daemon + *model*, unless disabled in settings.
-
-    Cached per (model, base_url) so the probe costs at most one HTTP call per
-    distinct model per process.
-    """
     from isaac.config.settings import settings
 
     if not getattr(settings, "ollama_preflight", True):
@@ -169,39 +134,27 @@ def _capped_llm(max_tokens: int) -> BaseChatModel:
         }
         return ChatAnthropic(**anthropic_kwargs)
 
-    # llamacpp / openai_compat and anything else: reuse the tier builder and
-    # bind the cap at call time.
     base = get_llm("fast")
     return base.bind(max_tokens=max_tokens)  # type: ignore[return-value]
 
 
 @lru_cache(maxsize=1)
 def get_perception_llm() -> BaseChatModel:
-    """Return a token-capped LLM specifically for the Perception node.
-
-    Capped at 200 tokens because we only need a short JSON response:
-    ``{"observations": [...], "hypothesis": "...", "task_mode": "..."}``.
-    Limiting output tokens is the single fastest win for Ollama.
-    """
     return _capped_llm(200)
 
 
 @lru_cache(maxsize=1)
 def get_direct_response_llm() -> BaseChatModel:
-    """Return a token-capped LLM for the DirectResponse fast-path node."""
     return _capped_llm(400)
 
 
 @lru_cache(maxsize=4)
 def get_llm(tier: ModelTier = "default") -> BaseChatModel:
-    """Build and cache a chat model for the given *tier*."""
     from isaac.config.settings import settings
 
     cfg = settings.llm
     provider = cfg.llm_provider.lower()
 
-    # Resolve model name and temperature for the requested tier.  Ollama's
-    # light/heavy tags remain the documented task-tier presets.
     if tier == "fast":
         model_name = cfg.fast_model or (
             settings.ollama_light_model if provider == "ollama" else cfg.model_name
@@ -216,10 +169,6 @@ def get_llm(tier: ModelTier = "default") -> BaseChatModel:
         model_name = cfg.model_name
         temperature = cfg.temperature
 
-    # ── Local-first providers ───────────────────────────────────────────
-    # Delegate to the dedicated builders in isaac.llm.providers so the default
-    # configuration (``ISAAC_LLM_PROVIDER=ollama``) actually works for the
-    # AgentLoop, the specialist agents, and every tier-resolving caller.
     if provider == "ollama":
         return _build_ollama(model_name, temperature)
 

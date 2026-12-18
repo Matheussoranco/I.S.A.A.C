@@ -1,8 +1,3 @@
-"""Explorer Node — pre-planning read-only context gathering.
-
-Uses the read-only ``web_search`` tool to gather context before planning,
-without calling the LLM.
-"""
 
 from __future__ import annotations
 
@@ -15,7 +10,6 @@ logger = logging.getLogger(__name__)
 
 
 def explorer_node(state: IsaacState) -> dict[str, Any]:
-    """LangGraph node: explore the problem space before planning."""
     world_model: WorldModel = state.get("world_model", WorldModel())
     observations = list(world_model.observations)
     hypothesis = state.get("hypothesis", "")

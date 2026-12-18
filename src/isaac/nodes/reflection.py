@@ -1,15 +1,3 @@
-"""Reflection / Critic Node — analyses execution logs and decides next action.
-
-On **failure**: updates ``hypothesis``, appends to ``errors``, routes back
-to the Planner.
-
-On **success**: marks the active step as ``"done"``, populates
-``skill_candidate``, routes to Skill Abstraction.
-
-For Computer-Use / UI tasks the node performs a *visual diff*: it compares
-the before/after screenshots of the last ``UIActionResult`` to decide whether
-the GUI action actually achieved its goal.
-"""
 
 from __future__ import annotations
 
@@ -65,7 +53,6 @@ def _parse_reflection_json(content: str, fallback_hypothesis: str) -> dict[str, 
         }
 
 
-# Visual-diff path (Computer-Use / UI tasks)
 
 
 def _reflect_ui(
@@ -277,7 +264,6 @@ def _reflect_code(
         except Exception as exc:
             logger.debug("Refinement loop unavailable: %s", exc)
 
-        # ── Fallback: escalate to Planner ──
         new_error = ErrorEntry(
             node="reflection",
             message=diagnosis,
@@ -312,11 +298,6 @@ def _reflect_code(
 
 
 def reflection_node(state: IsaacState) -> dict[str, Any]:
-    """LangGraph node: Reflection / Critic.
-
-    Dispatches to the visual-diff path for Computer-Use tasks, or the
-    standard code-analysis path otherwise.
-    """
     from isaac.llm.provider import get_llm
 
     llm = get_llm("strong")

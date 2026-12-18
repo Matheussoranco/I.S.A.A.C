@@ -1,4 +1,3 @@
-"""Publish complete files atomically; never truncate a destination on failure."""
 
 from __future__ import annotations
 
@@ -14,7 +13,6 @@ from typing import BinaryIO
 
 @contextmanager
 def process_file_lock(path: Path) -> Iterator[None]:
-    """Take an exclusive lock on a stable sidecar file until the context exits."""
     with path.open("a+b") as lock:
         lock.seek(0)
         if sys.platform == "win32":
@@ -49,8 +47,6 @@ def publish_file(target: Path, writer: Callable[[BinaryIO], object], *, overwrit
                 raise IsADirectoryError(str(target))
             os.replace(staged, target)
         else:
-            # Atomic create-if-absent; a destination created after approval is
-            # never replaced. Fail closed on filesystems without hard links.
             os.link(staged, target)
     finally:
         staged.unlink(missing_ok=True)

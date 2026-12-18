@@ -1,8 +1,3 @@
-"""LogicExpert — Z3 SMT theorem prover wrapper.
-
-Activates on queries that look like constraint-satisfaction or formal
-verification. Delegates to :class:`isaac.reasoning.theorem_prover.TheoremProver`.
-"""
 
 from __future__ import annotations
 
@@ -64,7 +59,6 @@ class LogicExpert(Expert):
                 artifacts={"smt_result": result},
             )
 
-        # Best-effort: ask LLM to extract constraints, then solve
         try:
             import json
 

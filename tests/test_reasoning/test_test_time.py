@@ -1,9 +1,3 @@
-"""Tests for test-time compute scaling.
-
-Samplers here are deterministic sequences rather than LLM calls, so the tests
-assert on the *policy* — how many samples were drawn, when it stopped, which
-answer won — without any model in the loop.
-"""
 
 from __future__ import annotations
 

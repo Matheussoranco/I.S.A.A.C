@@ -1,13 +1,3 @@
-"""ObsidianConnector — Local Obsidian vault file access.
-
-Canonical env var (see ``.env.example``)::
-
-    ISAAC_OBSIDIAN_VAULT_PATH
-
-Legacy ``OBSIDIAN_VAULT_PATH`` remains accepted as a deprecated fallback
-with a ``DeprecationWarning``.  All values resolve through
-:func:`isaac.config.settings.get_settings` — never ``os.environ[]`` directly.
-"""
 
 from __future__ import annotations
 
@@ -21,7 +11,6 @@ from isaac.skills.connectors.base import BaseConnector
 
 logger = logging.getLogger(__name__)
 
-#: Safety bounds for vault scans (prevents unbounded rglob on huge vaults).
 MAX_SCAN_FILES = 5_000
 SCAN_TIMEOUT_SECONDS = 10.0
 MAX_NOTES_RETURNED = 200
@@ -29,7 +18,6 @@ MAX_SEARCH_MATCHES = 20
 
 
 class ObsidianConnector(BaseConnector):
-    """Read, write, search, and list notes in a local Obsidian vault."""
 
     name = "obsidian"
     description = (
@@ -48,20 +36,13 @@ class ObsidianConnector(BaseConnector):
         return Path(raw).expanduser().resolve()
 
     def _validate_path(self, target: Path) -> Path:
-        """Ensure *target* is within the vault root (TOCTOU-safe).
-
-        Resolves both sides, then re-validates with
-        :meth:`Path.is_relative_to` immediately before the caller uses the
-        result.  Callers must use the returned path and re-validate after any
-        symlink-creating operation and before write.
-        """
         vault = self._vault_root()
         resolved = target.resolve()
         try:
             if hasattr(resolved, "is_relative_to"):
                 if not resolved.is_relative_to(vault):
                     raise PermissionError(f"Path escapes the vault: {resolved}")
-            else:  # Python < 3.9 fallback
+            else:
                 resolved.relative_to(vault)
         except ValueError:
             raise PermissionError(f"Path escapes the vault: {resolved}") from None
@@ -86,13 +67,10 @@ class ObsidianConnector(BaseConnector):
                 continue
             out.append(p)
             if len(out) >= MAX_NOTES_RETURNED and max_files >= MAX_NOTES_RETURNED:
-                # _list_notes caps at MAX_NOTES_RETURNED; keep scanning cheap
-                # for search which stops early on matches.
                 pass
         return out
 
     def run(self, **kwargs: Any) -> dict[str, Any]:
-        """Run an Obsidian vault operation."""
         action: str = kwargs.get("action", "list")
 
         try:
@@ -149,7 +127,6 @@ class ObsidianConnector(BaseConnector):
         target = self._validate_path(vault / rel_path)
         existed = target.exists()
 
-        # Versioned backup — timestamped, never overwritten.
         backup_path = ""
         if existed:
             stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
@@ -158,7 +135,6 @@ class ObsidianConnector(BaseConnector):
             backup_path = str(backup.relative_to(vault))
 
         target.parent.mkdir(parents=True, exist_ok=True)
-        # TOCTOU: re-resolve + re-validate after mkdir (symlink swap guard).
         target = self._validate_path((vault / rel_path).resolve())
         target.write_text(content, encoding="utf-8")
 

@@ -1,10 +1,3 @@
-"""Context window management — prevents unbounded message history growth.
-
-Implements a sliding-window strategy with optional summarisation.  When the
-message list exceeds the configured cap, older messages are compressed into
-a single summary message, preserving key context while freeing token budget
-for the active cognitive cycle.
-"""
 
 from __future__ import annotations
 
@@ -48,11 +41,6 @@ def summarise_messages(
     messages: Sequence[BaseMessage],
     llm: Any | None = None,
 ) -> str:
-    """Produce a text summary of a message batch.
-
-    If an LLM is provided, uses it for abstractive summarisation.
-    Otherwise, falls back to extractive (key excerpts).
-    """
     if llm is not None:
         return _summarise_with_llm(messages, llm)
     return _summarise_extractive(messages)
@@ -95,14 +83,6 @@ def compress_messages(
     keep_recent: int = DEFAULT_KEEP_RECENT,
     llm: Any | None = None,
 ) -> list[BaseMessage]:
-    """Compress message history when it exceeds *max_messages*.
-
-    Strategy:
-    1. If ``len(messages) <= max_messages``, return unchanged.
-    2. Otherwise, split into ``old_messages`` and ``recent_messages``.
-    3. Summarise the old messages into a single ``SystemMessage``.
-    4. Return ``[summary] + recent_messages``.
-    """
     if len(messages) <= max_messages:
         return list(messages)
 

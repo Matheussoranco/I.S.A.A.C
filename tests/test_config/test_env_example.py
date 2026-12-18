@@ -1,10 +1,3 @@
-"""CI guard: ``.env.example`` keys must match ``Settings`` fields.
-
-Fails on unknown keys (probable typos such as ``ISAAC_TIMEOUT`` instead of
-``ISAAC_SANDBOX_TIMEOUT_SECONDS``).  ``extra="ignore"`` stays the runtime
-default for backwards compatibility — this test plus
-``isaac doctor --strict`` provide the strict validation path.
-"""
 
 from __future__ import annotations
 

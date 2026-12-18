@@ -1,4 +1,3 @@
-"""Tests for the Knowledge Experts router and registry."""
 
 from __future__ import annotations
 

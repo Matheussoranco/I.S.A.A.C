@@ -1,9 +1,3 @@
-"""MCP client: gives the agent the tools of the user's MCP servers.
-
-Servers are listed in ``mcp.json`` in the ISAAC data directory. A ``.mcp.json`` in the
-current directory is ignored, because it could start programs from a project the user
-only opened.
-"""
 
 from __future__ import annotations
 
@@ -29,7 +23,6 @@ _connected: dict[str, list[IsaacTool]] = {}
 
 
 class MCPTool(IsaacTool):
-    """A tool on an MCP server. Its effects are unknown, so every call needs approval."""
 
     risk_level = 4
     effect = Effect.IRREVERSIBLE
@@ -37,13 +30,11 @@ class MCPTool(IsaacTool):
     def __init__(self, server: str, session: Any, tool: Any) -> None:
         self._session = session
         self._remote_name = tool.name
-        # The prefix stops a server from replacing a built-in tool.
         self.name = re.sub(r"[^a-zA-Z0-9_-]", "_", f"mcp_{server}_{tool.name}")[:64]
         self.description = tool.description or ""
         self.parameters = tool.inputSchema
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        """Call the tool on the event loop that owns the connection."""
         assert _loop is not None
         call = self._session.call_tool(self._remote_name, kwargs)
         result = await asyncio.wrap_future(asyncio.run_coroutine_threadsafe(call, _loop))
@@ -95,7 +86,6 @@ async def _serve(name: str, config: dict[str, Any], ready: Future[list[IsaacTool
 
 
 def load_mcp_tools() -> list[IsaacTool]:
-    """Return the tools of every configured server, connecting on first use."""
     global _loop
     path = get_settings().isaac_home / "mcp.json"
     if not path.exists():

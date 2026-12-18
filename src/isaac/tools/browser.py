@@ -28,8 +28,6 @@ class BrowserTool(IsaacTool):
     requires_approval = False
     sandbox_required = False
 
-    #: Actions that only observe the page. Anything else (``click``, ``type`` and any action
-    #: added later) can submit a form, send, publish or delete, so it is irreversible (#123).
     _READ_ACTIONS = frozenset({"navigate", "extract", "screenshot", "pdf"})
 
     def classify_effect(self, **kwargs: Any) -> Effect:

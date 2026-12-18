@@ -1,13 +1,3 @@
-"""Unified multimodal input — converts heterogeneous user inputs into a
-single ``HumanMessage`` for the cognitive graph.
-
-Accepts any combination of:
-
-* ``text``           — plain string
-* ``image_paths``    — list of file paths or URLs
-* ``audio_path``     — WAV/MP3 file → transcribed via STT
-* ``screenshot``     — capture current screen → attached as image
-"""
 
 from __future__ import annotations
 
@@ -26,10 +16,8 @@ def build_multimodal_message(
     audio_path: str | Path | None = None,
     screenshot: bool = False,
 ) -> HumanMessage:
-    """Combine inputs into a single multimodal HumanMessage."""
     image_paths = list(image_paths or [])
 
-    # 1) Resolve audio → text
     if audio_path is not None:
         try:
             from isaac.multimodal.voice.stt import get_stt
@@ -40,7 +28,6 @@ def build_multimodal_message(
         except Exception as exc:
             logger.warning("Multimodal: STT failed: %s", exc)
 
-    # 2) Resolve screenshot → image
     if screenshot:
         try:
             from isaac.multimodal.vision.screen_capture import capture_screen_b64
@@ -50,7 +37,6 @@ def build_multimodal_message(
         except Exception as exc:
             logger.warning("Multimodal: screen capture failed: %s", exc)
 
-    # 3) Build the message
     if not image_paths:
         return HumanMessage(content=text)
 

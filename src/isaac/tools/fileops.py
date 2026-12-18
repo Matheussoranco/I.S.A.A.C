@@ -1,20 +1,3 @@
-"""Host File-Operations Tools — work on the user's *real* files, safely.
-
-The workspace :mod:`isaac.tools.file` tools are sandboxed to
-``~/.isaac/workspace`` — great for scratch output, useless for "organise my
-Downloads folder".  These tools operate on the host filesystem but confine
-every path to :attr:`Settings.allowed_paths` (default: the user's home
-directory), so the file-organizer and designer specialists can read, sort,
-move, and lay out files where the user actually keeps them — without ever
-touching system paths like ``C:\\Windows`` or ``/etc``.
-
-Risk grading:
-    fs_list / fs_info / fs_read   risk 1  (read-only)
-    fs_mkdir                      risk 2
-    fs_write / fs_move / fs_copy  risk 3
-Destructive deletion is intentionally **not** offered — organisers should move
-unwanted files to an archive folder, which is reversible.
-"""
 
 from __future__ import annotations
 
@@ -86,12 +69,6 @@ def _denied(path_str: str) -> ToolResult:
 
 
 def _has_sensitive_descendant(root: Path) -> Path | None:
-    """Return the first protected descendant below *root*, if any.
-
-    Recursive move/copy operations must inspect the complete source tree;
-    checking only the top-level directory would allow a nested ``.env`` or
-    private key to cross the host-filesystem boundary.
-    """
     if not root.is_dir():
         return None
     try:
@@ -99,13 +76,11 @@ def _has_sensitive_descendant(root: Path) -> Path | None:
             if is_sensitive_path(child) or _resolve(str(child)) is None:
                 return child
     except OSError:
-        # An incomplete scan cannot establish that the tree is safe.
         return root
     return None
 
 
 class FsListTool(IsaacTool):
-    """List a directory on the host (within allowed paths)."""
 
     name = "fs_list"
     effect = Effect.READ
@@ -128,7 +103,6 @@ class FsListTool(IsaacTool):
     async def execute(self, **kwargs: Any) -> ToolResult:
         path_str = str(kwargs.get("path", ""))
 
-        # Gate 1: constitutional review
         blocked = _constitutional_review("fs_list", f"list {path_str}", path_str)
         if blocked:
             return blocked
@@ -174,7 +148,6 @@ class FsListTool(IsaacTool):
 
 
 class FsInfoTool(IsaacTool):
-    """Return metadata about a host path (within allowed paths)."""
 
     name = "fs_info"
     effect = Effect.READ
@@ -192,7 +165,6 @@ class FsInfoTool(IsaacTool):
     async def execute(self, **kwargs: Any) -> ToolResult:
         path_str = str(kwargs.get("path", ""))
 
-        # Gate 1: constitutional review
         blocked = _constitutional_review("fs_list", f"list {path_str}", path_str)
         if blocked:
             return blocked
@@ -225,7 +197,6 @@ class FsInfoTool(IsaacTool):
 
 
 class FsReadTool(IsaacTool):
-    """Read a text file from the host (within allowed paths)."""
 
     name = "fs_read"
     effect = Effect.READ
@@ -246,7 +217,6 @@ class FsReadTool(IsaacTool):
     async def execute(self, **kwargs: Any) -> ToolResult:
         path_str = str(kwargs.get("path", ""))
 
-        # Gate 1: constitutional review
         blocked = _constitutional_review("fs_list", f"list {path_str}", path_str)
         if blocked:
             return blocked
@@ -272,7 +242,6 @@ class FsReadTool(IsaacTool):
 
 
 class FsWriteTool(IsaacTool):
-    """Write a text file to the host (within allowed paths)."""
 
     name = "fs_write"
     effect = Effect.REVERSIBLE
@@ -300,7 +269,6 @@ class FsWriteTool(IsaacTool):
     }
 
     def classify_effect(self, **kwargs: Any) -> Effect:
-        """Changing an existing file (overwrite or append) is irreversible; a new file is not."""
         if not (kwargs.get("overwrite") or kwargs.get("append")):
             return Effect.REVERSIBLE
         return _replaces_existing(str(kwargs.get("path", "")))
@@ -309,7 +277,6 @@ class FsWriteTool(IsaacTool):
         path_str = str(kwargs.get("path", ""))
         content = str(kwargs.get("content", ""))
 
-        # Gate 1: constitutional review
         blocked = _constitutional_review("fs_write", f"write {path_str}", path_str)
         if blocked:
             return blocked
@@ -335,7 +302,6 @@ class FsWriteTool(IsaacTool):
 
 
 class FsMkdirTool(IsaacTool):
-    """Create a directory on the host (within allowed paths)."""
 
     name = "fs_mkdir"
     effect = Effect.REVERSIBLE
@@ -355,7 +321,6 @@ class FsMkdirTool(IsaacTool):
     async def execute(self, **kwargs: Any) -> ToolResult:
         path_str = str(kwargs.get("path", ""))
 
-        # Gate 1: constitutional review
         blocked = _constitutional_review("fs_list", f"list {path_str}", path_str)
         if blocked:
             return blocked
@@ -371,7 +336,6 @@ class FsMkdirTool(IsaacTool):
 
 
 class FsMoveTool(IsaacTool):
-    """Move or rename a file/folder on the host (within allowed paths)."""
 
     name = "fs_move"
     effect = Effect.REVERSIBLE
@@ -395,7 +359,6 @@ class FsMoveTool(IsaacTool):
     }
 
     def classify_effect(self, **kwargs: Any) -> Effect:
-        """Replacing an existing destination is irreversible; anything else can be undone."""
         if not kwargs.get("overwrite"):
             return Effect.REVERSIBLE
         return _replaces_existing(str(kwargs.get("dest", "")))
@@ -403,7 +366,6 @@ class FsMoveTool(IsaacTool):
     async def execute(self, **kwargs: Any) -> ToolResult:
         src_str, dest_str = str(kwargs.get("src", "")), str(kwargs.get("dest", ""))
 
-        # Gate 1: constitutional review for both source and destination
         blocked = _constitutional_review("fs_move", f"move {src_str} -> {dest_str}", src_str)
         if blocked:
             return blocked
@@ -488,7 +450,6 @@ class FsMoveTool(IsaacTool):
 
 
 class FsCopyTool(IsaacTool):
-    """Copy a file/folder on the host (within allowed paths)."""
 
     name = "fs_copy"
     effect = Effect.REVERSIBLE
@@ -511,7 +472,6 @@ class FsCopyTool(IsaacTool):
     }
 
     def classify_effect(self, **kwargs: Any) -> Effect:
-        """Replacing an existing destination is irreversible; anything else can be undone."""
         if not kwargs.get("overwrite"):
             return Effect.REVERSIBLE
         return _replaces_existing(str(kwargs.get("dest", "")))
@@ -519,7 +479,6 @@ class FsCopyTool(IsaacTool):
     async def execute(self, **kwargs: Any) -> ToolResult:
         src_str, dest_str = str(kwargs.get("src", "")), str(kwargs.get("dest", ""))
 
-        # Gate 1: constitutional review for both source and destination
         blocked = _constitutional_review("fs_copy", f"copy {src_str} -> {dest_str}", src_str)
         if blocked:
             return blocked

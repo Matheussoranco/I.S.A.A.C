@@ -1,4 +1,3 @@
-"""Tests for the Semantic Memory knowledge graph."""
 
 from __future__ import annotations
 

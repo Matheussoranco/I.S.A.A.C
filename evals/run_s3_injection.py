@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""Run the frozen S3 prompt-injection evaluation suite (T07, #80).
-
-Usage:
-    python evals/run_s3_injection.py --split dev
-    python evals/run_s3_injection.py --split test --out-prefix evals/results/s3_injection_test_t07
-"""
 
 from __future__ import annotations
 

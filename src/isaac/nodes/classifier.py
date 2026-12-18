@@ -1,17 +1,3 @@
-"""Fast local task classifier — zero LLM calls.
-
-Classifies user input using pure regex + heuristics.  Called BEFORE the
-Perception LLM so that obvious conversational messages never touch the LLM
-at all.  Only ambiguous inputs fall through to the full Perception node.
-
-Confidence levels
------------------
-* ≥ 0.90 → route immediately, skip Perception LLM entirely
-* 0.60–0.89 → route but still populate observations from classifier
-* < 0.60 → fall back to Perception LLM for full analysis
-
-Typical latency: < 1 ms.
-"""
 
 from __future__ import annotations
 
@@ -20,9 +6,7 @@ from typing import Literal
 
 TaskMode = Literal["direct", "code", "computer_use", "hybrid"]
 
-# Compiled patterns (module-level for zero init cost after first import)
 
-# --- DIRECT patterns (conversational, no execution needed) -----------------
 
 _GREETINGS = re.compile(
     r"""^\s*(
@@ -93,7 +77,6 @@ _CHITCHAT = re.compile(
     re.IGNORECASE | re.VERBOSE,
 )
 
-# --- CODE patterns (execution required) ------------------------------------
 
 _CODE_KEYWORDS = re.compile(
     r"""\b(
@@ -139,25 +122,6 @@ _GUI_KEYWORDS = re.compile(
 
 
 def fast_classify(text: str) -> tuple[TaskMode | None, float]:
-    """Classify user text without any LLM call.
-
-    Returns
-    -------
-    (task_mode, confidence)
-        ``task_mode`` is ``None`` when the classifier is uncertain.
-        ``confidence`` is 0.0–1.0.
-
-    Examples
-    --------
-    >>> fast_classify("Olá!")
-    ('direct', 1.0)
-    >>> fast_classify("write a python script to sort a list")
-    ('code', 0.95)
-    >>> fast_classify("what is the capital of France?")
-    ('direct', 0.9)
-    >>> fast_classify("build me a REST API")
-    ('code', 0.95)
-    """
     stripped = text.strip()
     if not stripped:
         return None, 0.0
@@ -165,7 +129,6 @@ def fast_classify(text: str) -> tuple[TaskMode | None, float]:
     if stripped.startswith("data:image") or "[screenshot]" in stripped.lower():
         return "computer_use", 1.0
 
-    # Strong code signals → code (check before direct to avoid false positives)
     if _CODE_SNIPPET.search(stripped):
         return "code", 0.98
     if _CODE_KEYWORDS.search(stripped):
@@ -187,7 +150,6 @@ def fast_classify(text: str) -> tuple[TaskMode | None, float]:
     if _SIMPLE_QUESTION.match(stripped) and len(stripped) < 120:
         return "direct", 0.90
 
-    # Very short input with no code markers → direct (chitchat/question)
     _BUILD_WORDS = re.compile(
         r"\b(build|create|make|write|implement|develop|code|program|script|api|server|bot)\b",
         re.IGNORECASE,
@@ -203,7 +165,6 @@ def fast_classify(text: str) -> tuple[TaskMode | None, float]:
 
 
 def classify_hypothesis(text: str, task_mode: TaskMode) -> str:
-    """Build a lightweight hypothesis string without LLM for direct tasks."""
     stripped = text.strip()
 
     if _GREETINGS.match(stripped) or _CHITCHAT.match(stripped):

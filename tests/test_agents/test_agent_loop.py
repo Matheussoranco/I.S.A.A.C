@@ -1,4 +1,3 @@
-"""Tests for the AgentLoop tool-use engine."""
 
 from __future__ import annotations
 
@@ -108,7 +107,7 @@ class TestAgentLoop:
 
         assert result.stopped_reason == "final"
         assert result.completed is True
-        assert result.success is True  # No validator supplied: operational success.
+        assert result.success is True
         assert "hi" in result.output
         assert result.iterations == 2
         assert len(result.tool_calls) == 1
@@ -197,7 +196,6 @@ class TestAgentLoop:
         assert "No such tool" in result.tool_calls[0].output
 
     def test_max_iterations_guard(self) -> None:
-        # LLM keeps asking for (varying) tool calls -> never produces a final answer.
         llm = FakeLLM(
             [
                 AIMessage(content="", tool_calls=[_tool_call("echo", {"text": "a"})]),
@@ -211,14 +209,10 @@ class TestAgentLoop:
         assert len(result.tool_calls) == 3
 
     def test_no_progress_guard_stops_repeated_identical_calls(self) -> None:
-        # LLM repeats the *identical* tool call forever -> stop early, before
-        # max_iterations, with a clear reason.
         llm = FakeLLM([AIMessage(content="", tool_calls=[_tool_call("echo", {"text": "x"})])])
         result = AgentLoop([EchoTool()], llm=llm, max_iterations=10).run("loop forever")
         assert result.stopped_reason == "no_progress"
         assert result.success is False
-        # Two executions (the first two attempts), then the repeat-call bounce
-        # turns subsequent identical calls into steering observations.
         assert len(result.tool_calls) == 2
         assert result.no_progress_streak >= 3
 
@@ -254,7 +248,6 @@ class TestAgentLoop:
         assert llm._i == 0
 
     def test_handles_block_style_content(self) -> None:
-        # Anthropic-style content blocks instead of a plain string.
         llm = FakeLLM([AIMessage(content=[{"type": "text", "text": "final via blocks"}])])
         result = AgentLoop([EchoTool()], llm=llm).run("noop")
         assert result.output == "final via blocks"
@@ -301,7 +294,7 @@ class TestLoopHardening:
         echo = EchoTool()
         llm = FakeLLM(
             [
-                AIMessage(content="", tool_calls=[_tool_call("echo", {})]),  # missing 'text'
+                AIMessage(content="", tool_calls=[_tool_call("echo", {})]),
                 AIMessage(content="fixed", tool_calls=[_tool_call("echo", {"text": "hi"})]),
                 AIMessage(content="done"),
             ]
@@ -381,8 +374,6 @@ class TestLoopHardening:
         assert "[REDACTED:openai-key]" in result.tool_calls[0].output
 
     def test_context_compaction_stubs_old_tool_outputs(self) -> None:
-        # Five long tool turns with a tiny budget -> the oldest tool outputs
-        # get stubbed while the run still completes.
         from langchain_core.messages import ToolMessage
 
         scripted = [

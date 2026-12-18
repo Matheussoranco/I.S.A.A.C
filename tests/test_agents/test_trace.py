@@ -1,4 +1,3 @@
-"""Tests for the run-trace store."""
 
 from __future__ import annotations
 
@@ -68,7 +67,7 @@ def test_trace_retention_removes_old_runs_and_events(tmp_path) -> None:
 def test_trace_store_handles_unserialisable_event_data(tmp_path) -> None:
     store = TraceStore(tmp_path / "traces.db")
     rid = store.start_run("t")
-    store.record_event(rid, "weird", {"obj": object()})  # default=str fallback
+    store.record_event(rid, "weird", {"obj": object()})
     assert store.run_events(rid)[0]["kind"] == "weird"
 
 

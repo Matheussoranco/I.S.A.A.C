@@ -1,9 +1,3 @@
-"""File Tool — Scoped file operations within ~/.isaac/workspace/.
-
-Every path is resolved and validated to stay inside the workspace
-boundary.  Delete operations carry risk_level 5 and always require
-human approval.
-"""
 
 from __future__ import annotations
 
@@ -62,11 +56,6 @@ def _safe_resolve(relative: str) -> Path | None:
 
 
 def _safe_link_path(relative: str) -> Path | None:
-    """Validate a path without following its final symlink component.
-
-    Deleting or renaming a link must act on the link itself, never on the
-    file it points at.
-    """
     root = _workspace_root().resolve()
     raw = Path(relative)
     if raw.name in ("", ".", ".."):
@@ -83,7 +72,6 @@ def _safe_link_path(relative: str) -> Path | None:
 
 
 class FileReadTool(IsaacTool):
-    """Read a file from the Isaac workspace."""
 
     name = "file_read"
     effect = Effect.READ
@@ -111,7 +99,6 @@ class FileReadTool(IsaacTool):
         if not path_str:
             return ToolResult(success=False, error="Missing 'path' parameter.")
 
-        # Gate 1: constitutional review
         blocked = _constitutional_review("file_read", f"read {path_str}", path_str)
         if blocked:
             return blocked
@@ -135,7 +122,6 @@ class FileReadTool(IsaacTool):
 
 
 class FileWriteTool(IsaacTool):
-    """Write a file to the Isaac workspace."""
 
     name = "file_write"
     effect = Effect.REVERSIBLE
@@ -160,11 +146,6 @@ class FileWriteTool(IsaacTool):
     }
 
     def classify_effect(self, **kwargs: Any) -> Effect:
-        """Replacing an existing file is irreversible; creating a new one is not (#79).
-
-        Without ``overwrite`` the write is an atomic create that fails if the file exists
-        (``publish_file`` links, never replaces), so it can only add a file.
-        """
         if not kwargs.get("overwrite"):
             return Effect.REVERSIBLE
         target = _safe_resolve(str(kwargs.get("path", "")))
@@ -178,7 +159,6 @@ class FileWriteTool(IsaacTool):
         if not path_str:
             return ToolResult(success=False, error="Missing 'path' parameter.")
 
-        # Gate 1: constitutional review
         blocked = _constitutional_review("file_write", f"write {path_str}", path_str)
         if blocked:
             return blocked
@@ -199,7 +179,6 @@ class FileWriteTool(IsaacTool):
 
 
 class FileListTool(IsaacTool):
-    """List files and directories in the Isaac workspace."""
 
     name = "file_list"
     effect = Effect.READ
@@ -220,7 +199,6 @@ class FileListTool(IsaacTool):
     async def execute(self, **kwargs: Any) -> ToolResult:
         path_str: str = kwargs.get("path", ".")
 
-        # Gate 1: constitutional review
         blocked = _constitutional_review("file_list", f"list {path_str}", path_str)
         if blocked:
             return blocked
@@ -246,7 +224,6 @@ class FileListTool(IsaacTool):
 
 
 class FileDeleteTool(IsaacTool):
-    """Delete a file from the Isaac workspace.  Risk level 5 — always needs approval."""
 
     name = "file_delete"
     effect = Effect.IRREVERSIBLE
@@ -270,7 +247,6 @@ class FileDeleteTool(IsaacTool):
         if not path_str:
             return ToolResult(success=False, error="Missing 'path' parameter.")
 
-        # Gate 1: constitutional review
         blocked = _constitutional_review("file_delete", f"delete {path_str}", path_str)
         if blocked:
             return blocked

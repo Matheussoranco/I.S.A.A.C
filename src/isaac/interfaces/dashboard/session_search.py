@@ -1,4 +1,3 @@
-"""Search over persisted native-app conversations."""
 
 from __future__ import annotations
 
@@ -24,7 +23,6 @@ def _get_store() -> ConversationStore:
 
 
 def search_sessions(query: str, limit: int = 20) -> list[dict[str, Any]]:
-    """Search across all stored conversations for *query*."""
     if not query.strip():
         return []
     try:

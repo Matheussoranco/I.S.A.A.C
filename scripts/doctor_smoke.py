@@ -1,4 +1,3 @@
-"""Exercise the installed doctor CLI against a loopback Ollama fixture."""
 
 from __future__ import annotations
 
@@ -33,7 +32,6 @@ class TagsHandler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    """Assert both doctor outcomes from an isolated installed CLI."""
     exe = shutil.which("isaac", path=sysconfig.get_path("scripts"))
     if not exe:
         raise SystemExit("Install I.S.A.A.C. in this Python environment before running this test.")

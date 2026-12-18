@@ -1,4 +1,3 @@
-"""Tests for the Tool Registry and base tool infrastructure."""
 
 from __future__ import annotations
 

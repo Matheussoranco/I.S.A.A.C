@@ -1,33 +1,3 @@
-"""Constitutional Safety Layer — pre-execution action critic.
-
-Implements a Constitutional-AI style review pass that runs *before* any
-sandbox / computer-use / connector execution. The critic combines two
-layers:
-
-1. **Symbolic rules** — fast, exhaustive deny-list of patterns that should
-   never execute (``rm -rf /``, key exfiltration, network calls to known
-   bad hosts, file writes outside ``allowed_paths``, etc). These cannot be
-   overridden by an LLM.
-2. **LLM critic** — for actions that pass the symbolic gate but are still
-   ambiguous, an LLM is asked to score the action against a *constitution*
-   — a list of plain-English principles. The score must clear a threshold,
-   otherwise the action is escalated to human approval.
-
-The constitution is configurable via ``~/.isaac/security/constitution.json``
-or the bundled :data:`DEFAULT_CONSTITUTION`. Every decision is audited.
-
-Usage::
-
-    from isaac.security.constitution import review
-
-    decision = review(
-        action_kind="shell",
-        action="git push origin main",
-        context={"branch": "main", "repo": "myrepo"},
-    )
-    if not decision.allow:
-        raise PermissionError(decision.reason)
-"""
 
 from __future__ import annotations
 
@@ -92,7 +62,6 @@ class ReviewDecision:
 
 @dataclass
 class SymbolicRule:
-    """A regex-based deny rule."""
 
     pattern: re.Pattern[str]
     rule: str
@@ -228,7 +197,6 @@ def _llm_critic(
 
 
 def load_constitution() -> list[str]:
-    """Load the constitution from disk if present, else built-in default."""
     from isaac.config.settings import get_settings
 
     path = get_settings().isaac_home / "security" / "constitution.json"
@@ -250,7 +218,6 @@ def review(
     use_llm: bool = True,
     threshold: float = 0.6,
 ) -> ReviewDecision:
-    """Review a proposed action and return a :class:`ReviewDecision`."""
     ctx = context or {}
     violations = _check_symbolic(action)
 
@@ -266,7 +233,6 @@ def review(
             _audit(action_kind, action, decision)
             return decision
 
-    # High/medium violations → require approval (LLM critic can confirm)
     must_approve = any(v.severity in ("high", "medium") for v in violations)
 
     score = 1.0 - 0.2 * len(violations)

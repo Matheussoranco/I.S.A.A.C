@@ -1,5 +1,3 @@
-"""T06 (#79, ADR 0004): a cron task's unattended approval is bound to its stored step,
-use-limited and expiring, and runtime data can never change an approved connector call."""
 
 from __future__ import annotations
 

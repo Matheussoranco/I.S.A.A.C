@@ -1,18 +1,3 @@
-"""Run the 1.5.0 self-improvement ablation on the golden suite.
-
-Usage (from the repo root)::
-
-    python evals/run_ablation.py --trials 3 --warmup 2 --out evals/results/ablation.json
-
-Task selection is **pre-registered** and deterministic: the first
-``--per-category`` tasks of each category in ``golden_v1.jsonl``, in file
-order.  Stating the rule up front is the point — it removes the option of
-quietly reselecting tasks once the numbers are in.
-
-Every task is forced through the specialist ``team`` runner, because
-MetaLearner-guided selection is what is being ablated and the single-agent
-runner never consults it.
-"""
 
 from __future__ import annotations
 
@@ -27,7 +12,6 @@ sys.path.insert(0, str(REPO / "src"))
 
 
 def pick_tasks(suite: Path, per_category: int) -> list:
-    """First *per_category* tasks of each category, in file order."""
     from isaac.eval.suite import load_suite
 
     seen: dict[str, int] = {}
@@ -36,7 +20,7 @@ def pick_tasks(suite: Path, per_category: int) -> list:
         n = seen.get(task.category, 0)
         if n < per_category:
             seen[task.category] = n + 1
-            task.runner = "team"  # the arm under test only exists on this path
+            task.runner = "team"
             picked.append(task)
     return picked
 

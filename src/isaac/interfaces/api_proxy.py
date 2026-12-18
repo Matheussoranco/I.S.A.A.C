@@ -49,7 +49,7 @@ class ModelResponse(BaseModel):
 
 class EmbeddingRequest(BaseModel):
     model: str
-    input: Any  # str or List[str]
+    input: Any
 
 
 def _content_text(content: Any) -> str:
@@ -71,7 +71,6 @@ def _content_text(content: Any) -> str:
 
 
 def openai_messages_to_task(messages: list[dict]) -> tuple[str, str]:
-    """Convert OpenAI messages to ``(task, context)``."""
     user_messages: list[str] = []
     context_lines: list[str] = []
     for message in messages:
@@ -101,7 +100,6 @@ def _finish_reason(reason: str) -> str:
 
 
 def _extract_provider_usage(result: AgentRunResult) -> dict[str, Any]:
-    """Return provider-reported token usage when present, else honest nulls."""
     prompt_tokens = getattr(result, "prompt_tokens", None)
     completion_tokens = getattr(result, "completion_tokens", None)
     if isinstance(prompt_tokens, int) and isinstance(completion_tokens, int):
@@ -198,12 +196,6 @@ async def create_chat_completion(request: ChatCompletionRequest):
 async def stream_isaac_response(
     task: str, context: str, model_name: str
 ) -> AsyncGenerator[str, None]:
-    """Stream agent output as OpenAI-compatible SSE chunks.
-
-    Forwards live ``stream_chunk`` / ``token`` events emitted by the agent loop
-    as they arrive. If the underlying agent completes without emitting
-    incremental text chunks, the final response is emitted upon completion.
-    """
     loop = asyncio.get_running_loop()
     queue: asyncio.Queue[tuple[str, Any]] = asyncio.Queue()
 

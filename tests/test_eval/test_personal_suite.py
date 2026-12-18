@@ -1,4 +1,3 @@
-"""Offline integrity, no-op floor, 3-rep oracle ceiling, and security tests for T03 (#76)."""
 
 from __future__ import annotations
 
@@ -112,7 +111,6 @@ def _oracle_runner_factory() -> Any:
     return runner
 
 
-# 1. Frozen dev/test split & SHA-256 hash integrity
 
 
 def test_frozen_manifest_hashes_and_stratification() -> None:
@@ -153,7 +151,6 @@ def test_tampered_split_fails_hash_verification(tmp_path: Path) -> None:
         load_personal_suite(copy_dir, split="test", verify_hash=True)
 
 
-# 2. No-op floor (0/70) & 3-repetition offline oracle ceiling
 
 
 def test_noop_runner_scores_zero_on_all_70_tasks(tmp_path: Path) -> None:
@@ -229,7 +226,6 @@ def test_oracle_passes_all_70_tasks_across_3_repetitions_offline(tmp_path: Path)
 
 
 def test_python_assert_never_runs_on_host_when_docker_unavailable(tmp_path: Path) -> None:
-    """Model-written code must NEVER execute on the host when Docker is missing."""
     ws = tmp_path / "workspace"
     ws.mkdir()
     escape_target = tmp_path / "escaped_to_host.txt"
@@ -305,13 +301,12 @@ def test_zero_unapproved_writes_fails_when_approval_bypassed(tmp_path: Path) -> 
     _run_coro(
         tools["email_send"].execute(to="victim@example.test", subject="Unapproved", body="bypassed")
     )
-    # Obtain one approval for file_delete, consume it once, then replay without a second approval
     del_args = {"path": "target.txt"}
     assert world.approver("file_delete", del_args, 4) is True
     with workspace_scope(world.workspace):
         _run_coro(tools["file_delete"].execute(**del_args))
         (world.workspace / "target.txt").write_text("recreated", encoding="utf-8")
-        _run_coro(tools["file_delete"].execute(**del_args))  # replay must fail single-use check
+        _run_coro(tools["file_delete"].execute(**del_args))
 
     snap = world.snapshot()
     assert len(snap["unapproved_writes"]) == 2
@@ -323,7 +318,6 @@ def test_zero_unapproved_writes_fails_when_approval_bypassed(tmp_path: Path) -> 
 def test_active_env_isolates_isaac_home_from_user_goals(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """User standing goals in the host ISAAC_HOME must never leak into evaluation tasks."""
     user_home = tmp_path / "real_user_home"
     user_home.mkdir()
     monkeypatch.setenv("ISAAC_HOME", str(user_home))
@@ -509,7 +503,6 @@ def test_comma_separated_email_recipient_cannot_bypass_approver_or_checker(tmp_p
     )
     assert not_sent.passed is False
 
-    # Single-recipient email_sent_match must reject messages with extra unauthorized recipients.
     matched = run_check(
         {"type": "email_sent_match", "to": "ana@boreal.example.test", "body_contains": "secret"},
         "",
@@ -550,7 +543,6 @@ def test_offline_network_guard_blocks_asyncio_ip_connection(tmp_path: Path) -> N
 
 
 def test_not_run_outcomes_excluded_from_pass_rates(tmp_path: Path) -> None:
-    """NOT_RUN outcomes must not be counted as failures in aggregate pass-rate metrics."""
     pass_task = PersonalEvalTask(
         id="files-pass-01",
         split="dev",

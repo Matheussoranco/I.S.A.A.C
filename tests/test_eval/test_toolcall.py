@@ -1,8 +1,3 @@
-"""Tests for the tool-call reliability harness.
-
-Scored offline against scripted turns: these check that the *metric* is
-computed correctly, which is what the release note's number depends on.
-"""
 
 from __future__ import annotations
 
@@ -78,7 +73,6 @@ class TestScoring:
         assert report.malformed_rate == 1.0
 
     def test_same_output_scores_unrecovered_in_native_mode(self) -> None:
-        # The baseline must not be credited with repair it never performed.
         turn = AIMessage(
             content='```json\n{"name": "web_search", "arguments": {"query": "x"}}\n```'
         )
@@ -157,8 +151,6 @@ class TestReporting:
         assert "AFTER" in text
 
     def test_constrained_mode_reports_no_baseline(self) -> None:
-        # The envelope replaces the native channel rather than recovering from
-        # it, so a "BEFORE" figure here would compare the run against itself.
         turn = AIMessage(content='{"tool": "web_search", "arguments": {"query": "x"}}')
         text = run_suite("fake", cases=CASES, mode="constrained", llm=ReplayLLM([turn])).render()
         assert "BEFORE" not in text

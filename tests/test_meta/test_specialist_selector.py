@@ -1,12 +1,3 @@
-"""Tests for MetaLearner-guided specialist selection (1.5.0, roadmap WS6).
-
-The properties that matter for the ablation to be meaningful:
-
-* with no history the selector is an **exact no-op** (otherwise ON vs OFF
-  would differ for reasons unrelated to learning);
-* a cold specialist is never starved by a specialist with a mediocre record;
-* one bad run does not demote a specialist that has a long good record.
-"""
 
 from __future__ import annotations
 
@@ -51,7 +42,7 @@ class TestScoring:
         _seed(selector, "coder", wins=1, losses=0)
         score = selector.scores(["coder"])["coder"]
 
-        assert score.raw_win_rate == 1.0  # naive ranking would call this perfect
+        assert score.raw_win_rate == 1.0
         assert score.score == pytest.approx((1 + 0.7 * 3) / (1 + 3))
         assert score.score < 1.0
         assert score.is_cold
@@ -73,7 +64,7 @@ class TestScoring:
         after = selector.scores(["coder"])["coder"].score
 
         assert after < before
-        assert after > 0.8  # still comfortably the best choice
+        assert after > 0.8
 
 
 class TestColdStart:

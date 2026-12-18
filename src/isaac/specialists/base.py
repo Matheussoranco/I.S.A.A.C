@@ -1,43 +1,3 @@
-"""Specialist — a domain-focused agent built on the :class:`AgentLoop`.
-
-A *Specialist* couples three things into one callable unit:
-
-1. an **identity** — a title, domain, and role-specific system prompt;
-2. a **curated toolset** — tool names resolved from the global
-   :class:`~isaac.tools.base.ToolRegistry` (``None`` = every tool, ``[]`` = a
-   pure-reasoning agent with none, a list = exactly those);
-3. a **risk policy** — the maximum tool risk level it may invoke and whether
-   high-risk actions are auto-approved.
-
-Running a Specialist drives a full tool-use loop
-(:class:`isaac.agents.agent_loop.AgentLoop`), so a *coder* actually writes and
-runs code, a *researcher* actually searches and browses, and a *file
-organizer* actually moves files.
-
-Specialists are **local-first**: the chat model is resolved through
-:func:`isaac.llm.provider.get_llm`, which honours the configured local backend
-(Ollama / llama.cpp / OpenAI-compatible) before any cloud fallback.  They are
-also **persona-aware**: each prompt is prefixed with the active I.S.A.A.C.
-soul/persona so the whole team speaks with one voice.
-
-Subclassing
------------
-Concrete specialists set class attributes and (optionally) override
-:meth:`role_instructions`::
-
-    class CoderSpecialist(Specialist):
-        name = "coder"
-        title = "Software Engineer"
-        domain = "writing, running, and debugging code"
-        description = "Builds and fixes software; runs and verifies code."
-        tools = ["code", "fs_read", "fs_write", "fs_list", "shell"]
-        tier = "strong"
-        max_risk = 3
-        role_prompt = "You are a meticulous senior software engineer. ..."
-
-Anything settable as a class attribute can also be overridden per-instance via
-the constructor, e.g. ``CoderSpecialist(max_risk=4, auto_approve=True)``.
-"""
 
 from __future__ import annotations
 
@@ -56,7 +16,6 @@ EventCallback = Callable[[str, dict[str, Any]], None]
 
 @dataclass
 class SpecialistResult:
-    """Structured outcome of a :meth:`Specialist.run`."""
 
     specialist: str
     task: str
@@ -98,15 +57,12 @@ _OPERATING_RULES = (
 
 
 class Specialist:
-    """A domain-focused, tool-using agent. Subclass and set class attributes."""
 
     name: str = "specialist"
     title: str = "Generalist"
     domain: str = "general problem solving"
     description: str = "A general-purpose problem solver."
 
-    # ── Capability policy ────────────────────────────────────────────────
-    #: Tool names to expose. ``None`` = all registered tools; ``[]`` = none.
     tools: list[str] | None = None
     role_prompt: str = ""
     tier: str = "strong"
@@ -130,7 +86,6 @@ class Specialist:
         approval_callback: ApprovalCallback | None = None,
     ) -> None:
         self._llm = llm
-        # ``tools`` left as the sentinel default means "use the class attribute".
         self._tools_override = tools
         self._tools_overridden = tools is not None
         self.tier = tier or self.tier
@@ -145,15 +100,12 @@ class Specialist:
 
     @property
     def tool_names(self) -> list[str] | None:
-        """Resolved tool restriction (``None`` = all tools)."""
         return self._tools_override if self._tools_overridden else self.tools
 
     def role_instructions(self) -> str:
-        """Return the role-specific instruction block."""
         return self.role_prompt or self.description
 
     def system_prompt(self) -> str:
-        """Compose the full system prompt: persona + role + operating rules."""
         preamble = self._persona if self._persona is not None else _soul_preamble()
         identity = (
             f"You are acting as the **{self.title}** on the I.S.A.A.C. team — "
@@ -165,7 +117,6 @@ class Specialist:
         )
 
     def card(self) -> dict[str, Any]:
-        """Return a routing-friendly description card."""
         return {
             "name": self.name,
             "title": self.title,
@@ -202,7 +153,6 @@ class Specialist:
         )
 
     def run(self, task: str, context: str = "") -> SpecialistResult:
-        """Run the specialist synchronously on *task* and return a result."""
         start = time.monotonic()
         try:
             loop = self._build_loop()
@@ -231,7 +181,6 @@ class Specialist:
             )
 
     async def arun(self, task: str, context: str = "") -> SpecialistResult:
-        """Async variant of :meth:`run`."""
         start = time.monotonic()
         try:
             loop = self._build_loop()

@@ -1,4 +1,3 @@
-"""T06 (#79): the AgentLoop gate applies the effect policy; approvals are exact and single-use."""
 
 from __future__ import annotations
 
@@ -105,8 +104,6 @@ def test_each_irreversible_call_is_approved_separately() -> None:
         asked.append(name)
         return next(answers)
 
-    # The loop's repeat-call guard would stop identical calls; disable it so only the
-    # approval rule is under test.
     _loop(
         spy,
         [{"to": "x"}, {"to": "x"}, {"to": "x"}],

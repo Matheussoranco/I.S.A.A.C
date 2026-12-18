@@ -1,4 +1,3 @@
-"""Tests for the good/better/best model presets."""
 
 from __future__ import annotations
 
@@ -29,8 +28,6 @@ class TestPresetCatalogue:
 
     @pytest.mark.parametrize("name", list(PRESETS))
     def test_sampling_temperature_is_non_zero(self, name: str) -> None:
-        # Self-consistency over greedy samples is wasted compute: every draw
-        # would be identical.
         preset = PRESETS[name]
         if preset.test_time_samples > 1:
             assert preset.sampling_temperature > 0
@@ -44,7 +41,6 @@ class TestPresetCatalogue:
         assert all(PRESETS[n].vram_gb > 0 for n in ("minimal", "good", "better"))
 
     def test_constrained_decoding_is_on_where_tools_are_unsupported(self) -> None:
-        # gemma3:1b reports no tool capability, so the envelope is mandatory.
         assert PRESETS["minimal"].constrained_decoding is True
 
     def test_larger_models_do_not_pay_for_constraint(self) -> None:
@@ -79,14 +75,10 @@ class TestAsEnv:
         assert PRESETS["good"].as_env()["ISAAC_CONSTRAINED_DECODING"] == "0"
 
     def test_tier_models_are_always_emitted_empty_when_unset(self) -> None:
-        # Emitted unconditionally so applying a preset over a live environment
-        # clears the previous one's tiers instead of inheriting them; empty
-        # reads as "use the default model" everywhere these are consumed.
         assert PRESETS["best"].as_env()["ISAAC_STRONG_MODEL"] == "claude-opus-5"
         assert PRESETS["good"].as_env()["ISAAC_STRONG_MODEL"] == ""
 
     def test_all_values_are_strings(self) -> None:
-        # These go straight into os.environ, which rejects non-strings.
         for preset in PRESETS.values():
             assert all(isinstance(v, str) for v in preset.as_env().values())
 
@@ -118,7 +110,6 @@ class TestRecommend:
         [(24.0, "better"), (12.0, "better"), (6.0, "good"), (4.0, "minimal"), (2.0, "minimal")],
     )
     def test_picks_the_rung_that_fits(self, vram: float, expected: str) -> None:
-        # "small" rung removed; 4GB now maps to minimal
         if vram == 4.0:
             expected = "minimal"
         assert recommend_preset(vram_gb=vram).name == expected
@@ -127,7 +118,6 @@ class TestRecommend:
         assert recommend_preset(vram_gb=0.0, has_api_key=True).name == "best"
 
     def test_no_gpu_without_a_key_stays_local(self) -> None:
-        # ISAAC is local-first: never recommend an API the user cannot use.
         assert recommend_preset(vram_gb=0.0, has_api_key=False).name == "minimal"
 
     def test_a_capable_gpu_is_not_overridden_by_an_api_key(self) -> None:
@@ -146,14 +136,6 @@ class TestRendering:
 
 
 class TestPresetSwitchingClearsStaleTiers:
-    """Presets are applied over a live environment, so every key a preset owns
-    must be written every time.
-
-    ``ISAAC_FAST_MODEL``/``ISAAC_STRONG_MODEL`` were only emitted when the
-    preset pinned them, so switching from ``best`` to a local rung left the
-    Anthropic models bound to the fast and strong tiers — a preset documented
-    as fully local would keep sending task content off the machine.
-    """
 
     @pytest.mark.parametrize("name", list(PRESETS))
     def test_every_preset_writes_both_tier_keys(self, name: str) -> None:
@@ -168,7 +150,6 @@ class TestPresetSwitchingClearsStaleTiers:
 
         apply_preset("good", env)
         assert env["ISAAC_LLM_PROVIDER"] == "ollama"
-        # Empty, not absent: falsy is what the provider reads as "use default".
         assert env["ISAAC_FAST_MODEL"] == ""
         assert env["ISAAC_STRONG_MODEL"] == ""
 

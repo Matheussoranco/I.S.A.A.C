@@ -1,4 +1,3 @@
-"""Evaluation, ablation, and tool-call benchmark CLI commands."""
 
 from __future__ import annotations
 
@@ -8,7 +7,6 @@ from isaac.cli.common import setup_logging as _setup_logging
 
 
 def register(app: typer.Typer) -> None:
-    """Register commands on the root Typer *app*."""
 
     @app.command(name="eval")
     def eval_cmd(
@@ -42,17 +40,6 @@ def register(app: typer.Typer) -> None:
         no_store: bool = typer.Option(False, "--no-store", help="Do not persist this run."),
         verbose: bool = typer.Option(False, "--verbose", "-v"),
     ) -> None:
-        """Run a task suite against the agent and score it (reproducible evals).
-
-        Loads a JSONL suite, runs each task through the AgentLoop (or the
-        specialist team for ``runner: team`` tasks), scores answers with
-        programmatic checkers, and records the run to a SQLite results DB.
-
-        Example::
-
-            isaac eval evals/golden_v1.jsonl
-            isaac eval --report
-        """
         _setup_logging(verbose)
         from pathlib import Path as _Path
 
@@ -119,7 +106,6 @@ def register(app: typer.Typer) -> None:
 
         run_kwargs: dict = {}
         if fmt == "arc":
-            # Symbolic solver run — no agent tools, no LLM; record it as such.
             from isaac.eval.arc import arc_runner
 
             runner = arc_runner(suite)
@@ -167,22 +153,6 @@ def register(app: typer.Typer) -> None:
         ),
         verbose: bool = typer.Option(False, "--verbose", "-v"),
     ) -> None:
-        """Measure whether self-improvement actually helps (ON vs OFF).
-
-        Runs the task set through the specialist team twice per trial — once
-        with MetaLearner-guided specialist selection, once without — from an
-        identical warmed-up history, and reports the paired difference with a
-        permutation p-value.
-
-        A **flat** verdict is a real answer, not a failed run: it says the
-        machinery does not pay for itself on this suite, which is exactly what
-        1.5.0 measured. See ``docs/ROADMAP-1.0.md`` §7.
-
-        Example::
-
-            isaac ablate --trials 3 --warmup 2
-            isaac ablate --simulate
-        """
         _setup_logging(verbose)
         import json as _json
         from pathlib import Path as _Path
@@ -190,8 +160,6 @@ def register(app: typer.Typer) -> None:
         from isaac.eval.ablation import format_report, run_ablation, simulate_selection
 
         if simulate:
-            # Kept small enough to answer interactively; the numbers quoted in
-            # the roadmap come from a longer run.
             result = simulate_selection(rounds=120, repeats=40)
             typer.echo("Mechanism simulation (no LLM, seeded) — a PROXY, not task accuracy:")
             for key, value in result.to_dict().items():
@@ -219,7 +187,7 @@ def register(app: typer.Typer) -> None:
                     kept.append(task)
             tasks = kept
         for task in tasks:
-            task.runner = "team"  # the arm under test only exists on this path
+            task.runner = "team"
             task.timeout_seconds = task_timeout
 
         total = (warmup + 2 * trials) * len(tasks)
@@ -274,17 +242,6 @@ def register(app: typer.Typer) -> None:
         json_only: bool = typer.Option(False, "--json", help="Print JSON instead of a table."),
         verbose: bool = typer.Option(False, "--verbose", "-v"),
     ) -> None:
-        """Measure how reliably a model emits well-formed tool calls.
-
-        Twenty prompts, each with exactly one correct tool call. Reports the
-        **malformed rate** — attempted calls that did not arrive through the
-        provider's native channel — plus what the 1.4.0 recovery layer salvages
-        from the same model turns.
-
-        Example::
-
-            isaac eval-toolcalls --model qwen3.5:2b --mode repair
-        """
         _setup_logging(verbose)
         from isaac.eval.toolcall import SUITE, run_suite
 

@@ -1,4 +1,3 @@
-"""Tests for the Skill Library."""
 
 from __future__ import annotations
 
@@ -68,9 +67,6 @@ class TestSkillLibrary:
 
     def test_persistence(self, tmp_path: Path) -> None:
         lib1 = SkillLibrary(tmp_path)
-        # ``code="pass"`` used to be enough here; since 1.5.0 the promotion
-        # gate rejects a skill that defines nothing reusable, so the fixture
-        # is now an actual function.
         _commit_trusted_fixture(
             lib1,
             SkillCandidate(

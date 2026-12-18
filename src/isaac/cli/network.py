@@ -1,4 +1,3 @@
-"""CLI commands for egress policy status and user-visible network traffic ledger (T08, #81)."""
 
 from __future__ import annotations
 
@@ -16,7 +15,6 @@ network_app = typer.Typer(
 def network_status(
     as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
 ) -> None:
-    """Show active egress policy and aggregate traffic ledger totals."""
     from isaac.security.egress import (
         EgressPolicy,
         get_network_ledger,
@@ -73,7 +71,6 @@ def network_ledger(
     limit: int = typer.Option(50, "--limit", "-n", help="Maximum recent entries to show."),
     as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
 ) -> None:
-    """Display recent outbound network traffic entries from the user ledger."""
     from isaac.security.egress import get_network_ledger
 
     entries = get_network_ledger().read_entries(

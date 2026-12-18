@@ -1,4 +1,3 @@
-"""T06 (#79): human approval prompts show the exact, complete arguments."""
 
 from __future__ import annotations
 

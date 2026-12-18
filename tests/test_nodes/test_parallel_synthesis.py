@@ -1,4 +1,3 @@
-"""Regression tests for the agentic parallel synthesis path."""
 
 from __future__ import annotations
 

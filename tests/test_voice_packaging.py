@@ -1,4 +1,3 @@
-"""Regression tests for Windows-installable voice extras and VAD fallback (#97)."""
 
 from __future__ import annotations
 
@@ -27,7 +26,6 @@ def _load_optional_deps() -> dict[str, list[str]]:
 
 @pytest.mark.parametrize("extra", ["voice", "all"])
 def test_voice_and_all_extras_use_webrtcvad_wheels_not_sdist_only_webrtcvad(extra: str) -> None:
-    """Extras must declare webrtcvad-wheels (prebuilt Windows wheels) instead of bare webrtcvad."""
     optional_deps = _load_optional_deps()
     reqs = [Requirement(spec) for spec in optional_deps[extra]]
     names = {req.name.lower() for req in reqs}
@@ -41,12 +39,10 @@ def test_voice_and_all_extras_use_webrtcvad_wheels_not_sdist_only_webrtcvad(extr
     marker = wheels_reqs[0].marker
     assert marker is not None, "webrtcvad-wheels should exclude Windows ARM64 via marker"
 
-    # Prebuilt wheels exist for Windows x64, Linux x64/aarch64, and macOS arm64.
     assert marker.evaluate({"sys_platform": "win32", "platform_machine": "AMD64"}) is True
     assert marker.evaluate({"sys_platform": "linux", "platform_machine": "x86_64"}) is True
     assert marker.evaluate({"sys_platform": "linux", "platform_machine": "aarch64"}) is True
     assert marker.evaluate({"sys_platform": "darwin", "platform_machine": "arm64"}) is True
-    # Windows ARM64 has no prebuilt wheel; audio_io falls back to the RMS energy gate.
     assert marker.evaluate({"sys_platform": "win32", "platform_machine": "ARM64"}) is False
 
 
@@ -100,11 +96,11 @@ def test_record_until_silence_uses_webrtcvad_module_when_installed(
     monkeypatch.setitem(sys.modules, "webrtcvad", fake_vad_mod)
 
     recorded = audio_io.record_until_silence(
-        silence_timeout_s=0.06,  # 2 silent frames at 30 ms
+        silence_timeout_s=0.06,
         max_record_s=0.3,
     )
 
-    assert len(calls) == 4  # 2 speech + 2 silent frames trigger stop
+    assert len(calls) == 4
     assert all(sr == audio_io.DEFAULT_SAMPLE_RATE for _, sr in calls)
     assert recorded.shape == (4 * frame_size,)
 
@@ -129,7 +125,7 @@ def test_record_until_silence_falls_back_to_energy_gate_without_webrtcvad(
     monkeypatch.setattr(builtins, "__import__", _block_webrtcvad)
 
     recorded = audio_io.record_until_silence(
-        silence_timeout_s=0.06,  # 2 silent frames at 30 ms
+        silence_timeout_s=0.06,
         max_record_s=0.3,
         energy_threshold=0.01,
     )

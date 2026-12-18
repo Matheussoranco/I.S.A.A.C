@@ -1,10 +1,3 @@
-"""MathExpert — symbolic algebra & calculus via SymPy with LLM fallback.
-
-Symbolic-first: SymPy parses & solves. If SymPy can't, we hand off to the
-language expert with the symbolic context attached. This is the canonical
-neuro-symbolic pattern: prefer exact symbolic answers, fall back to neural
-when the symbolic engine fails.
-"""
 
 from __future__ import annotations
 
@@ -41,7 +34,6 @@ _MATH_SYMBOL_RE = re.compile(
 
 
 class MathExpert(Expert):
-    """SymPy-backed symbolic mathematics expert."""
 
     name: ClassVar[str] = "math"
     domains: ClassVar[tuple[str, ...]] = ("math", "algebra", "calculus", "symbolic")
@@ -92,7 +84,6 @@ class MathExpert(Expert):
         q = query.strip().rstrip("?.")
         q.lower()
 
-        # Pattern 1: 'solve <eq>' or 'solve <eq> for <var>'
         m = re.match(r"\s*solve\s+(.+?)(?:\s+for\s+([a-zA-Z]\w*))?\s*$", q, re.I)
         if m:
             eq_str, var_str = m.group(1), m.group(2)
@@ -112,7 +103,6 @@ class MathExpert(Expert):
             except Exception as exc:
                 logger.debug("solve failed: %s", exc)
 
-        # Pattern 2: integration
         m = re.match(
             r"\s*integrate\s+(.+?)(?:\s+(?:dx|with\s+respect\s+to\s+([a-zA-Z]\w*)))?\s*$", q, re.I
         )
@@ -130,7 +120,6 @@ class MathExpert(Expert):
             except Exception as exc:
                 logger.debug("integrate failed: %s", exc)
 
-        # Pattern 3: differentiation
         m = re.match(
             r"\s*(?:differentiate|derivative\s+of)\s+(.+?)(?:\s+(?:with\s+respect\s+to\s+([a-zA-Z]\w*)|wrt\s+([a-zA-Z]\w*)))?\s*$",
             q,
@@ -150,7 +139,6 @@ class MathExpert(Expert):
             except Exception as exc:
                 logger.debug("diff failed: %s", exc)
 
-        # Pattern 4: simplify / factor / expand
         for op in ("simplify", "factor", "expand"):
             m = re.match(rf"\s*{op}\s+(.+?)\s*$", q, re.I)
             if m:
@@ -166,7 +154,6 @@ class MathExpert(Expert):
                 except Exception as exc:
                     logger.debug("%s failed: %s", op, exc)
 
-        # Pattern 5: pure arithmetic / numeric eval
         try:
             expr = sp.sympify(q.replace("^", "**"))
             simplified = sp.simplify(expr)
@@ -195,7 +182,6 @@ class MathExpert(Expert):
         if "=" in s:
             lhs, rhs = s.split("=", 1)
             return sp.Eq(sp.sympify(lhs), sp.sympify(rhs))
-        # "x^2 - 4" treated as = 0
         return sp.sympify(s)
 
     @staticmethod

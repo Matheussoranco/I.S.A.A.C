@@ -1,26 +1,3 @@
-"""MCP stdio server — I.S.A.A.C. as a Model Context Protocol tool provider.
-
-Implements MCP protocol version 2024-11-05 over stdio transport (JSON-RPC 2.0).
-Claude Code connects by running: ``isaac mcp-serve``
-
-Supported MCP methods:
-    initialize          Capability handshake
-    notifications/initialized  Post-init notification (no-op)
-    tools/list          Enumerate available tools
-    tools/call          Invoke a tool by name
-    ping                Health check
-
-Tools exposed:
-    isaac_ask           Full cognitive-loop task execution
-    isaac_agent         Autonomous tool-use agent loop
-    isaac_memory_search Multi-layer memory recall
-    isaac_skill_search  Semantic skill library lookup
-    isaac_code_execute  Docker-sandboxed Python execution
-    isaac_web_search    DuckDuckGo search
-    isaac_knowledge_query  Semantic knowledge graph query
-    isaac_spawn_subagent   Claude API sub-agent delegation
-    isaac_meta_stats    Self-improvement statistics
-"""
 
 from __future__ import annotations
 
@@ -83,7 +60,6 @@ def _handle_tools_call(req: dict[str, Any]) -> dict[str, Any]:
 
     try:
         result = call_tool(name, arguments)
-        # MCP expects content array
         content = [{"type": "text", "text": json.dumps(result, ensure_ascii=False, indent=2)}]
         return _ok(req.get("id"), {"content": content, "isError": "error" in result})
     except ValueError as exc:
@@ -102,14 +78,12 @@ _DISPATCH = {
     "tools/list": _handle_tools_list,
     "tools/call": _handle_tools_call,
     "ping": _handle_ping,
-    # Notifications (no response needed)
     "notifications/initialized": None,
     "notifications/cancelled": None,
 }
 
 
 def run_server() -> None:
-    """Run the MCP stdio server until EOF."""
     from isaac.security.egress import activate_runtime_egress_guard
 
     activate_runtime_egress_guard()
@@ -119,7 +93,6 @@ def run_server() -> None:
         stream=sys.stderr,
     )
 
-    # Windows UTF-8 fix
     if sys.platform == "win32":
         import io
 

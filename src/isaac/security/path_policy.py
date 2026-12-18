@@ -1,9 +1,3 @@
-"""Shared host-path security policy.
-
-Every component that can reach the user's real filesystem must use this
-module.  Keeping the credential deny-list in one place prevents a safer tool
-surface from being bypassed through an older connector implementation.
-"""
 
 from __future__ import annotations
 
@@ -48,16 +42,13 @@ DENIED_FILE_NAMES = frozenset(
 
 DENIED_SUFFIXES = frozenset({".pem", ".key", ".pfx", ".p12", ".kdbx"})
 
-#: Files under ``/proc`` that expose a process's environment or arguments, where API keys
-#: and tokens live (T09).
 DENIED_PROC_FILES = frozenset({"environ", "cmdline"})
 
 
 def is_sensitive_path(path: Path) -> bool:
-    """Return whether *path* is, or is inside, a credential location."""
     resolved_parts = tuple(part.lower().rstrip(" .") for part in path.parts)
     if any(":" in part for part in path.parts if part != path.anchor):
-        return True  # NTFS alternate streams and drive-relative paths.
+        return True
     if any(part in DENIED_DIR_NAMES for part in resolved_parts[:-1]):
         return True
     name = path.name.lower().rstrip(" .")

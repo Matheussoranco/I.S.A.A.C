@@ -1,15 +1,3 @@
-"""The local-first default: Ollama + ``nemotron-3-nano:4b``, no API keys required.
-
-Covers three guarantees:
-
-1. A fresh install with **no** environment at all resolves to Ollama running
-   the default local model.
-2. A missing daemon or an un-pulled model produces an actionable error naming
-   the exact ``ollama serve`` / ``ollama pull`` command — never a cryptic
-   client error and never a silent hop to a billable cloud API.
-3. Cloud providers stay fully selectable, and their API keys are validated
-   *only* when one of them is actually chosen.
-"""
 
 from __future__ import annotations
 
@@ -69,15 +57,12 @@ class TestLocalFirstDefaults:
         assert s.ollama_base_url == DEFAULT_BASE_URL
         assert s.ollama_light_model == "nemotron-3-nano:4b"
         assert s.ollama_heavy_model == "nemotron-3-nano:4b"
-        # And it will not quietly reach for a paid API.
         assert s.llm_fallback_provider == ""
         assert s.local_first is True
 
     def test_no_retired_or_stale_model_defaults(self, pristine_env: None) -> None:
         kw: dict[str, Any] = {"_env_file": None}
         s = Settings(**kw, llm=LLMSettings(**kw))
-        # claude-3.5-sonnet was retired in Oct 2025; claude-sonnet-4-6 is a
-        # generation behind. Neither may reappear as a default.
         assert s.subagent_model == "claude-opus-4-8"
         blob = " ".join([s.subagent_model, s.llm.model_name, s.llm.fast_model, s.llm.strong_model])
         assert "claude-3.5-sonnet" not in blob
@@ -88,7 +73,6 @@ class TestModelTagMatching:
     @pytest.mark.parametrize(
         ("model", "installed", "expected"),
         [
-            # `ollama pull qwen3.6` is reported by /api/tags as qwen3.6:latest
             ("qwen3.6", ["qwen3.6:latest"], True),
             ("qwen3.6:latest", ["qwen3.6"], True),
             ("qwen3.6", ["qwen3.6"], True),
@@ -126,7 +110,6 @@ class TestPreflightFailureMode:
             preflight("qwen3.6", DEFAULT_BASE_URL)
         msg = str(exc.value)
         assert "ollama pull qwen3.6" in msg
-        # Tells the user what they *do* have, so the fix is obvious.
         assert "qwen3.5:cloud" in msg
 
     def test_cli_shows_the_message_without_a_traceback(
@@ -145,7 +128,7 @@ class TestPreflightFailureMode:
             patch("isaac.llm.providers.ollama.health_check", return_value=True),
             patch("isaac.llm.providers.ollama.list_models", return_value=["qwen3.6:latest"]),
         ):
-            preflight("qwen3.6", DEFAULT_BASE_URL)  # does not raise
+            preflight("qwen3.6", DEFAULT_BASE_URL)
 
     def test_no_models_installed_names_exact_command(self) -> None:
         with (
@@ -156,7 +139,6 @@ class TestPreflightFailureMode:
             preflight("qwen3.6", DEFAULT_BASE_URL)
 
     def test_get_llm_surfaces_the_actionable_error(self) -> None:
-        """The failure reaches callers of get_llm rather than being swallowed."""
         from isaac.llm import provider as provider_mod
 
         settings = _mock_settings(llm_provider="ollama", model_name="qwen3.6")
@@ -237,7 +219,6 @@ class TestCloudProvidersStaySelectable:
         provider_mod.get_llm.cache_clear()
 
     def test_perception_llm_honours_a_cloud_provider(self) -> None:
-        """The token-capped nodes must not force a local client on cloud users."""
         from isaac.llm import provider as provider_mod
 
         settings = _mock_settings(llm_provider="anthropic", model_name="claude-opus-4-8")
@@ -276,7 +257,6 @@ def _mock_settings(**llm_overrides: object) -> MagicMock:
 
 
 class TestContextWindow:
-    """ISAAC asks for a context size instead of inheriting Ollama's."""
 
     def test_output_has_a_limit(self, pristine_env: None, monkeypatch: pytest.MonkeyPatch) -> None:
         from isaac.config.settings import clear_settings_cache

@@ -1,13 +1,9 @@
-"""Natural Language to Cron Expression Parser.
-Provides logic to convert colloquial schedules into standard 5-field cron expressions.
-"""
 
 import logging
 import re
 
 logger = logging.getLogger(__name__)
 
-# Mapping of common weekdays to cron day-of-week indices (0=Sunday)
 _WEEKDAY_CRON = {
     "monday": "1",
     "tuesday": "2",
@@ -20,23 +16,15 @@ _WEEKDAY_CRON = {
 
 
 def schedule_from_nl(text: str) -> str:
-    """
-    Convert a short colloquial schedule into a cron expression.
-    Returns the input unchanged when it already looks like a 5-field cron expression
-    or cannot be parsed.
-    """
     t = text.strip().lower()
     if not t:
         return "0 * * * *"
 
-    # Already a 5-field cron expression?
     if re.fullmatch(r"\S+(\s+\S+){4}", t):
         return t
 
-    # 'every X seconds' (sub-minute handled via specialized marker or treated as every minute)
     m = re.fullmatch(r"every\s+(\d+)\s*(s|sec|secs|seconds)", t)
     if m:
-        # Standard cron has no seconds field; the engine handles this marker.
         return f"* * * * * */{m.group(1)}"
 
     m = re.fullmatch(r"every\s+(\d+)\s*(m|min|mins|minutes)", t)

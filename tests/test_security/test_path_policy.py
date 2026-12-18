@@ -1,4 +1,3 @@
-"""Protected browser profiles remain denied when an allowed root is widened."""
 
 from pathlib import Path
 

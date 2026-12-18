@@ -1,8 +1,4 @@
 #!/bin/sh
-# entrypoint.sh — Executes /input/task.py and returns output.
-#
-# The task script is bind-mounted read-only by the host executor.
-# stdout and stderr are captured by the Docker SDK.
 
 set -e
 

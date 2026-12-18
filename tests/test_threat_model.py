@@ -1,8 +1,3 @@
-"""Keep docs/THREAT_MODEL.md linked to real tests and issues (T02 / #75).
-
-Every threat row must cite a test that exists, or an issue that tracks the gap.
-A renamed or deleted test fails here instead of leaving a dead link.
-"""
 
 from __future__ import annotations
 
@@ -29,7 +24,6 @@ def _table(heading: str, id_prefix: str) -> list[list[str]]:
     rows = []
     for line in section.splitlines():
         if line.startswith(f"| {id_prefix}"):
-            # Split on unescaped pipes only: threat text may contain `curl \| sh`.
             cells = [c.strip() for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
             rows.append(cells)
     return rows

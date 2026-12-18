@@ -1,4 +1,3 @@
-"""Regression checks for container and deployment hardening (P0.4)."""
 
 from __future__ import annotations
 

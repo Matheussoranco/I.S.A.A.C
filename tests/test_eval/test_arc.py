@@ -1,4 +1,3 @@
-"""Tests for the ARC-AGI benchmark adapter (offline — synthetic mini-dataset)."""
 
 from __future__ import annotations
 
@@ -47,7 +46,7 @@ def test_score_all_pairs_required() -> None:
     gt = json.dumps([[[1]], [[2]]])
     assert score_arc_answer(json.dumps([[[1]], [[2]]]), gt)[0] is True
     assert score_arc_answer(json.dumps([[[1]], [[3]]]), gt)[0] is False
-    assert score_arc_answer(json.dumps([[[1]]]), gt)[0] is False  # length mismatch
+    assert score_arc_answer(json.dumps([[[1]]]), gt)[0] is False
 
 
 def test_score_malformed_answer_fails_not_raises() -> None:
@@ -110,7 +109,6 @@ def test_arc_suite_scores_with_runner_and_archived_symbolic_runner_raises(tmp_pa
     assert summary.outcomes[0].checks[0].type == "arc"
 
 
-# ── the golden suite must be unaffected by adapter changes ───────────────────
 
 
 def test_golden_suite_hash_unchanged() -> None:

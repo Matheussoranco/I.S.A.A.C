@@ -1,13 +1,3 @@
-"""Turn an ablation JSON report into the Markdown tables used in the docs.
-
-Usage::
-
-    python evals/summarise_ablation.py evals/results/ablation_1.5.0.json
-
-Works on a *partial* report too — ``run_ablation`` checkpoints after every
-trial, and only complete ON/OFF pairs are counted, so an interrupted run still
-yields an honest (if smaller) n rather than a lopsided comparison.
-"""
 
 from __future__ import annotations
 
@@ -18,7 +8,6 @@ from pathlib import Path
 
 
 def paired_trials(report: dict) -> tuple[list[dict], list[dict]]:
-    """Return (on, off) trials truncated to complete pairs only."""
     on = sorted((t for t in report["trials"] if t["arm"] == "on"), key=lambda t: t["trial"])
     off = sorted((t for t in report["trials"] if t["arm"] == "off"), key=lambda t: t["trial"])
     n = min(len(on), len(off))

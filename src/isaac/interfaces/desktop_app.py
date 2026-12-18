@@ -1,9 +1,3 @@
-"""Native desktop shell for the I.S.A.A.C. web interface.
-
-PyWebView hosts the existing local FastAPI UI inside the operating system's
-native WebView.  The HTTP server binds to an ephemeral loopback port and stops
-when the native window closes.
-"""
 
 from __future__ import annotations
 
@@ -86,7 +80,6 @@ class NativeAppServer:
 
 
 def run_desktop_app(*, verbose: bool = False) -> int:
-    """Open I.S.A.A.C. as a native desktop window and block until it closes."""
     try:
         import webview
     except ImportError as exc:

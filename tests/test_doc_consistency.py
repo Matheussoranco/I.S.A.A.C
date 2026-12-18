@@ -1,4 +1,3 @@
-"""Regression tests keeping user-facing documentation in sync with the codebase (T01 / #74)."""
 
 from __future__ import annotations
 
@@ -40,7 +39,6 @@ def test_readme_directory_structure_paths_exist() -> None:
 
 
 def test_readme_audit_log_and_replay_claims_match_code() -> None:
-    """README.md must not describe the JSONL audit log as SQLite or claim missing checkpointing."""
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     assert "CREATE TABLE audit_log" not in readme
     assert "audit.jsonl" in readme
@@ -102,12 +100,9 @@ def test_first_run_missing_model_and_default_model_match_code() -> None:
     assert pull_cmd in readme
     assert f"`{DEFAULT_OLLAMA_MODEL}`" in limitations
 
-    # #99 (missing Ollama model UX) was fixed in #109 on main, so SETUP.md and README.md
-    # document the actionable pull-command error and LIMITATIONS.md drops the open defect.
     assert "Missing Ollama model UX (#99):" not in limitations
     assert "stops with an\nerror that names the exact command" in setup
     assert "raises an error naming the exact command" in readme
 
-    # Resolved baseline defects must stay out of the open-defects list in LIMITATIONS.md.
     assert "Windows sandbox image CRLF (#94):" not in limitations
     assert "Timed-out runs keep the local model busy (#107):" not in limitations

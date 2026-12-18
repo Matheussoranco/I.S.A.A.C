@@ -1,9 +1,3 @@
-"""Tests for malformed tool-call salvage.
-
-The positive cases are the dialects small local models actually emit; the
-negative cases matter just as much, because a parser that fires on ordinary
-prose would turn every answer containing a brace into a spurious tool call.
-"""
 
 from __future__ import annotations
 
@@ -163,8 +157,6 @@ class TestSalvageNegatives:
         assert salvage_tool_calls('{"name": "rm_rf", "arguments": {}}', KNOWN) == []
 
     def test_without_known_tools_python_calls_are_not_guessed(self) -> None:
-        # No allow-list means no way to tell a call from a sentence; the risky
-        # dialects must stay off rather than fire on arbitrary text.
         assert salvage_tool_calls('print("hello")', None) == []
 
 
@@ -207,13 +199,6 @@ class TestReflexionPrompt:
 
 
 class TestProseAroundTheCall:
-    """Small models narrate before they act, and they use contractions.
-
-    ``_extract_balanced`` used to track quotes at every depth, so the
-    apostrophe in "I'll" opened a string literal that never closed and the
-    JSON call after it was never seen — silently turning the model's intended
-    call into a final answer, the exact failure 1.4.0 set out to fix.
-    """
 
     CALL = '{"name": "web_search", "arguments": {"query": "cats"}}'
 
@@ -234,8 +219,6 @@ class TestProseAroundTheCall:
         assert calls[0]["args"] == {"query": "cats"}
 
     def test_braces_inside_strings_still_survive(self) -> None:
-        # The reason quote tracking exists at all: a brace inside an argument
-        # value must not end the object early.
         text = '{"name": "web_search", "arguments": {"query": "a } b"}}'
         assert salvage_tool_calls(text, KNOWN)[0]["args"] == {"query": "a } b"}
 
@@ -245,11 +228,6 @@ class TestProseAroundTheCall:
 
 
 class TestZeroArgumentCalls:
-    """``system_info()`` and ``file_list()`` are real, genuinely argument-less
-    tools. Requiring at least one keyword made them unrecoverable, while
-    accepting a bare ``name()`` anywhere in prose would fire on discussion of a
-    tool rather than a call. Whole-message calls are accepted; mentions are not.
-    """
 
     ZERO_ARG = {"system_info", "file_list", "web_search"}
 
@@ -275,8 +253,6 @@ class TestZeroArgumentCalls:
         assert salvage_tool_calls(text, self.ZERO_ARG) == []
 
     def test_positional_arguments_are_refused(self) -> None:
-        # Without the tool signature a positional cannot be mapped to a name;
-        # guessing is worse than letting Reflexion ask again.
         assert salvage_tool_calls('web_search("cats")', self.ZERO_ARG) == []
 
     def test_keyword_arguments_still_parse(self) -> None:

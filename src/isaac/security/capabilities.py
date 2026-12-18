@@ -1,14 +1,3 @@
-"""Capability Tokens — fine-grained permission system for tool access.
-
-Each tool invocation must present a valid capability token that grants
-the specific action.  Tokens are:
-- Scoped to a tool name and optional action.
-- Time-limited (expiry).
-- Revocable by the operator.
-- Logged in the audit trail.
-
-The token store persists to ``~/.isaac/security/tokens.json``.
-"""
 
 from __future__ import annotations
 
@@ -26,7 +15,6 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class CapabilityToken:
-    """A capability token granting access to a specific tool/action."""
 
     token_id: str = ""
     """Unique (opaque) identifier."""
@@ -43,7 +31,6 @@ class CapabilityToken:
     use_count: int = 0
 
     def is_valid(self) -> bool:
-        """Check if this token is currently valid (not expired, not revoked, under usage limit)."""
         if self.revoked:
             return False
         if self.max_uses > 0 and self.use_count >= self.max_uses:
@@ -58,7 +45,6 @@ class CapabilityToken:
         return True
 
     def matches(self, tool_name: str, action: str = "*") -> bool:
-        """Check if this token matches the requested tool/action."""
         if not self.is_valid():
             return False
         tool_ok = self.tool_name == "*" or self.tool_name == tool_name
@@ -67,7 +53,6 @@ class CapabilityToken:
 
 
 class TokenStore:
-    """Persistent store for capability tokens."""
 
     def __init__(self, store_path: Path | None = None) -> None:
         if store_path is None:
@@ -135,7 +120,6 @@ class TokenStore:
         issued_by: str = "system",
         max_uses: int = 0,
     ) -> CapabilityToken:
-        """Issue a new capability token."""
         with self._lock:
             self._refresh()
             now = datetime.now(UTC)
@@ -176,7 +160,6 @@ class TokenStore:
         return token
 
     def check(self, token_id: str, tool_name: str, action: str = "*") -> bool:
-        """Validate a token for a tool/action.  Increments use_count if valid."""
         with self._lock:
             self._refresh()
             token = self._tokens.get(token_id)
@@ -216,13 +199,6 @@ class TokenStore:
         return True
 
     def consume_operator_grant(self, tool_name: str, action: str = "execute") -> bool:
-        """Spend one token that may stand in for a human approval (ADR 0004).
-
-        Only a token **scoped** to exactly *tool_name* (no ``"*"``), **use-limited**
-        (``max_uses >= 1``) and **expiring** qualifies. Wildcard or unlimited tokens
-        remain usable where a capability is all that is asked for, but never waive
-        a required approval.
-        """
         with self._lock:
             self._refresh()
             eligible = [
@@ -234,16 +210,9 @@ class TokenStore:
                 and bool(t.expires_at)
                 and t.matches(tool_name, action)
             ]
-        # ``any`` stops at the first token that is actually spent.
         return any(self.check(tid, tool_name, action) for tid in eligible)
 
     def consume_matching(self, tool_name: str, action: str = "*") -> CapabilityToken | None:
-        """Atomically consume and return one matching active token.
-
-        This is the execution-facing API.  Callers do not need to expose opaque
-        token IDs to an LLM; an operator-issued grant can be consumed internally
-        immediately before the action it authorizes.
-        """
         consumed: CapabilityToken | None = None
         with self._lock:
             self._refresh()
@@ -280,7 +249,6 @@ class TokenStore:
         return consumed
 
     def revoke(self, token_id: str, *, revoked_by: str = "system") -> bool:
-        """Revoke a token. Returns True if found and revoked."""
         with self._lock:
             self._refresh()
             token = self._tokens.get(token_id)
@@ -304,13 +272,11 @@ class TokenStore:
         return True
 
     def list_active(self) -> list[CapabilityToken]:
-        """Return all active (non-revoked, non-expired) tokens."""
         with self._lock:
             self._refresh()
             return [t for t in self._tokens.values() if t.is_valid()]
 
     def cleanup_expired(self) -> int:
-        """Remove expired or revoked tokens. Returns count removed."""
         with self._lock:
             self._refresh()
             to_remove = [tid for tid, t in self._tokens.items() if not t.is_valid()]
@@ -329,7 +295,6 @@ _instance: TokenStore | None = None
 
 
 def get_token_store() -> TokenStore:
-    """Return the singleton TokenStore."""
     global _instance
     if _instance is None:
         _instance = TokenStore()
@@ -337,6 +302,5 @@ def get_token_store() -> TokenStore:
 
 
 def reset_token_store() -> None:
-    """Reset singleton — for testing."""
     global _instance
     _instance = None

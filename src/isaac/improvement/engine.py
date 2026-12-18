@@ -1,14 +1,3 @@
-"""Self-improvement orchestrator.
-
-Runs (manually or on a schedule) a single improvement cycle:
-
-    1. Skill curation — promote / deprecate based on track record.
-    2. Self-critique — meta-reflection over the metrics dataset.
-    3. Memory consolidation — passes through to MemoryManager.
-    4. Telemetry pruning — drop very old metric rows.
-
-All steps are best-effort: a failure in one does not abort the others.
-"""
 
 from __future__ import annotations
 
@@ -73,7 +62,6 @@ class ImprovementEngine:
                 "configured; ran one maintenance cycle without verified improvement"
             )
 
-        # 1. Skill curation
         try:
             decisions = self._curator.curate_all()
             result.curation_decisions = [asdict(d) for d in decisions]
@@ -85,9 +73,8 @@ class ImprovementEngine:
         except Exception as exc:
             logger.exception("Improvement: skill curation failed.")
             result.errors.append(f"curation: {exc}")
-            decisions = []  # Ensure decisions is defined
+            decisions = []
 
-        # 1.5. Behavioural promotion gate — validate promoted skills in sandbox
         try:
             from isaac.memory.manager import get_memory_manager
 
@@ -129,7 +116,6 @@ class ImprovementEngine:
             logger.exception("Improvement: promotion gate failed.")
             result.errors.append(f"promotion_gate: {exc}")
 
-        # 2. Curator — heuristic audit of stale/failing skills (no LLM in-cycle)
         try:
             from isaac.improvement.curator import Curator
 
@@ -143,7 +129,6 @@ class ImprovementEngine:
             logger.exception("Improvement: curator audit failed.")
             result.errors.append(f"curator: {exc}")
 
-        # 3. Self-critique
         try:
             from isaac.improvement.self_critique import build_critique
 
@@ -154,7 +139,6 @@ class ImprovementEngine:
             logger.exception("Improvement: self-critique failed.")
             result.errors.append(f"critique: {exc}")
 
-        # 3. Telemetry pruning (90-day window)
         try:
             from isaac.improvement.performance import get_tracker
 
@@ -163,7 +147,6 @@ class ImprovementEngine:
             logger.exception("Improvement: prune failed.")
             result.errors.append(f"prune: {exc}")
 
-        # 4. Memory consolidation hand-off
         try:
             from isaac.memory.manager import get_memory_manager
 
@@ -208,5 +191,4 @@ def get_engine() -> ImprovementEngine:
 
 
 def run_improvement_cycle() -> ImprovementResult:
-    """Top-level convenience — run one cycle and return the result."""
     return get_engine().run_cycle()

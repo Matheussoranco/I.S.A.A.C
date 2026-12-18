@@ -1,19 +1,3 @@
-"""Good / better / best model presets.
-
-"Which model should I run?" is the first question a local-first agent has to
-answer, and the honest answer depends on VRAM.  This module encodes four
-rungs — ``minimal``, ``good``, ``better``, ``best`` — each pinning not just a
-model name but the *loop settings that model needs*: a 4B model wants
-constrained decoding and self-consistency; a frontier model wants neither and
-is only slowed down by them.
-
-A preset is a starting point, not a benchmark result.  The tool-call reliability
-figures live in ``docs/MODELS.md`` and were measured with ``isaac eval-toolcalls``
-on the hardware named there; treat numbers from other hardware or other model
-revisions as unverified.
-
-Apply one with :func:`apply_preset` or ``isaac config preset <name>``.
-"""
 
 from __future__ import annotations
 
@@ -37,7 +21,6 @@ __all__ = [
 
 @dataclass(frozen=True)
 class ModelPreset:
-    """One rung of the capability ladder."""
 
     name: str
     tagline: str
@@ -191,7 +174,6 @@ def describe_presets() -> str:
 
 
 def preset_dicts() -> list[dict[str, Any]]:
-    """Return a list of preset dictionaries for CLI table output."""
     return [
         {
             "name": p.name,

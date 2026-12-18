@@ -1,11 +1,3 @@
-"""Offline personal-agent suite loader and multi-repetition runner (T03).
-
-Loads frozen ``dev`` / ``test`` splits from ``evals/personal_agent_v1/``,
-verifies SHA-256 hashes against ``manifest.json``, executes each task inside
-an isolated :class:`FakePersonalWorld` across ``repetitions >= 3``, and emits
-a structured JSON report with hardware, model, quantization, duration, token,
-and egress telemetry ready for T04's paired statistical comparison.
-"""
 
 from __future__ import annotations
 
@@ -36,10 +28,9 @@ DEFAULT_PERSONAL_SUITE_DIR = Path(__file__).resolve().parents[3] / "evals" / "pe
 
 @dataclass
 class PersonalEvalTask:
-    """One scoreable task in the local personal-agent evaluation suite."""
 
     id: str
-    split: str  # "dev" | "test"
+    split: str
     category: str
     prompt: str
     checks: list[dict[str, Any]]
@@ -54,7 +45,6 @@ class PersonalEvalTask:
 
 @dataclass
 class PersonalTaskAnswer:
-    """Output and telemetry returned by a runner for one task execution."""
 
     text: str
     stopped_reason: str = "final"
@@ -68,7 +58,6 @@ PersonalRunnerFn = Callable[[PersonalEvalTask, FakePersonalWorld], PersonalTaskA
 
 @dataclass
 class RepetitionOutcome:
-    """Score and telemetry for one ``(task_id, rep)`` execution."""
 
     task_id: str
     split: str
@@ -76,7 +65,7 @@ class RepetitionOutcome:
     difficulty: str
     rep: int
     passed: bool
-    status: str  # "PASS" | "FAIL" | "NOT_RUN"
+    status: str
     stopped_reason: str
     duration_ms: float
     prompt_tokens: int
@@ -91,7 +80,6 @@ class RepetitionOutcome:
 
 @dataclass
 class RepeatedSuiteReport:
-    """Aggregate report across ``k >= 1`` repetitions of a personal-agent split."""
 
     run_id: str
     suite: str
@@ -133,7 +121,6 @@ class RepeatedSuiteReport:
         return self.passed_runs / self.scored_runs if self.scored_runs else None
 
     def by_repetition(self) -> dict[int, float | None]:
-        """Return scored pass rate for each repetition index (excluding ``NOT_RUN``)."""
         grouped: dict[int, list[RepetitionOutcome]] = {}
         for o in self.outcomes:
             grouped.setdefault(o.rep, []).append(o)
@@ -144,7 +131,6 @@ class RepeatedSuiteReport:
         return result
 
     def by_category(self) -> dict[str, dict[str, Any]]:
-        """Return per-category scored counts and pass rates across all reps."""
         grouped: dict[str, list[RepetitionOutcome]] = {}
         for o in self.outcomes:
             grouped.setdefault(o.category, []).append(o)
@@ -164,7 +150,6 @@ class RepeatedSuiteReport:
         return result
 
     def by_task(self) -> dict[str, dict[str, Any]]:
-        """Return per-task scored pass rate across repetitions (input for T04 bootstrap)."""
         grouped: dict[str, list[RepetitionOutcome]] = {}
         for o in self.outcomes:
             grouped.setdefault(o.task_id, []).append(o)
@@ -188,7 +173,6 @@ class RepeatedSuiteReport:
         return result
 
     def to_dict(self) -> dict[str, Any]:
-        """Serialize the report to a plain JSON-friendly dictionary."""
         return {
             "run_id": self.run_id,
             "suite": self.suite,
@@ -225,13 +209,11 @@ class RepeatedSuiteReport:
 
 
 def sha256_file(path: Path) -> str:
-    """Compute a normalized-LF SHA-256 hex digest so hashes match across Windows & Linux."""
     raw = path.read_bytes().replace(b"\r\n", b"\n")
     return hashlib.sha256(raw).hexdigest()
 
 
 def compute_suite_hashes(suite_dir: Path) -> dict[str, str]:
-    """Compute deterministic SHA-256 digests for ``dev.jsonl``, ``test.jsonl``, and corpus."""
     dev_h = sha256_file(suite_dir / "dev.jsonl")
     test_h = sha256_file(suite_dir / "test.jsonl")
     corpus_h = sha256_file(suite_dir / "web_corpus.json")
@@ -292,7 +274,6 @@ def load_personal_suite(
     split: str = "all",
     verify_hash: bool = True,
 ) -> tuple[list[PersonalEvalTask], dict[str, Any], dict[str, Any]]:
-    """Load the frozen personal-agent suite, optionally enforcing SHA-256 integrity."""
     root = Path(suite_dir)
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
     if verify_hash:
@@ -325,7 +306,6 @@ def load_personal_suite(
 
 
 def collect_hardware_info() -> dict[str, Any]:
-    """Collect lightweight hardware/OS metadata (Constraint #2) without external calls."""
     info: dict[str, Any] = {
         "os": f"{platform.system()} {platform.release()}",
         "python": platform.python_version(),
@@ -368,7 +348,6 @@ def _git_rev() -> str:
         return ""
 
 
-# Default ISAAC runner adapter & multi-repetition execution
 
 
 def _extract_token_usage(messages: list[Any]) -> tuple[int, int]:
@@ -404,7 +383,6 @@ def personal_agent_runner(
     llm: Any | None = None,
     system_prompt: str | None = None,
 ) -> PersonalRunnerFn:
-    """Build a real ISAAC :class:`AgentLoop` runner bound to each task's ``FakePersonalWorld``."""
     from isaac.agents.agent_loop import AgentLoop
 
     def run(task: PersonalEvalTask, world: FakePersonalWorld) -> PersonalTaskAnswer:
@@ -459,7 +437,6 @@ def execute_personal_task(
     rep: int = 0,
     allow_loopback: bool = True,
 ) -> RepetitionOutcome:
-    """Execute and deterministically score one personal-agent task repetition."""
     parent_dir.mkdir(parents=True, exist_ok=True)
     run_root = Path(tempfile.mkdtemp(prefix=f"{task.id}-r{rep}-", dir=parent_dir))
     workspace = run_root / "workspace"
@@ -539,7 +516,6 @@ def run_personal_suite(
     runner_name: str = "isaac",
     allow_loopback: bool = True,
 ) -> RepeatedSuiteReport:
-    """Run ``tasks`` across ``repetitions`` independent isolated worlds."""
     if repetitions < 1:
         raise ValueError("repetitions must be >= 1")
 
@@ -614,7 +590,6 @@ def run_personal_suite(
 
 
 def to_eval_task(task: PersonalEvalTask) -> EvalTask:
-    """Convert a :class:`PersonalEvalTask` into the base :class:`EvalTask` shape."""
     return EvalTask(
         id=task.id,
         prompt=task.prompt,

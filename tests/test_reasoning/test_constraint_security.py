@@ -1,4 +1,3 @@
-"""The actual solver boundary must reject executable or incomplete problems."""
 
 import json
 from pathlib import Path

@@ -1,4 +1,3 @@
-"""Plain-text reporting for eval runs (used by ``isaac eval``)."""
 
 from __future__ import annotations
 
@@ -9,7 +8,6 @@ from isaac.eval.runner import EvalRunSummary
 
 
 def format_summary(summary: EvalRunSummary) -> str:
-    """Scoreboard for a just-finished run."""
     lines = [
         f"Run {summary.run_id} — suite '{summary.suite}' (hash {summary.suite_hash})",
         f"  model={summary.model} provider={summary.provider} "
@@ -32,7 +30,6 @@ def format_summary(summary: EvalRunSummary) -> str:
 
 
 def format_recent(store: EvalStore, limit: int = 10) -> str:
-    """Comparison table of the most recent persisted runs."""
     runs = store.recent_runs(limit)
     if not runs:
         return "No eval runs recorded yet. Run: isaac eval <suite.jsonl>"

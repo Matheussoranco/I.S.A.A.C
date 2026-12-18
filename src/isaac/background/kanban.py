@@ -1,15 +1,3 @@
-"""Kanban multi-agent queue — SQLite-backed task board.
-
-Columns: ``backlog``, ``ready``, ``running``, ``review``, ``complete``
-(plus ``blocked`` for tasks that need human intervention).  Tasks can have
-assignees, dependencies on other tasks, and a comment thread.  Agents
-*claim* ready tasks; claims carry a heartbeat timestamp so the dispatcher
-(:mod:`isaac.background.kanban_dispatcher`) can reclaim stale claims.
-
-Storage lives at ``~/.isaac/kanban.db`` by default (overridable with the
-``db_path`` argument or the ``ISAAC_KANBAN_DB`` env var) so multiple
-gateways / agent processes share one board.
-"""
 
 from __future__ import annotations
 
@@ -59,8 +47,6 @@ CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
 CREATE INDEX IF NOT EXISTS idx_comments_task ON comments(task_id);
 """
 
-# The old ``isaac kanban`` (1.6.3 and 1.6.4) kept its tasks in other tables of the
-# same file. There, a higher priority was more urgent. Safe to run again.
 _IMPORT_OLD_TASKS = """
 BEGIN IMMEDIATE;
 INSERT OR IGNORE INTO tasks
@@ -86,7 +72,6 @@ COMMIT;
 
 @dataclass
 class Task:
-    """A single card on the kanban board."""
 
     id: str = field(default_factory=lambda: uuid4().hex[:12])
     title: str = ""
@@ -120,11 +105,10 @@ def _default_db_path() -> Path:
 
 
 class KanbanError(Exception):
-    """Raised for invalid board operations (bad transitions, missing tasks)."""
+    pass
 
 
 class KanbanBoard:
-    """SQLite-backed kanban board, safe to share between processes."""
 
     def __init__(self, db_path: Path | str | None = None) -> None:
         self.db_path = Path(db_path) if db_path else _default_db_path()
@@ -148,7 +132,6 @@ class KanbanBoard:
             self._local.conn = None
 
     def init_board(self) -> Path:
-        """Create the database schema (idempotent).  Returns the db path."""
         conn = self._conn()
         conn.executescript(_SCHEMA)
         if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'task'").fetchone():
@@ -167,8 +150,6 @@ class KanbanBoard:
         assignee: str = "",
         depends_on: list[str] | None = None,
     ) -> Task:
-        """Create a task.  Dependencies starting satisfied keep the given
-        status; the dispatcher later promotes backlog cards to ready."""
         if status not in COLUMNS:
             raise KanbanError(f"invalid status: {status!r}")
         for dep in depends_on or []:
@@ -237,7 +218,6 @@ class KanbanBoard:
         return self.get_task(task_id)  # type: ignore[return-value]
 
     def move_task(self, task_id: str, column: str) -> Task:
-        """Move a task to any column (validated)."""
         if column not in COLUMNS:
             raise KanbanError(f"invalid column: {column!r}")
         if column == "complete":
@@ -245,11 +225,9 @@ class KanbanBoard:
         return self._update(task_id, status=column)
 
     def assign_task(self, task_id: str, assignee: str) -> Task:
-        """Assign (or reassign) a task to an agent/profile name."""
         return self._update(task_id, assignee=assignee)
 
     def claim_task(self, task_id: str, agent: str) -> Task:
-        """Atomically claim a ready (or unclaimed assigned) task for an agent."""
         conn = self._conn()
         task = self.get_task(task_id)
         if task is None:
@@ -271,7 +249,6 @@ class KanbanBoard:
         return self.get_task(task_id)  # type: ignore[return-value]
 
     def reclaim_stale_task(self, task_id: str, expected_heartbeat: str) -> Task | None:
-        """Atomically reset a still-stale running task to ``ready``."""
         conn = self._conn()
         now = _now()
         cur = conn.execute(
@@ -286,7 +263,6 @@ class KanbanBoard:
         return self.get_task(task_id)
 
     def heartbeat(self, task_id: str, agent: str | None = None) -> Task:
-        """Refresh the claim heartbeat (keeps a running claim alive)."""
         task = self.get_task(task_id)
         if task is None:
             raise KanbanError(f"task not found: {task_id}")
@@ -297,7 +273,6 @@ class KanbanBoard:
         return self._update(task_id, heartbeat_at=_now())
 
     def complete_task(self, task_id: str, *, result: str = "") -> Task:
-        """Move a task to ``complete`` and record an optional result comment."""
         task = self.get_task(task_id)
         if task is None:
             raise KanbanError(f"task not found: {task_id}")
@@ -310,11 +285,9 @@ class KanbanBoard:
         return done
 
     def block_task(self, task_id: str, reason: str = "") -> Task:
-        """Move a task to ``blocked`` with a reason (needs human help)."""
         return self._update(task_id, status="blocked", blocked_reason=reason)
 
     def link_tasks(self, task_id: str, depends_on: str) -> None:
-        """Declare that ``task_id`` depends on ``depends_on`` being complete."""
         if task_id == depends_on:
             raise KanbanError("a task cannot depend on itself")
         if not self.get_task(task_id):
@@ -369,8 +342,6 @@ class KanbanBoard:
                 self._update(dep_id, status="ready")
 
     def list_ready(self) -> list[Task]:
-        """Backlog/ready tasks whose dependencies are all complete,
-        promoted to ``ready`` on the fly.  Ordered by priority then age."""
         ready: list[Task] = []
         for task in self.list_tasks():
             if task.status == "ready" and self._deps_satisfied(task.id):
@@ -406,7 +377,6 @@ class KanbanBoard:
         return [dict(r) for r in rows]
 
     def get_board_state(self) -> dict[str, Any]:
-        """Snapshot: per-column task lists + counts (JSON-serialisable)."""
         tasks = self.list_tasks()
         columns: dict[str, list[dict[str, Any]]] = {c: [] for c in COLUMNS}
         for t in tasks:
@@ -424,7 +394,6 @@ _default_board: KanbanBoard | None = None
 
 
 def get_board(db_path: Path | str | None = None) -> KanbanBoard:
-    """Return the shared default board (or one at ``db_path``)."""
     global _default_board
     if db_path is not None:
         board = KanbanBoard(db_path)
@@ -437,7 +406,6 @@ def get_board(db_path: Path | str | None = None) -> KanbanBoard:
 
 
 def reset_default_board() -> None:
-    """Close and discard the shared default board (used by tests)."""
     global _default_board
     if _default_board is not None:
         _default_board.close()

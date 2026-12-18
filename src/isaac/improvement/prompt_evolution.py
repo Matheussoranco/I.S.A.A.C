@@ -1,12 +1,3 @@
-"""Prompt-variant A/B testing with Elo-style scoring.
-
-Each registered prompt has a name and 1+ variants.  Callers ask
-:meth:`pick_variant` for a variant to use, then report the outcome via
-``record_outcome(success, score)``.  Over time, weak variants are starved
-of traffic via Thompson-sampling-lite (epsilon-greedy with a wide tail).
-
-The store is in-memory + persisted to JSON next to the performance DB.
-"""
 
 from __future__ import annotations
 
@@ -41,7 +32,6 @@ class Variant:
 
 @dataclass
 class PromptBank:
-    """A named pool of variants for a single prompt slot."""
 
     prompt_id: str
     variants: dict[str, Variant] = field(default_factory=dict)
@@ -53,7 +43,6 @@ class PromptBank:
 
 
 class PromptEvolution:
-    """In-memory + JSON-persisted prompt bank with epsilon-greedy selection."""
 
     DEFAULT_EPSILON = 0.15
     MIN_RUNS_BEFORE_EXPLOIT = 4
@@ -93,7 +82,6 @@ class PromptEvolution:
             logger.warning("PromptEvolution: save failed: %s", exc)
 
     def register(self, prompt_id: str, variants: dict[str, str]) -> None:
-        """Register a prompt with one or more variants ``{name: template}``."""
         with self._lock:
             bank = self._banks.setdefault(prompt_id, PromptBank(prompt_id=prompt_id))
             for name, tpl in variants.items():
@@ -105,12 +93,6 @@ class PromptEvolution:
         prompt_id: str,
         epsilon: float | None = None,
     ) -> tuple[str, str]:
-        """Return ``(variant_name, template)`` to use.
-
-        Uses epsilon-greedy: explores with probability ``epsilon``,
-        otherwise exploits the variant with the best avg score (with
-        ties broken by lower run count for more even sampling).
-        """
         with self._lock:
             bank = self._banks.get(prompt_id)
             if not bank or not bank.variants:
@@ -119,7 +101,6 @@ class PromptEvolution:
             eps = self.DEFAULT_EPSILON if epsilon is None else epsilon
             variants = list(bank.variants.values())
 
-            # Cold-start: round-robin until each variant has a few samples
             cold = [v for v in variants if v.runs < self.MIN_RUNS_BEFORE_EXPLOIT]
             if cold:
                 v = min(cold, key=lambda x: x.runs)
@@ -149,11 +130,9 @@ class PromptEvolution:
             v.runs += 1
             if success:
                 v.successes += 1
-            # If no explicit score is given, derive one from success
             v.score_sum += score if score != 0.0 else (1.0 if success else -0.25)
             self._save()
 
-        # Mirror to the perf tracker for the unified leaderboard
         try:
             from isaac.improvement.performance import get_tracker
 
@@ -180,6 +159,5 @@ def get_prompt_evolution() -> PromptEvolution:
 
 
 def reset_prompt_evolution() -> None:
-    """Reset the singleton (used in tests)."""
     global _evolution
     _evolution = None

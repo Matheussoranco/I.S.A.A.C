@@ -1,5 +1,3 @@
-"""T06 (#79, ADR 0004): an operator token stands in for a human approval only when it is
-scoped to the named tool, use-limited and expiring; it is spent only when approval is needed."""
 
 from __future__ import annotations
 

@@ -10,7 +10,6 @@ api_key_header = APIKeyHeader(name=API_KEY_NAME, auto_error=False)
 
 
 async def validate_api_key(api_key: str = Security(api_key_header)):
-    """Validate the ``Authorization`` header against ``ISAAC_API_KEY``."""
     from isaac.config.settings import get_settings
 
     expected_key = get_settings().api_key.strip()

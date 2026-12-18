@@ -1,4 +1,3 @@
-"""Tests for the sandboxed workspace file tools."""
 
 from __future__ import annotations
 

@@ -1,7 +1,3 @@
-"""CalendarConnector — Read / write local .ics calendar files.
-
-Uses the ``icalendar`` package to parse and create iCalendar events.
-"""
 
 from __future__ import annotations
 
@@ -18,14 +14,12 @@ logger = logging.getLogger(__name__)
 
 
 class CalendarConnector(BaseConnector):
-    """Read and write events in local .ics calendar files."""
 
     name = "calendar"
     description = "Read or add events to a local .ics calendar file. Uses the icalendar package."
     requires_env: ClassVar[list[str]] = []
 
     def run(self, **kwargs: Any) -> dict[str, Any]:
-        """Run a calendar operation."""
         action: str = kwargs.get("action", "read")
         ics_path = Path(kwargs.get("ics_path") or get_settings().isaac_home / "calendar.ics")
 

@@ -1,4 +1,3 @@
-"""Profile and configuration management CLI commands."""
 
 from __future__ import annotations
 
@@ -8,13 +7,11 @@ from isaac.cli.common import setup_logging as _setup_logging
 
 
 def register(app: typer.Typer) -> None:
-    """Register commands on the root Typer *app*."""
     profile_app = typer.Typer(help="Create, list, and switch local profiles.", no_args_is_help=True)
     app.add_typer(profile_app, name="profile")
 
     @profile_app.command("create")
     def profile_create(name: str) -> None:
-        """Create a profile without copying another profile's data."""
         from isaac.config.profiles import profile_dir
 
         try:
@@ -35,7 +32,6 @@ def register(app: typer.Typer) -> None:
 
     @profile_app.command("current")
     def profile_current() -> None:
-        """Print the profile in use by this command."""
         from isaac.config.profiles import get_active_profile
 
         try:
@@ -46,7 +42,6 @@ def register(app: typer.Typer) -> None:
 
     @profile_app.command("list")
     def profile_list() -> None:
-        """List profiles and mark the active profile with an asterisk."""
         from isaac.config.profiles import DEFAULT_PROFILE, get_active_profile, list_profiles
 
         try:
@@ -60,7 +55,6 @@ def register(app: typer.Typer) -> None:
 
     @profile_app.command("switch")
     def profile_switch(name: str) -> None:
-        """Select an existing profile for subsequent I.S.A.A.C. starts."""
         import os
 
         from isaac.config.profiles import switch_profile
@@ -89,7 +83,6 @@ def register(app: typer.Typer) -> None:
             "", "--profile", help="Use this profile instead of the active one."
         ),
     ) -> None:
-        """Inspect or edit configuration profiles."""
         _setup_logging()
         import json as _json
 

@@ -1,12 +1,3 @@
-"""Vision-language model wrapper.
-
-Routes image+text prompts through a multimodal model (defaults to Ollama
-``llava`` or ``qwen2.5-vl``).  Falls back to cloud VLMs (Claude, GPT-4o)
-when configured.
-
-The interface accepts either a path / URL / base64 string for the image
-and returns a plain-text answer.
-"""
 
 from __future__ import annotations
 
@@ -22,7 +13,6 @@ logger = logging.getLogger(__name__)
 
 
 def is_vision_available() -> bool:
-    """Return True if a VLM is available (local Ollama or cloud key)."""
     try:
         from isaac.config.settings import settings
         from isaac.llm.providers.ollama import health_check
@@ -55,7 +45,6 @@ def _image_to_data_url(image: str | Path | bytes) -> str:
 
 
 class VisionLM:
-    """Lazy wrapper around a multimodal chat model."""
 
     def __init__(self, model: BaseChatModel | None = None) -> None:
         self._model: BaseChatModel | None = model
@@ -82,7 +71,6 @@ class VisionLM:
         prompt: str,
         image: str | Path | bytes,
     ) -> str:
-        """Ask a question about an image.  Returns the model's text reply."""
         from langchain_core.messages import HumanMessage
 
         data_url = _image_to_data_url(image)
@@ -123,11 +111,9 @@ def get_vision_lm() -> VisionLM:
 
 
 def describe_image(image: str | Path | bytes) -> str:
-    """Convenience wrapper — describe an image with the default VLM."""
     return get_vision_lm().describe(image)
 
 
 def reset_vision_lm() -> None:
-    """Reset the singleton (used in tests)."""
     global _vision
     _vision = None

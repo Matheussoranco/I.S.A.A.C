@@ -1,11 +1,3 @@
-"""Persistent Long-Term Memory backed by SQLite FTS5.
-
-Stores cross-session memories with full-text search for recall.
-Each memory has a type (fact, preference, event, skill_outcome),
-an importance score, access tracking, and a preview for FTS indexing.
-
-Consolidation deduplicates and ages memories on a completed-turn cadence.
-"""
 
 from __future__ import annotations
 
@@ -21,7 +13,6 @@ logger = logging.getLogger(__name__)
 
 
 class LongTermMemory:
-    """SQLite-backed persistent memory with FTS5 full-text search."""
 
     def __init__(self, db_path: str | Path | None = None, *, timeout: float = 5.0) -> None:
         if db_path is None or not str(db_path).strip():
@@ -44,7 +35,6 @@ class LongTermMemory:
             raise
 
     def close(self) -> None:
-        """Close the underlying SQLite connection and release the file handle."""
         if getattr(self, "_closed", True):
             return
         try:
@@ -65,7 +55,6 @@ class LongTermMemory:
         self.close()
 
     def _init_db(self) -> None:
-        """Create tables and FTS5 virtual table if they don't exist."""
         self._conn.executescript("""
             CREATE TABLE IF NOT EXISTS memories (
                 id TEXT PRIMARY KEY,
@@ -115,10 +104,9 @@ class LongTermMemory:
         type: str = "fact",
         importance: float = 0.5,
     ) -> str:
-        """Store a new memory."""
         from isaac.security.secret_broker import scrub
 
-        content = scrub(content)  # T09: memory never stores a configured secret
+        content = scrub(content)
         memory_id = str(uuid.uuid4())
         now = datetime.now(tz=UTC).isoformat()
         preview = content[:200]
@@ -141,7 +129,6 @@ class LongTermMemory:
         return memory_id
 
     def recall(self, query: str, top_k: int = 5) -> list[dict[str, Any]]:
-        """Search memories using FTS5 full-text search."""
         if not query.strip():
             return self.recent(top_k)
 
@@ -190,7 +177,6 @@ class LongTermMemory:
         return [dict(row) for row in cursor.fetchall()]
 
     def recent(self, n: int = 5) -> list[dict[str, Any]]:
-        """Return the *n* most recent memories."""
         cursor = self._conn.execute(
             """SELECT id, timestamp, type, content, importance, access_count, last_accessed
                FROM memories
@@ -201,7 +187,6 @@ class LongTermMemory:
         return [dict(row) for row in cursor.fetchall()]
 
     def get(self, memory_id: str) -> dict[str, Any] | None:
-        """Retrieve a specific memory by ID."""
         cursor = self._conn.execute(
             """SELECT id, timestamp, type, content, importance, access_count, last_accessed
                FROM memories WHERE id = ?""",
@@ -211,7 +196,6 @@ class LongTermMemory:
         return dict(row) if row else None
 
     def forget(self, memory_id: str) -> bool:
-        """Delete a memory by ID."""
         cursor = self._conn.execute("DELETE FROM memories WHERE id = ?", (memory_id,))
         self._conn.commit()
         deleted = cursor.rowcount > 0
@@ -226,7 +210,6 @@ class LongTermMemory:
         check: Callable[[], None] | None = None,
         begin_commit: Callable[[], None] | None = None,
     ) -> bool:
-        """Persist a completed turn and return whether it triggered consolidation."""
         if interval < 1:
             raise ValueError("Consolidation interval must be positive")
         if check is not None:
@@ -259,7 +242,6 @@ class LongTermMemory:
         return due
 
     def consolidate(self) -> int:
-        """Deduplicate, decay weak stale memories, and return the number removed."""
         with self._conn:
             self._conn.execute("BEGIN IMMEDIATE")
             return self._consolidate()
@@ -298,12 +280,10 @@ class LongTermMemory:
 
     @property
     def size(self) -> int:
-        """Total number of stored memories."""
         cursor = self._conn.execute("SELECT COUNT(*) FROM memories")
         return cursor.fetchone()[0]
 
     def to_context_string(self, query: str, top_k: int = 3) -> str:
-        """Format top-k recalled memories as a prompt-injectable string."""
         memories = self.recall(query, top_k=top_k)
         if not memories:
             return ""
@@ -317,7 +297,6 @@ _instance: LongTermMemory | None = None
 
 
 def get_long_term_memory() -> LongTermMemory:
-    """Return the singleton LongTermMemory instance."""
     global _instance
     if _instance is None:
         _instance = LongTermMemory()
@@ -325,7 +304,6 @@ def get_long_term_memory() -> LongTermMemory:
 
 
 def reset_long_term_memory() -> None:
-    """Reset the singleton (used in tests)."""
     global _instance
     if _instance is not None:
         _instance.close()

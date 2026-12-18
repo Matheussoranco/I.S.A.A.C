@@ -1,4 +1,3 @@
-"""Tests for the Long-Term Memory module."""
 
 from __future__ import annotations
 

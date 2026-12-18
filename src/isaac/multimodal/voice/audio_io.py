@@ -1,14 +1,3 @@
-"""Audio I/O — microphone capture, speaker playback, and VAD-based recording.
-
-Backends:
-* ``sounddevice`` (preferred — cross-platform PortAudio)
-* ``simpleaudio`` (playback only fallback)
-
-The :func:`record_until_silence` helper implements voice-activity-detection
-(VAD) using ``webrtcvad`` when available, falling back to a simple energy
-gate otherwise.  This is what the voice REPL uses for push-to-talk and
-hands-free conversational mode.
-"""
 
 from __future__ import annotations
 
@@ -30,7 +19,6 @@ DEFAULT_MAX_RECORD_S = 30.0
 
 
 def is_audio_available() -> bool:
-    """Return True if microphone capture is supported."""
     try:
         import sounddevice  # noqa: F401
 
@@ -40,7 +28,6 @@ def is_audio_available() -> bool:
 
 
 def play_wav(path: str | os.PathLike[str]) -> None:
-    """Block-play a WAV file through the default output device."""
     path = str(path)
     try:
         import sounddevice as sd
@@ -78,7 +65,6 @@ def record_fixed(
     duration_s: float,
     sample_rate: int = DEFAULT_SAMPLE_RATE,
 ) -> np.ndarray:
-    """Record exactly *duration_s* seconds of mono audio."""
     import sounddevice as sd
 
     frames = int(duration_s * sample_rate)
@@ -94,7 +80,6 @@ def record_until_silence(
     energy_threshold: float = 0.005,
     on_chunk: Any = None,
 ) -> np.ndarray:
-    """Record until a stretch of silence is detected."""
     import numpy as np
     import sounddevice as sd
 
@@ -106,7 +91,7 @@ def record_until_silence(
     try:
         import webrtcvad  # type: ignore[import-not-found]
 
-        vad = webrtcvad.Vad(2)  # 0 = least aggressive, 3 = most
+        vad = webrtcvad.Vad(2)
     except ImportError:
         pass
 
@@ -116,7 +101,7 @@ def record_until_silence(
             try:
                 return not vad.is_speech(pcm16, sample_rate)
             except Exception:
-                pass  # fall through to energy gate
+                pass
         rms = float(np.sqrt(np.mean(frame * frame) + 1e-12))
         return rms < energy_threshold
 
@@ -157,7 +142,6 @@ def save_wav(
     path: str | os.PathLike[str],
     sample_rate: int = DEFAULT_SAMPLE_RATE,
 ) -> str:
-    """Write a float32 numpy array to disk as a 16-bit PCM WAV file."""
     import numpy as np
 
     path = str(path)
@@ -174,7 +158,6 @@ def samples_to_wav_bytes(
     samples: np.ndarray,
     sample_rate: int = DEFAULT_SAMPLE_RATE,
 ) -> bytes:
-    """Return WAV-encoded bytes for an in-memory audio buffer."""
     import numpy as np
 
     pcm16 = (np.clip(samples, -1.0, 1.0) * 32767).astype(np.int16)

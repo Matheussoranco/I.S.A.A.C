@@ -1,4 +1,3 @@
-"""Settings in ``.env`` must reach the Docker Compose service."""
 
 from __future__ import annotations
 

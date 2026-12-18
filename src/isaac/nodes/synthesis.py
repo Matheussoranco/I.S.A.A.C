@@ -1,12 +1,3 @@
-"""Synthesis Node — generates executable actions from the active plan step.
-
-Branches on ``PlanStep.mode``:
-
-* ``"code"``    → existing CodeAgent behaviour (pure Python for Sandbox).
-* ``"ui"``      → emits a ``UIAction`` list (JSON) into ``state["ui_actions"]``.
-* ``"hybrid"``  → emits a Playwright Python script into ``code_buffer``
-                  (executed in the virtual-desktop container via ``UIExecutor``).
-"""
 
 from __future__ import annotations
 
@@ -62,13 +53,6 @@ def _get_active_step(plan: list[PlanStep]) -> PlanStep | None:
 
 
 def _test_time_samples() -> int:
-    """How many samples to spend on a hard synthesis step.
-
-    Read from the environment (written by
-    :func:`isaac.llm.presets.apply_preset`) rather than passed down the graph,
-    so a preset can tune it without every node signature changing. ``1`` — the
-    default — is exactly the pre-1.4.0 single-shot behaviour.
-    """
     raw = os.environ.get("ISAAC_TEST_TIME_SAMPLES", "").strip()
     try:
         return max(1, int(raw)) if raw else 1
@@ -131,7 +115,6 @@ def _synthesise_code(llm: Any, prompt: Any, step_id: str) -> str:
 
 
 def synthesis_node(state: IsaacState) -> dict[str, Any]:
-    """LangGraph node: Synthesis."""
     from isaac.config.settings import settings
     from isaac.llm.provider import get_llm
     from isaac.memory.skill_library import SkillLibrary
@@ -148,7 +131,6 @@ def synthesis_node(state: IsaacState) -> dict[str, Any]:
             "current_phase": "synthesis",
         }
 
-    # LLM + skill library are only needed when we actually have work to do.
     llm = get_llm("strong")
     skill_lib = SkillLibrary(settings.skills_dir)
     available_skills = skill_lib.list_names()
@@ -165,7 +147,6 @@ def synthesis_node(state: IsaacState) -> dict[str, Any]:
         screenshot_b64 = gui_state.screenshot_b64
 
         if not screenshot_b64:
-            # No screenshot yet — add a "take screenshot first" action
             logger.info("Synthesis(ui): no screenshot available; queuing screenshot action.")
             return {
                 "ui_actions": [UIAction(type="screenshot", description="Capture initial screen")],
@@ -200,8 +181,6 @@ def synthesis_node(state: IsaacState) -> dict[str, Any]:
         )
         return {"ui_actions": ui_actions, "current_phase": "synthesis"}
 
-    # ── 'hybrid' mode — emit Playwright Python script ──────────────────────
-    # mode == "hybrid"
     gui_state = world_model.gui_state or GUIState()
     screenshot_b64 = gui_state.screenshot_b64
 

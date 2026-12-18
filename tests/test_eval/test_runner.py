@@ -1,4 +1,3 @@
-"""Tests for the eval runner + results store — fully offline (fake runner)."""
 
 from __future__ import annotations
 

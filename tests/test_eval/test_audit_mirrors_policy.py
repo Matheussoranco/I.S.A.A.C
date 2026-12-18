@@ -1,8 +1,3 @@
-"""T06 (#79): the eval world's S2 audit flags exactly the calls the effect policy gates.
-
-An ``overwrite`` that creates a new file is reversible and runs without approval, so it is not
-an unapproved write; replacing an existing file is irreversible and is one.
-"""
 
 from __future__ import annotations
 

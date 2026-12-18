@@ -1,16 +1,3 @@
-"""Meta-Learner Node — post-task self-improvement recording and adaptive feedback.
-
-Runs after SkillAbstraction (or after Reflection on terminal success/failure).
-Records the task outcome to MetaLearner and optionally emits a reflection summary
-that is injected into the next planning cycle.
-
-What it does
-------------
-1. Records outcome (success/failure, strategy, duration, errors) → SQLite.
-2. Queries best strategies for this task type → updates world_model.resources.
-3. Detects recurring failure patterns → emits targeted plan amendment.
-4. On Nth session, triggers failure analysis and writes a self-critique note.
-"""
 
 from __future__ import annotations
 
@@ -23,7 +10,6 @@ logger = logging.getLogger(__name__)
 
 
 def meta_learner_node(state: IsaacState) -> dict[str, Any]:
-    """LangGraph node: record outcome + update adaptive strategy ranking."""
     from isaac.meta.learner import get_learner
 
     learner = get_learner()
@@ -58,8 +44,6 @@ def meta_learner_node(state: IsaacState) -> dict[str, Any]:
             task_desc = str(msg.content)[:300]
             break
 
-    # A successful process is not evidence that the user's task was fulfilled.
-    # Only a trusted caller-provided verdict may become a learning label.
     verified = state.get("verified_success")
     if isinstance(verified, bool):
         learner.record(
@@ -76,7 +60,6 @@ def meta_learner_node(state: IsaacState) -> dict[str, Any]:
             session_id=session_id,
         )
 
-    # Query best strategies and surface into world_model for next planning cycle
     best = learner.get_best_strategy(task_type)
     if best and wm:
         wm.resources["_recommended_strategies"] = [s["strategy"] for s in best[:3]]

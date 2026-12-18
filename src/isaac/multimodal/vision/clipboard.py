@@ -9,10 +9,6 @@ from isaac.multimodal.vision.vlm import VisionManager
 
 
 async def capture_and_analyze(prompt: str) -> str:
-    """Captures clipboard image (via screenshot of current view as proxy or actual clipboard)
-    and analyzes it."""
-    # Note: Truly capturing 'clipboard image' on Windows often requires Win32 API.
-    # Using mss for a full-screen capture as the primary 'vision' source for this Phase.
     if mss is None:
         raise RuntimeError("Screen capture requires the 'vision' extra (mss).")
     capture_dir = settings.isaac_home / "cache"

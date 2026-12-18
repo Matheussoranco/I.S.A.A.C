@@ -1,20 +1,3 @@
-"""Voice REPL — conversational, hands-free or push-to-talk interaction.
-
-Two modes:
-
-* ``push_to_talk``  — press ENTER, speak, ENTER to stop (or wait for VAD).
-* ``hands_free``    — listens continuously, transcribes when it detects
-                      voice activity, replies, then resumes listening.
-
-Each utterance:
-    mic ─► VAD-record ─► STT ─► cognitive graph ─► AIMessage ─► TTS ─► speaker
-
-Optionally streams visible ASCII level-meter feedback so the user knows
-the mic is live.
-
-This module degrades gracefully — if neither STT nor TTS is available,
-``run_voice_repl()`` prints a clear error and exits with code 2.
-"""
 
 from __future__ import annotations
 
@@ -49,7 +32,6 @@ def _level_meter(rms: float, width: int = 30) -> str:
 
 
 def run_voice_repl(hands_free: bool = False) -> int:
-    """Launch the voice REPL."""
     logging.basicConfig(level=logging.WARNING)
     for noisy in ("httpx", "apscheduler", "chromadb", "isaac"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
@@ -87,7 +69,7 @@ def run_voice_repl(hands_free: bool = False) -> int:
 
     _print("Loading STT model...", color="36")
     stt = get_stt()
-    stt._load()  # eagerly load weights
+    stt._load()
 
     tts = get_tts() if is_tts_available() else None
     if tts is not None:
@@ -141,7 +123,7 @@ def run_voice_repl(hands_free: bool = False) -> int:
             sys.stdout.write("\r" + " " * 60 + "\r")
             sys.stdout.flush()
 
-            if len(audio) < 1000:  # < ~60 ms — assume nothing said
+            if len(audio) < 1000:
                 _print("(nothing heard)", color="33")
                 continue
 

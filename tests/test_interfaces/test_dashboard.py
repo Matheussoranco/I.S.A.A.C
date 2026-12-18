@@ -1,6 +1,3 @@
-"""Tests for Dashboard Management UI backend.
-Verifies config updates and memory retrieval endpoints.
-"""
 
 from unittest.mock import patch
 

@@ -1,8 +1,3 @@
-"""Search Tool: web search with no API key.
-
-The ``ddgs`` package sends each query to several public search engines. A Searx
-instance is used when that fails, if one is configured.
-"""
 
 from __future__ import annotations
 
@@ -22,7 +17,6 @@ _WEB_ENGINES = "duckduckgo,brave,mojeek,startpage,yahoo"
 
 
 def search_web(query: str, max_results: int) -> list[dict[str, str]]:
-    """Return search results, or raise if there are none after three attempts."""
     from isaac.security.egress import check_egress
 
     check_egress(
@@ -56,7 +50,6 @@ def search_web(query: str, max_results: int) -> list[dict[str, str]]:
 
 
 class WebSearchTool(IsaacTool):
-    """Search the web, with Searx as a fallback."""
 
     name = "web_search"
     effect = Effect.READ
@@ -77,7 +70,6 @@ class WebSearchTool(IsaacTool):
     }
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        """Run a web search."""
         query = str(kwargs.get("query", "")).strip()
         if not query:
             return ToolResult(success=False, error="Missing 'query' parameter.")
@@ -106,7 +98,6 @@ class WebSearchTool(IsaacTool):
         ]
         return ToolResult(success=True, output="\n".join(lines))
 
-    # Searx fallback
 
     def _searx_search(self, query: str, max_results: int) -> ToolResult:
         searx_url = get_settings().searx_url

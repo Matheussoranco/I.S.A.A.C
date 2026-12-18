@@ -1,32 +1,3 @@
-"""Test-time compute scaling for hard single steps.
-
-The ARC solver already spends compute the way Chollet argues a reasoning system
-should: try the cheap strategy, check whether it actually worked, escalate only
-if it did not, and stop the moment something passes
-(:func:`isaac.arc.solver.synthesise`).  That pattern is not ARC-specific — it
-is how a small model claws back accuracy on *any* hard step.  This module
-generalises it.
-
-Two mechanisms, in increasing cost:
-
-* :func:`self_consistency` — sample the same step *n* times at non-zero
-  temperature and take the majority answer (Wang et al., 2023).  Needs no
-  verifier, which is what makes it applicable everywhere; it converts variance
-  into accuracy and is the single cheapest win available to a 4B model.
-* :func:`best_of_n` — sample until a **verifier** accepts one.  Strictly better
-  than voting *when a verifier exists*, because it checks correctness rather
-  than popularity — and it exits on the first pass, so the common case costs
-  one sample, not *n*.
-
-:func:`solve_hard_step` composes them with the same escalation discipline as
-the ARC solver: one greedy attempt, then verification, then voting, then
-best-of-N, stopping as soon as an answer clears the bar and respecting a
-wall-clock budget throughout.
-
-Verifiers here are deliberately *cheap* — a parse, a compile, a range check, a
-schema match. A verifier that costs an LLM call would spend the budget it is
-meant to save. :mod:`isaac.reasoning.verifiers` supplies the stock ones.
-"""
 
 from __future__ import annotations
 
@@ -48,7 +19,6 @@ __all__ = [
     "solve_hard_step",
 ]
 
-#: Score at or above which a verifier is taken to have accepted an answer.
 PASS_THRESHOLD = 1.0
 
 
@@ -81,11 +51,6 @@ class TestTimeResult:
 
 
 def _default_key(value: Any) -> str:
-    """Normalise an answer for vote-counting.
-
-    Case- and whitespace-insensitive, because two samples that differ only in
-    formatting are the same answer and must not split the vote.
-    """
     if value is None:
         return ""
     if isinstance(value, str):
@@ -234,16 +199,12 @@ def solve_hard_step[T](
             threshold=threshold,
             budget_s=remaining,
         )
-        # Fold the greedy attempt back in so n_sampled reflects real spend.
         result.samples = list(first) + result.samples
         result.n_sampled += len(first)
         result.elapsed_s = time.perf_counter() - started
         if result.verified:
             return result
 
-        # Verifier never accepted: fall back to agreement among what we drew.
-        # Replays the existing samples rather than drawing new ones — the
-        # budget is already spent, and this only re-ranks what it bought.
         if result.samples:
             replay = iter(result.samples)
             vote = self_consistency(

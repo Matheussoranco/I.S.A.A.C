@@ -1,10 +1,3 @@
-"""Local web interface for I.S.A.A.C.
-
-The UI is intentionally a thin client over the existing :class:`AgentLoop`.
-Agent and browser events are sent over one WebSocket, while high-risk approval
-requests travel back through the same channel.  No API keys are ever exposed to
-the browser.
-"""
 
 from __future__ import annotations
 
@@ -70,7 +63,6 @@ class _ApprovalWaiter:
 
 @dataclass
 class UISession:
-    """Thread-safe bridge between one browser tab and one agent run."""
 
     event_loop: asyncio.AbstractEventLoop
     store: ConversationStore
@@ -89,14 +81,12 @@ class UISession:
         await self.events.put({"type": kind, "data": data})
 
     def emit_threadsafe(self, kind: str, data: dict[str, Any]) -> None:
-        """Queue an event from the worker thread running the agent."""
         try:
             self.event_loop.call_soon_threadsafe(
                 self.events.put_nowait,
                 {"type": kind, "data": data},
             )
         except RuntimeError:
-            # The tab closed while a provider call was finishing.
             return
 
     def request_approval(self, name: str, args: dict[str, Any], risk: int) -> bool:
@@ -155,11 +145,6 @@ def create_app(
     llm_builder: ProfileLLMBuilder = build_llm_for_profile,
     session_token: str | None = None,
 ) -> FastAPI:
-    """Build the local-only FastAPI application.
-
-    ``agent_builder`` is injectable so the transport can be tested without a
-    live model or provider credentials.
-    """
     from isaac.security.egress import activate_runtime_egress_guard
 
     activate_runtime_egress_guard()
@@ -230,7 +215,6 @@ def _create_app(
         bootstrap = token_matches(query_token, resolved_token)
         authenticated = bootstrap or has_valid_session_cookie(request)
 
-        # If bootstrap: redirect to / with cookie (302), don't render token in URL/meta
         if bootstrap:
             redirect_response = RedirectResponse(url="/", status_code=302)
             redirect_response.set_cookie(

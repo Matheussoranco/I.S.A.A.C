@@ -1,36 +1,3 @@
-"""Long-term Skill Library — persistent store of *verified* reusable Programs.
-
-Each skill is a parameterised Python function that was successfully
-generalised from a concrete task solution.  Skills are stored as:
-
-* ``skills/{name}.py``  — executable Python source.
-* ``skills/_index.json`` — manifest with metadata, verification evidence, and
-  the rejection log.
-
-Retrieval is performed via cosine similarity on embeddings (ChromaDB)
-with a keyword fallback when ChromaDB is unavailable.
-
-Promotion gate (1.5.0)
-----------------------
-:meth:`SkillLibrary.commit` no longer promotes on faith.  Unless verification
-is switched off (``ISAAC_SKILL_VERIFICATION_ENABLED=false``) or the caller
-passes ``verify=False``, every candidate is re-executed by
-:class:`~isaac.memory.skill_verification.SkillVerifier` first; a candidate that
-does not parse, does not define a callable, or blows up on import is
-**rejected** — its source is never written to the library — and the rejection
-is recorded under ``rejected`` in the manifest so promote/reject counts are
-reportable via :meth:`SkillLibrary.promotion_stats`.
-
-Stable vs candidate (T05, #78)
-------------------------------
-Every stored skill has a ``status``. Only ``stable`` skills are returned by
-:meth:`~SkillLibrary.list_names`, :meth:`~SkillLibrary.search` and
-:meth:`~SkillLibrary.get_code`, so cron, specialists, MCP and memory recall
-never reuse anything else. A skill is stable only when it passed behavior tests
-whose expected values came from outside its own source (see
-:mod:`isaac.memory.skill_verification`). Skills committed with the gate off, UI
-macros, and every skill from a manifest older than 0.3.0 are ``candidate``.
-"""
 
 from __future__ import annotations
 
@@ -52,9 +19,7 @@ from isaac.memory.embeddings import require_chromadb
 
 logger = logging.getLogger(__name__)
 
-#: How many rejection records to keep in the manifest.
 MAX_REJECTION_LOG = 200
-#: Manifest version that introduced ``status`` (T05).
 MANIFEST_VERSION = "0.3.0"
 STABLE = "stable"
 CANDIDATE = "candidate"
@@ -105,7 +70,6 @@ def _atomic_write(path: Path, text: str) -> None:
 
 @dataclass
 class PromotionOutcome:
-    """Whether a candidate made it into the library, and why (not)."""
 
     skill_name: str
     promoted: bool
@@ -134,7 +98,6 @@ def _get_chroma_client() -> Any | None:
 
 
 class SkillLibrary:
-    """CRUD + semantic-search interface over the skill directory."""
 
     def __init__(self, skills_dir: Path) -> None:
         self._dir = skills_dir
@@ -169,7 +132,6 @@ class SkillLibrary:
                 name="skills",
                 metadata={"hnsw:space": "cosine"},
             )
-            # Sync any index entries that aren't yet in the collection
             self._sync_index_to_collection()
             return self._collection
         except Exception:
@@ -214,13 +176,6 @@ class SkillLibrary:
         return self._raw_manifest().get("skills", {})
 
     def _reclassify_legacy(self) -> None:
-        """Give every pre-0.3.0 skill a status; nothing old is stable by default.
-
-        Before T05 a doctest or ``_selftest`` written by the generator counted
-        as behavioral evidence, and import-only skills were promoted too. None
-        of that is independent of the generated code, so such skills become
-        candidates: kept on disk, but not retrieved for reuse.
-        """
         changed = 0
         for meta in self._index.values():
             if "status" in meta:
@@ -283,14 +238,6 @@ class SkillLibrary:
         verify: bool | None = None,
         verifier: Any | None = None,
     ) -> PromotionOutcome:
-        """Promote a *SkillCandidate* into the persistent library, if it works.
-
-        The candidate is re-executed first (see
-        :mod:`isaac.memory.skill_verification`).  Only on success is the Python
-        source written to ``skills/{name}.py``, the manifest updated, and the
-        skill upserted into ChromaDB.  A rejected candidate leaves no ``.py``
-        behind — just a row in the manifest's ``rejected`` log.
-        """
         name = candidate.name.strip().replace(" ", "_").lower()
         if not name:
             logger.warning("Skill candidate has no name — skipping commit.")
@@ -410,10 +357,6 @@ class SkillLibrary:
 
     @_locked
     def promotion_stats(self) -> dict[str, Any]:
-        """Return promote/reject counts and the top rejection reasons.
-
-        This is what makes the gate *reportable* rather than merely present.
-        """
         reasons: dict[str, int] = {}
         for r in self._rejected:
             key = str(r.get("reason", "unknown")).split(";")[0].split(":")[0].strip() or "unknown"
@@ -425,7 +368,6 @@ class SkillLibrary:
             evidence[key] = evidence.get(key, 0) + 1
             st = str(meta.get("status", CANDIDATE))
             status[st] = status.get(st, 0) + 1
-        # "promoted" means promoted to stable; candidates are stored, not promoted.
         promoted = status.get(STABLE, 0)
         rejected = len(self._rejected)
         total = len(self._index) + rejected
@@ -443,7 +385,6 @@ class SkillLibrary:
     @property
     @_locked
     def rejections(self) -> list[dict[str, Any]]:
-        """The recorded rejection log (newest last)."""
         return deepcopy(self._rejected)
 
     def _usable(self, name: str, include_candidates: bool) -> bool:
@@ -454,16 +395,10 @@ class SkillLibrary:
 
     @_locked
     def list_names(self, *, include_candidates: bool = False) -> list[str]:
-        """Return stable skill names (or every stored name with *include_candidates*)."""
         return [n for n in self._index if self._usable(n, include_candidates)]
 
     @_locked
     def get_code(self, name: str, *, include_candidates: bool = False) -> str | None:
-        """Return the Python source of a stable skill, or ``None``.
-
-        Candidates are only returned with *include_candidates*, for inspection;
-        nothing that executes skills should pass it.
-        """
         if not self._usable(name, include_candidates):
             return None
         entry = self._index[name]
@@ -474,17 +409,10 @@ class SkillLibrary:
 
     @_locked
     def get_metadata(self, name: str) -> dict[str, Any] | None:
-        """Return the index entry for a skill."""
         return deepcopy(self._index.get(name))
 
     @_locked
     def search(self, query: str, top_k: int = 5, *, include_candidates: bool = False) -> list[str]:
-        """Search for stable skills relevant to *query*.
-
-        Uses ChromaDB embedding similarity when available, falling back to
-        keyword matching otherwise. Candidates are left out unless
-        *include_candidates* is set.
-        """
         collection = self._ensure_collection()
         if collection is not None and collection.count() > 0:
             hits = self._search_chromadb(collection, query, collection.count())

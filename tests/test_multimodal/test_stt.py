@@ -1,4 +1,3 @@
-""" "Tests for Speech-to-Text (STT) fallback logic."""
 
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -11,13 +10,9 @@ from isaac.multimodal.voice.stt import STTManager
 def test_stt_provider_fallback():
     audio_file = Path("test_audio.wav")
 
-    # We mock the LocalWhisperProvider in the STTManager's providers list
     with patch("pathlib.Path.exists", return_value=True):
         stt = STTManager(cloud_priority=["groq"])
 
-        # Force the first provider (local) to fail if it exists,
-        # or ensure the fallback logic works.
-        # To properly test the chain, we can manually inject a failing provider.
         mock_fail = MagicMock()
         mock_fail.transcribe.side_effect = RuntimeError("Local failure")
 
@@ -93,7 +88,6 @@ def test_get_stt_respects_voice_disabled(monkeypatch):
 
 
 def test_stt_manager_default_has_no_cloud_provider(tmp_path, monkeypatch):
-    """STTManager() with default arguments must not attach OpenAI even if a key exists (#127)."""
     from isaac.multimodal.voice import stt as stt_module
 
     monkeypatch.setattr(stt_module, "WhisperModel", None)

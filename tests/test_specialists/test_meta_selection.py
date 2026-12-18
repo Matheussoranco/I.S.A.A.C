@@ -1,9 +1,3 @@
-"""Orchestrator × MetaLearner-guided selection (1.5.0, roadmap WS6).
-
-Offline throughout: the planner, specialist factory, manager LLM, and the
-selector's MetaLearner are all injected, so nothing here touches the registry,
-a real model, or the user's ``~/.isaac`` database.
-"""
 
 from __future__ import annotations
 
@@ -293,7 +287,6 @@ class TestPerSpecialistRecording:
 
         rows = learner.get_best_strategy("orchestration")
         assert [r["strategy"] for r in rows] == ["team"]
-        # ...and it did not leak into the specialist bucket.
         assert not learner.get_best_strategy(SPECIALIST_TASK_TYPE)
 
 

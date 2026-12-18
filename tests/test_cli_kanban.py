@@ -1,4 +1,3 @@
-"""Run ``isaac kanban`` on the board the agent's tools use."""
 
 from __future__ import annotations
 

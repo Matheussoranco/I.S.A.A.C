@@ -1,12 +1,3 @@
-"""Gateway dispatcher — load and run enabled gateways from configuration.
-
-Selection
----------
-The ``ISAAC_GATEWAYS`` environment variable holds a comma-separated list of
-gateway names (default: ``telegram``).  Each name must be present in
-``Gateway.GATEWAY_REGISTRY``, populated by importing the gateway modules
-(which self-register via ``@Gateway.register``).
-"""
 
 from __future__ import annotations
 
@@ -28,7 +19,6 @@ def load_enabled_gateways(
     *,
     agent_runner: AgentRunner | None = None,
 ) -> list[Gateway]:
-    """Instantiate every gateway named in ``ISAAC_GATEWAYS``."""
     raw = os.environ.get("ISAAC_GATEWAYS", DEFAULT_GATEWAYS)
     names = [n.strip() for n in raw.split(",") if n.strip()]
 
@@ -43,7 +33,6 @@ def load_enabled_gateways(
 
 
 async def run_all(gateways: list[Gateway]) -> None:
-    """Run every gateway concurrently until cancelled, then stop them all."""
     if not gateways:
         logger.warning("No gateways enabled — nothing to run.")
         return

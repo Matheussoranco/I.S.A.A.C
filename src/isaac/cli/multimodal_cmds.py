@@ -1,4 +1,3 @@
-"""Memory, multimodal, reasoning, persona, and utility CLI commands."""
 
 from __future__ import annotations
 
@@ -8,14 +7,12 @@ from isaac.cli.common import setup_logging as _setup_logging
 
 
 def register(app: typer.Typer) -> None:
-    """Register commands on the root Typer *app*."""
 
     @app.command()
     def learn(
         task_type: str = typer.Option("", "--type", "-t", help="Filter by task type."),
         failures: bool = typer.Option(False, "--failures", "-f", help="Show failure analysis."),
     ) -> None:
-        """Show self-improvement statistics from the MetaLearner."""
         _setup_logging()
         import json
 
@@ -37,7 +34,6 @@ def register(app: typer.Typer) -> None:
             "local", "--provider", "-p", help="STT provider: local (default) or openai."
         ),
     ) -> None:
-        """Transcribe an audio file to text using local Whisper (faster-whisper)."""
         _setup_logging()
         from isaac.config.settings import get_settings
         from isaac.multimodal.audio import transcribe as do_transcribe
@@ -62,7 +58,6 @@ def register(app: typer.Typer) -> None:
         ),
         voice: str = typer.Option("", "--voice", help="Voice name (engine-specific)."),
     ) -> None:
-        """Convert text to speech using local TTS (pyttsx3/kokoro/openai)."""
         _setup_logging()
         from isaac.config.settings import get_settings
         from isaac.multimodal.audio import speak as do_speak
@@ -84,7 +79,6 @@ def register(app: typer.Typer) -> None:
             False, "--pages", "-p", help="Show page-by-page (PDF only)."
         ),
     ) -> None:
-        """Extract text from a document (PDF, DOCX, PPTX, image)."""
         _setup_logging()
         from isaac.multimodal.document import extract_pages, extract_text
 
@@ -100,7 +94,6 @@ def register(app: typer.Typer) -> None:
         constraints_json: str = typer.Argument(..., help="JSON array of constraint strings."),
         variables_json: str = typer.Option("{}", "--vars", "-v", help="JSON object: {name: sort}."),
     ) -> None:
-        """Check satisfiability of symbolic constraints using Z3."""
         _setup_logging()
         import json
 
@@ -117,7 +110,6 @@ def register(app: typer.Typer) -> None:
         query: str = typer.Argument("recent", help="Search query for memory recall."),
         k: int = typer.Option(5, "--k", help="Number of results per layer."),
     ) -> None:
-        """Query the unified memory system."""
         _setup_logging()
         from isaac.memory.manager import get_memory_manager
 
@@ -127,7 +119,6 @@ def register(app: typer.Typer) -> None:
 
     @app.command()
     def tools() -> None:
-        """List all registered tools."""
         _setup_logging()
         from isaac.tools import register_all_tools
         from isaac.tools.base import IsaacTool, get_tool_registry
@@ -158,7 +149,6 @@ def register(app: typer.Typer) -> None:
         ),
         verbose: bool = typer.Option(False, "--verbose", "-v"),
     ) -> None:
-        """Start the conversational voice REPL (mic ↔ STT ↔ agent ↔ TTS ↔ speaker)."""
         _setup_logging(verbose)
         try:
             from isaac.tools import register_all_tools
@@ -182,7 +172,6 @@ def register(app: typer.Typer) -> None:
         ),
         verbose: bool = typer.Option(False, "--verbose", "-v"),
     ) -> None:
-        """Ask the local vision-language model a question about an image."""
         _setup_logging(verbose)
         from isaac.multimodal.vision.vision_lm import get_vision_lm
 
@@ -200,7 +189,6 @@ def register(app: typer.Typer) -> None:
         ),
         verbose: bool = typer.Option(False, "--verbose", "-v"),
     ) -> None:
-        """Run one self-improvement cycle (curation + critique + telemetry prune)."""
         _setup_logging(verbose)
         from isaac.improvement import run_improvement_cycle
 
@@ -230,7 +218,6 @@ def register(app: typer.Typer) -> None:
         run_id: str = typer.Argument("", help="Run ID to inspect (blank = list recent runs)."),
         last: int = typer.Option(20, "--last", "-n", help="How many recent runs to list."),
     ) -> None:
-        """Inspect persisted agent run traces (see also: isaac agent)."""
         _setup_logging()
         import json as _json
         from datetime import datetime as _dt
@@ -271,15 +258,6 @@ def register(app: typer.Typer) -> None:
             "", help="Reminder text (for add). Use 'text @ in 2h' for due date."
         ),
     ) -> None:
-        """Persistent reminders with due dates (surfaced by heartbeat + REPL).
-
-        Examples::
-
-            isaac remind add "Pay bills @ in 2h"
-            isaac remind list
-            isaac remind due
-            isaac remind done <id>
-        """
         _setup_logging()
         from isaac.memory.reminders import (
             add_reminder,
@@ -330,7 +308,6 @@ def register(app: typer.Typer) -> None:
         ),
         slug: str = typer.Option("", "--slug", "-s", help="Persona slug."),
     ) -> None:
-        """Create, list, and activate user-built personas (custom agent identities)."""
         _setup_logging()
         import json as _json
 

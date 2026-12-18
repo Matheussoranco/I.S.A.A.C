@@ -1,4 +1,3 @@
-"""Vision subsystem — image understanding via local VLMs + screen capture."""
 
 from __future__ import annotations
 

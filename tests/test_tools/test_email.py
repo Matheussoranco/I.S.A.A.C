@@ -1,4 +1,3 @@
-"""Tests for IMAP/SMTP transport selection, limits, and header safety."""
 
 from __future__ import annotations
 

@@ -1,13 +1,3 @@
-"""Profile-aware writable configuration (Hermes-mirror, Phase 1.2).
-
-Each profile owns a directory under ``~/.isaac/profiles/<name>/`` containing
-a ``config.yaml`` whose keys mirror the Settings schema (nested, e.g.
-``llm: {model_name: ...}``).  Profile overrides are layered on top of
-environment variables and defaults (precedence: profile > env > default).
-
-An explicit ``ISAAC_PROFILE`` overrides the saved selection. ``ISAAC_HOME``
-relocates the installation root, not an individual profile.
-"""
 
 from __future__ import annotations
 
@@ -40,7 +30,6 @@ class _SaveMode(Enum):
 
 
 def validate_profile_name(name: str) -> str:
-    """Return a filesystem-safe profile name or raise ``ValueError``."""
     name = (name or "").strip() or DEFAULT_PROFILE
     if (
         name in {".", ".."}
@@ -56,7 +45,6 @@ def validate_profile_name(name: str) -> str:
 
 
 def isaac_root() -> Path:
-    """Root ISAAC data dir; honours ISAAC_HOME for tests/sandboxes."""
     override = (os.environ.get("ISAAC_HOME") or os.environ.get("ISAAC_ISAAC_HOME") or "").strip()
     if override:
         return Path(override).expanduser()
@@ -64,7 +52,6 @@ def isaac_root() -> Path:
 
 
 def get_active_profile() -> str:
-    """Return the scoped, pinned, environment-selected, or saved profile."""
     scoped = _scoped_profile.get()
     if scoped is not None:
         return scoped
@@ -83,14 +70,12 @@ def get_active_profile() -> str:
 
 
 def pin_active_profile() -> None:
-    """Keep a running process on its startup profile until it exits."""
     global _runtime_profile
     _runtime_profile = get_active_profile()
 
 
 @contextmanager
 def use_profile(profile: str) -> Iterator[None]:
-    """Bind a running interface's startup profile for the current context."""
     token = _scoped_profile.set(profile)
     try:
         yield
@@ -99,7 +84,6 @@ def use_profile(profile: str) -> Iterator[None]:
 
 
 def profile_dir(name: str, *, create: bool = True) -> Path:
-    """Return the directory for profile *name*, optionally creating it."""
     name = validate_profile_name(name)
     root = isaac_root().resolve() / "profiles"
     d = root / name
@@ -111,12 +95,10 @@ def profile_dir(name: str, *, create: bool = True) -> Path:
 
 
 def profile_config_path(name: str, *, create: bool = True) -> Path:
-    """Return the ``config.yaml`` path inside profile *name*'s directory."""
     return profile_dir(name, create=create) / "config.yaml"
 
 
 def list_profiles() -> list[str]:
-    """List profile names (subdirs of ``~/.isaac/profiles/``)."""
     root = isaac_root().resolve() / "profiles"
     if not root.is_dir():
         return []
@@ -135,7 +117,6 @@ def _existing_profile(name: str) -> str:
 
 
 def switch_profile(name: str) -> str:
-    """Save the profile for future processes without changing a running agent."""
     name = _existing_profile(name)
     write_text(isaac_root() / "active_profile", f"{name}\n", overwrite=True)
     return name
@@ -143,7 +124,6 @@ def switch_profile(name: str) -> str:
 
 class _ProfileLoader(yaml.SafeLoader):
     def construct_document(self, node: yaml.Node) -> Any:
-        # Inspect source mappings before merge expansion can shadow their keys.
         pending = [node]
         seen: set[yaml.Node] = set()
         while pending:
@@ -174,7 +154,6 @@ class _ProfileLoader(yaml.SafeLoader):
 
 
 def parse_profile_yaml(content: bytes) -> dict[str, Any]:
-    """Parse and validate profile YAML without exposing invalid input in errors."""
     try:
         data = yaml.load(content.decode("utf-8-sig"), Loader=_ProfileLoader)
     except ProfileConfigError:
@@ -190,7 +169,6 @@ def parse_profile_yaml(content: bytes) -> dict[str, Any]:
 
 
 def load_profile_overrides(name: str, *, strict: bool = False) -> dict[str, Any]:
-    """Read a profile's YAML, optionally reporting invalid configuration."""
     try:
         return parse_profile_yaml(profile_config_path(name, create=False).read_bytes())
     except FileNotFoundError:
@@ -212,12 +190,10 @@ def _read_profile_file(path: Path) -> bytes | None:
 
 
 def read_profile_yaml(name: str) -> bytes | None:
-    """Read the exact bytes of a profile draft, including invalid YAML."""
     return _read_profile_file(profile_config_path(name, create=False))
 
 
 def save_profile_yaml(name: str, content: bytes, *, expected: bytes | None) -> bool:
-    """Save validated YAML if it changed and the on-disk draft still matches."""
     parse_profile_yaml(content)
     if content == (expected or b""):
         return False
@@ -239,7 +215,6 @@ def save_profile_overrides(
     *,
     expected: bytes | None | _SaveMode = _SaveMode.UNCONDITIONAL,
 ) -> Path:
-    """Validate and replace profile YAML, optionally requiring a matching snapshot."""
     validate_profile_overrides(data)
     path = profile_config_path(name)
     content = yaml.safe_dump(data, sort_keys=True, allow_unicode=True).encode("utf-8")
@@ -248,7 +223,6 @@ def save_profile_overrides(
 
 
 def sniff_scalar(raw: str) -> Any:
-    """Best-effort scalar type-sniff for CLI input: int/float/bool else str."""
     low = raw.strip().lower()
     if low == "true":
         return True

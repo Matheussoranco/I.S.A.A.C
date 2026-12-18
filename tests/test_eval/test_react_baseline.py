@@ -1,4 +1,3 @@
-"""T04 (#77): the minimal ReAct baseline runs the same tasks under the same rules."""
 
 from __future__ import annotations
 
@@ -63,7 +62,6 @@ def test_tool_call_then_final_answer_passes_the_checker(tmp_path: Path) -> None:
     assert outcome.status == "PASS", outcome.checks
     assert outcome.stopped_reason == "final"
     assert outcome.tool_calls == 1
-    # The observation went back to the model as a ToolMessage.
     assert any(isinstance(m, ToolMessage) for m in llm.calls[1])
 
 

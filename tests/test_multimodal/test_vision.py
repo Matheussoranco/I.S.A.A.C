@@ -26,7 +26,6 @@ async def test_vision_manager_fallback():
 
 @pytest.mark.asyncio
 async def test_vision_manager_does_not_send_without_cloud_key():
-    """A missing cloud credential must not leak the image to a vendor endpoint."""
     manager = VisionManager()
     manager._cloud_key = ""
     image_path = Path("tests/test_multimodal/sample.jpg")

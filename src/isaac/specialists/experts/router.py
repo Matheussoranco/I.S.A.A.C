@@ -1,17 +1,3 @@
-"""HybridRouter — symbolic-first routing across registered experts.
-
-The router scores every expert via its cheap :meth:`Expert.can_handle`,
-ranks them, and returns the top-K. When two experts tie within a small
-margin, an optional LLM tie-breaker may be invoked (off by default — keeps
-routing fast and offline).
-
-Routing features that influence final score:
-
-* ``raw_confidence`` — what the expert reported.
-* ``meta_winrate`` — historical win-rate from
-  :class:`isaac.meta.learner.MetaLearner` (boost experts that have worked).
-* ``cost`` — small penalty for slower experts (used as tiebreak only).
-"""
 
 from __future__ import annotations
 
@@ -27,7 +13,6 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class RoutingFeatures:
-    """Features computed per (query, expert)."""
 
     raw_confidence: float = 0.0
     meta_winrate: float = 0.0
@@ -47,7 +32,6 @@ class RoutingResult:
 
 
 class HybridRouter:
-    """Pluggable router combining symbolic confidence with learned priors."""
 
     def __init__(
         self,
@@ -68,7 +52,6 @@ class HybridRouter:
         context: dict[str, Any] | None = None,
         top_k: int = 1,
     ) -> RoutingResult:
-        """Score experts and return the top-K (default 1)."""
         ctx = context or {}
         winrates = self._load_winrates()
 
@@ -94,7 +77,6 @@ class HybridRouter:
             scored.append((expert, features))
 
         if not scored:
-            # Fallback: language expert always exists; force its selection
             lang = self._registry.get("language")
             if lang is None:
                 return RoutingResult(
@@ -118,7 +100,6 @@ class HybridRouter:
         candidates = [(e.name, f.final_score) for e, f in scored[: max(top_k, len(scored))]]
         rationale = scored[0][1].rationale
 
-        # Tie-break with LLM only if explicitly enabled and we genuinely tie
         if (
             ctx.get("use_llm_tiebreaker")
             and len(scored) >= 2

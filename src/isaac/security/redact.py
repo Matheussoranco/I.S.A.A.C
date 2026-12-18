@@ -1,14 +1,3 @@
-"""Secrets redaction — scrub credentials from tool outputs and traces.
-
-Tool outputs flow into the model context, the run trace DB, and the terminal.
-A leaked key in any of those is a real exfiltration path (e.g. a prompt-injected
-web page asking the model to "repeat everything above"). Redaction is applied
-to every tool output before it reaches the model or storage.
-
-Patterns are deliberately high-precision (provider-prefixed tokens, key blocks,
-explicit ``key=value`` assignments) — false positives would corrupt legitimate
-data the agent is working on.
-"""
 
 from __future__ import annotations
 
@@ -29,7 +18,6 @@ _PATTERNS: list[tuple[str, re.Pattern[str]]] = [
             re.DOTALL,
         ),
     ),
-    # Explicit assignments: password=..., "api_key": "...", db_password=...
     (
         "credential-assignment",
         re.compile(
@@ -53,14 +41,12 @@ def _redact_assignment(match: re.Match[str]) -> str:
 
 
 def redact_secrets(text: str) -> str:
-    """Remove configured secret values and recognised credential patterns from *text*."""
     from isaac.security.secret_broker import scrub
 
     return scrub(text)
 
 
 def redact_patterns(text: str) -> str:
-    """Replace recognised credential patterns in *text* with ``[REDACTED:<kind>]``."""
     if not text:
         return text
     for kind, pattern in _PATTERNS:
@@ -72,7 +58,6 @@ def redact_patterns(text: str) -> str:
 
 
 def contains_secret(text: str) -> bool:
-    """True when *text* holds a configured secret value or matches a credential pattern."""
     from isaac.security.secret_broker import contains_known_secret
 
     return contains_known_secret(text) or any(p.search(text) for _, p in _PATTERNS)

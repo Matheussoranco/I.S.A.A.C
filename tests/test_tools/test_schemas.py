@@ -1,4 +1,3 @@
-"""Every built-in tool must expose a valid function-calling schema."""
 
 from __future__ import annotations
 
@@ -25,7 +24,6 @@ def test_all_tools_have_function_schema(tools: list) -> None:
         params = fn["parameters"]
         assert params["type"] == "object"
         assert "properties" in params
-        # 'required' keys, if present, must exist in properties.
         for req in params.get("required", []):
             assert req in params["properties"], f"{tool.name}: required '{req}' not in properties"
 

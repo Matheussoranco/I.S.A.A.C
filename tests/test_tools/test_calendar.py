@@ -1,4 +1,3 @@
-"""Tests for CalDAV datetime handling and iCalendar escaping."""
 
 from __future__ import annotations
 

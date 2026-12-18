@@ -1,4 +1,3 @@
-"""Tests for the LLM Router — model selection logic."""
 
 from __future__ import annotations
 
@@ -14,12 +13,12 @@ class TestLLMRouter:
         assert router._ollama_base_url == "http://localhost:11434"
         assert router._light_model == DEFAULT_MODEL == "nemotron-3-nano:4b"
         assert router._heavy_model == DEFAULT_MODEL
-        assert router._fallback_provider == ""  # never auto-fall back to a paid API
-        assert router._ollama_available is None  # lazy
+        assert router._fallback_provider == ""
+        assert router._ollama_available is None
 
     def test_route_simple_uses_light_model(self) -> None:
         router = LLMRouter()
-        router._ollama_available = True  # skip health check
+        router._ollama_available = True
         with patch.object(router, "_build_ollama_model") as mock_build:
             mock_build.return_value = MagicMock()
             router.route(TaskComplexity.SIMPLE)
@@ -60,7 +59,6 @@ class TestLLMRouter:
     def test_route_without_fallback_attempts_ollama(self) -> None:
         router = LLMRouter(fallback_provider="")
         router._ollama_available = False
-        # Without a fallback, it still attempts Ollama (may raise from build)
         with patch.object(router, "_build_ollama_model") as mock_build:
             mock_build.return_value = MagicMock()
             router.route(TaskComplexity.SIMPLE)
