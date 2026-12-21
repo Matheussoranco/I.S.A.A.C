@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/Matheussoranco/I.S.A.A.C/actions/workflows/ci.yml/badge.svg)](https://github.com/Matheussoranco/I.S.A.A.C/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/badge/version-1.6.4-blue)](https://github.com/Matheussoranco/I.S.A.A.C/releases)
-[![License: AGPL-3.0-only](https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg)](LICENSE)
+[![License: AGPL-3.0-only](https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg)](SOFTWARE-LICENSE)
 [![Python](https://img.shields.io/badge/python-3.12%2B-blue)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)]()
 
@@ -751,7 +751,7 @@ CI runs on every PR: `ruff check`, `ruff format --check`, `mypy src/isaac --igno
 
 ## License
 
-Original project code is licensed under the [GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`).
+Original project code is licensed under the [GNU Affero General Public License v3.0 only](SOFTWARE-LICENSE) (`AGPL-3.0-only`).
 
 Copyright (c) 2025–2026 Matheus Pullig Soranço de Carvalho (Matheus Soranço).
 
