@@ -21,7 +21,7 @@ COPY requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir --only-binary=lxml -r /app/requirements.txt
 
 # Copy source code
-COPY pyproject.toml README.md LICENSE NOTICE /app/
+COPY pyproject.toml README.md SOFTWARE-LICENSE NOTICE /app/
 COPY src/ /app/src/
 COPY skills/ /app/skills/
 
