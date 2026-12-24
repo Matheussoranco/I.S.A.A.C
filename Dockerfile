@@ -10,7 +10,7 @@ COPY requirements.txt /app/requirements.txt
 # for this platform. The slim image has no XML development toolchain.
 RUN pip install --no-cache-dir --only-binary=lxml -r /app/requirements.txt
 
-COPY pyproject.toml README.md SOFTWARE-LICENSE NOTICE /app/
+COPY pyproject.toml README.md LICENSE.md NOTICE /app/
 COPY LICENSES/ /app/LICENSES/
 COPY src/ /app/src/
 COPY skills/ /app/skills/
