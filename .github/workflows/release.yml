@@ -17,6 +17,7 @@ on:
       - 'README.md'
       - 'SOFTWARE-LICENSE'
       - 'NOTICE'
+      - 'LICENSES/**'
   workflow_dispatch:
 
 permissions:

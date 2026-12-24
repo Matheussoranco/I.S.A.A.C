@@ -100,12 +100,10 @@ services:
       - build-only
     entrypoint: ["echo", "ui-sandbox image built"]
 
-  # --------------------------------------------------------------------------
   # ollama — local LLM inference; the default backend.
   # Activated via `--profile ollama`; skip the profile only if you already run
   # a daemon on the host (set ISAAC_DOCKER_OLLAMA_URL in .env) or use a cloud
   # provider. After first start: `docker compose exec ollama ollama pull nemotron-3-nano:4b`
-  # --------------------------------------------------------------------------
   ollama:
     image: ollama/ollama:latest
     container_name: isaac-ollama

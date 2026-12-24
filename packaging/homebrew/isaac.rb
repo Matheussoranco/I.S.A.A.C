@@ -2,7 +2,7 @@
 class Isaac < Formula
   desc "Intelligent System for Autonomous Action and Cognition — neuro-symbolic autonomous agent"
   homepage "https://github.com/Matheussoranco/I.S.A.A.C"
-  license "Apache-2.0"
+  license "AGPL-3.0-only"
   version "1.6.2"
 
   on_macos do

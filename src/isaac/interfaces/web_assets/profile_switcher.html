@@ -27,7 +27,7 @@ const profileSwitcher = {
             headers: this._headers({'Content-Type': 'application/json'}),
             body: JSON.stringify({profile_id: profileId})
         });
-        window.location.reload(); // Refresh to apply profile settings
+        window.location.reload();
     }
 };
 profileSwitcher.init();
